@@ -236,6 +236,8 @@ object ShieldStore {
 
   fun strictMethod(ctx: Context): String = prefs(ctx).getString("strictMethod", "") ?: ""
   fun strictEndsAt(ctx: Context): Long = prefs(ctx).getLong("strictEndsAt", 0L)
+  /** Schedule method: Strict Mode can't end before this (the end of the scheduled block that was running or next when it started). */
+  fun strictHoldUntil(ctx: Context): Long = prefs(ctx).getLong("strictHoldUntil", 0L)
   private fun exitRequestedAt(ctx: Context): Long = prefs(ctx).getLong("exitRequestedAt", 0L)
 
   fun strictActive(ctx: Context, now: Long = System.currentTimeMillis()): Boolean = when (strictMethod(ctx)) {
@@ -251,6 +253,26 @@ object ShieldStore {
 
   private fun anyScheduleActive(ctx: Context, now: Long = System.currentTimeMillis()) =
     lists(ctx).any { it.mode == "schedule" && it.schedule?.activeAt(now) == true }
+
+  /**
+   * End of the scheduled block that is running now, or else of the next one (looking up to 62 days ahead, so date-limited lists
+   * such as "tomorrow only" or an exam month count). 0 if no block runs in that time. Minute-exact.
+   */
+  fun nextScheduledBlockEnd(ctx: Context, now: Long = System.currentTimeMillis(), days: Int = 62): Long {
+    val scheduled = lists(ctx).filter { it.mode == "schedule" && it.schedule != null }
+    if (scheduled.isEmpty()) return 0L
+    fun active(t: Long) = scheduled.any { it.schedule!!.activeAt(t) }
+    val minute = 60_000L
+    val start = now - now % minute
+    val limit = start + days.toLong() * 24 * 60 * minute
+    var t = start
+    while (t <= limit && !active(t)) t += if (t - start < 2L * 24 * 60 * minute) minute else 5 * minute   // exact for 2 days, then coarse
+    if (t > limit) return 0L
+    if (t - start >= 2L * 24 * 60 * minute) { while (t - minute >= start && active(t - minute)) t -= minute }   // refine a coarse start
+    var end = t
+    while (end <= limit + 8L * 24 * 60 * minute && active(end)) end += minute
+    return end
+  }
 
   /** True if the schedules leave at least some time free each week (otherwise schedule-strict could never end). */
   private fun schedulesLeaveGaps(ctx: Context): Boolean {
@@ -272,9 +294,15 @@ object ShieldStore {
       "charger" -> Unit
       else -> return "Choose an unlock method."
     }
+    var hold = 0L
+    if (method == "schedule") {
+      hold = nextScheduledBlockEnd(ctx)
+      if (hold == 0L) return "None of your schedules runs in the next 2 months, so there is nothing for Strict Mode to protect yet."
+    }
     prefs(ctx).edit()
       .putString("strictMethod", method)
       .putLong("strictEndsAt", if (method == "timer") System.currentTimeMillis() + minutes * 60_000L else 0L)
+      .putLong("strictHoldUntil", hold)
       .putLong("exitRequestedAt", 0L)
       .apply()
     return null
@@ -298,7 +326,12 @@ object ShieldStore {
         val at = exitAvailableAt(ctx)
         if (at in 1..now) null else if (at == 0L) "The timer is still running. You can ask for an early exit (15-minute wait)." else "Early exit opens after the 15-minute wait."
       }
-      "schedule" -> if (anyScheduleActive(ctx, now)) "A schedule is running. You can turn Strict Mode off when no schedule is active." else null
+      "schedule" -> when {
+        anyScheduleActive(ctx, now) -> "A schedule is running. You can turn Strict Mode off when no schedule is active."
+        // Started before the block: stays locked until that block has run and ended (it used to be possible to switch off before it began).
+        strictHoldUntil(ctx) > now -> "Strict Mode stays on until your scheduled block has finished."
+        else -> null
+      }
       "charger" -> if (isCharging(ctx)) null else "Put your phone on a charger to turn Strict Mode off."
       else -> null
     }
@@ -306,7 +339,7 @@ object ShieldStore {
 
   fun endStrict(ctx: Context): String? {
     strictBlockedReason(ctx)?.let { return it }
-    prefs(ctx).edit().putString("strictMethod", "").putLong("strictEndsAt", 0L).putLong("exitRequestedAt", 0L).apply()
+    prefs(ctx).edit().putString("strictMethod", "").putLong("strictEndsAt", 0L).putLong("strictHoldUntil", 0L).putLong("exitRequestedAt", 0L).apply()
     return null
   }
 

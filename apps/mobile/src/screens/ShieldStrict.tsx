@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Alert, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 
 import type { ShieldCtx } from "../ShieldPanel";
-import { clock, errorText, scheduleText, Shield, type StrictMethod } from "../shield";
+import { clock, errorText, scheduleText, Shield, whenText, type StrictMethod } from "../shield";
 import { C, soft } from "../ui";
 import { s as b } from "./ShieldBlocking";
 
@@ -11,7 +11,7 @@ const label = (m: number) => (m < 60 ? `${m} min` : `${m / 60} h`);
 
 const METHODS: { key: StrictMethod | "approval"; title: string; text: string; icon: string; level: "HARD" | "MEDIUM" | "LATER" }[] = [
   { key: "timer", title: "Timer", text: "Strict Mode turns off by itself when the time runs out.", icon: "⏱", level: "HARD" },
-  { key: "schedule", title: "Follow schedules", text: "You can turn Strict Mode off only while none of your scheduled blocklists is running.", icon: "🗓", level: "HARD" },
+  { key: "schedule", title: "Follow schedules", text: "Stays on until your next scheduled block has run and ended, and never while a schedule is running.", icon: "🗓", level: "HARD" },
   { key: "charger", title: "Charger", text: "You can turn Strict Mode off only while the phone is on a charger.", icon: "🔌", level: "MEDIUM" },
   { key: "approval", title: "Approval", text: "A partner approves before Strict Mode can end. Coming in a later version.", icon: "✅", level: "LATER" },
 ];
@@ -27,7 +27,8 @@ export function ShieldStrict({ status, lists, setStatus, say }: ShieldCtx) {
   function start() {
     if (!status.accessibility) { say("Turn on “Allow blocking” first (top of this screen)."); return; }
     if (!lists.length) { say("Create a blocklist first."); return; }
-    const how = method === "timer" ? `for ${label(minutes)}` : method === "schedule" ? "until you turn it off when no schedule is running" : "until you turn it off while charging";
+    const how = method === "timer" ? `for ${label(minutes)}` : method === "schedule"
+      ? (status.nextBlockEnd ? `at least until ${whenText(status.nextBlockEnd)} (when your next scheduled block ends)` : "until your next scheduled block ends") : "until you turn it off while charging";
     Alert.alert("Turn on Strict Mode?", `Strict Mode stays on ${how}. While it's on you can't remove blocked items, delete lists, stop a quick block, or turn off Sakuna in Settings.`, [
       { text: "Cancel", style: "cancel" },
       { text: "Turn on", style: "destructive", onPress: () => {
@@ -53,6 +54,7 @@ export function ShieldStrict({ status, lists, setStatus, say }: ShieldCtx) {
         <Text style={s.method}>{m.icon} Unlock method: {m.title}</Text>
         {status.strictMethod === "timer" && <Text style={s.big}>Ends at {clock(status.strictEndsAt)}</Text>}
         {status.strictMethod === "charger" && <Text style={[s.big, { color: status.charging ? C.green : C.amber }]}>{status.charging ? "⚡ Charging: you can turn it off" : "Not charging"}</Text>}
+        {status.strictMethod === "schedule" && !!status.strictHoldUntil && status.strictHoldUntil > Date.now() && <Text style={s.big}>Locked until {whenText(status.strictHoldUntil)}</Text>}
         {status.strictMethod === "schedule" && <Text style={b.muted}>{scheduled.map(l => `${l.name}: ${scheduleText(l.schedule)}`).join("\n") || "No scheduled blocklists."}</Text>}
         {!!status.strictBlockedReason && <Text style={s.reason}>{status.strictBlockedReason}</Text>}
         {canEnd ? <TouchableOpacity style={[b.primary, { alignSelf: "stretch" }]} onPress={end}><Text style={b.primaryText}>Turn off Strict Mode</Text></TouchableOpacity>
@@ -88,7 +90,7 @@ export function ShieldStrict({ status, lists, setStatus, say }: ShieldCtx) {
           </View>
         </View>}
         {on && x.key === "schedule" && <Text style={scheduled.length ? b.small : s.reason}>{scheduled.length
-          ? scheduled.map(l => `• ${l.name}: ${scheduleText(l.schedule)}`).join("\n")
+          ? scheduled.map(l => `• ${l.name}: ${scheduleText(l.schedule)}`).join("\n") + (status.nextBlockEnd ? `\nLocks until ${whenText(status.nextBlockEnd)} at the earliest.` : "")
           : "No blocklist has a schedule yet. Open a blocklist in the Blocking tab and choose “On a schedule”."}</Text>}
         {on && x.key === "charger" && <Text style={b.small}>{status.charging ? "Your phone is charging now." : "Plug in whenever you want to turn Strict Mode off."} Lists that are Always on or scheduled keep blocking meanwhile.</Text>}
       </TouchableOpacity>;

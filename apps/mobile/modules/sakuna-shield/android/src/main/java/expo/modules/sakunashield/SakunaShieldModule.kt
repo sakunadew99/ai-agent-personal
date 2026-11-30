@@ -73,6 +73,8 @@ class SakunaShieldModule : Module() {
       "strict" to strict,
       "strictMethod" to if (strict) ShieldStore.strictMethod(ctx) else "",
       "strictEndsAt" to ShieldStore.strictEndsAt(ctx).toDouble(),
+      "strictHoldUntil" to ShieldStore.strictHoldUntil(ctx).toDouble(),
+      "nextBlockEnd" to ShieldStore.nextScheduledBlockEnd(ctx, now, 8).toDouble(),   // 8 days is enough for the screen; startStrict looks 62 days
       "exitAvailableAt" to ShieldStore.exitAvailableAt(ctx).toDouble(),
       "strictBlockedReason" to ShieldStore.strictBlockedReason(ctx, now),
       "blocksToday" to ShieldStore.blocksToday(ctx),

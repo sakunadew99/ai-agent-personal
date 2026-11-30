@@ -14,6 +14,8 @@ export type ShieldStatus = {
   strict: boolean;
   strictMethod: StrictMethod | "";
   strictEndsAt: number;
+  strictHoldUntil?: number; // schedule method: can't end before this (end of the block running/next at start), ms; 0 = none
+  nextBlockEnd?: number;    // end of the scheduled block running now or next (ms), 0 = none in the next 2 months
   exitAvailableAt: number; // timer only: 0 = no early exit requested, else when it opens (ms)
   strictBlockedReason: string | null; // null = Strict Mode may be turned off now
   blocksToday: number;
@@ -109,6 +111,11 @@ export function clockMin(min: number) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 export function clock(ms: number) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+/** "6:00 pm" today, otherwise "Sun 30 Nov, 6:00 pm". */
+export function whenText(ms: number) {
+  const d = new Date(ms), now = new Date();
+  return d.toDateString() === now.toDateString() ? clock(ms) : `${d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${clock(ms)}`;
+}
 export function scheduleText(s: Schedule | null) {
   if (!s || !s.days.length) return "No days";
   const days = s.days.length === 7 ? "Every day" : s.days.join(",") === "1,2,3,4,5" ? "Mon–Fri" : s.days.join(",") === "6,7" ? "Weekends" : s.days.map(d => DAY_SHORT[d - 1]).join(" ");
