@@ -5,6 +5,8 @@ import { peek, type ApiRecord as Row } from "../api";
 import * as DocumentPicker from "expo-document-picker";
 import { readAsStringAsync } from "expo-file-system/legacy";
 import { syncRoutineReminders } from "../notify";
+import { GuidedPlay } from "./GuidedPlay";
+import { TemplatePicker } from "./CoachCards";
 import { DateField, TimeField } from "../pickers";
 import { Badge, Btn, C, Card, Chips, Empty, H2, Kicker, Muted, Progress, Row as Line, soft } from "../ui";
 
@@ -36,6 +38,8 @@ export function TodayRoutines({ api, onError, onNotice }: Props) {
   const [data, setData] = useState<Row | null>(() => peek("/routines/today"));
   const [day, setDay] = useState<string | null>(() => (peek<Row>("/routines/today")?.date as string) ?? null);
   const [playing, setPlaying] = useState<Row | null>(null);
+  const [guided, setGuided] = useState<{ r: Row; ids?: string[] } | null>(null);
+  const [templates, setTemplates] = useState(false);
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [meal, setMeal] = useState(false);
   const [now, setNow] = useState(new Date());
@@ -107,11 +111,18 @@ export function TodayRoutines({ api, onError, onNotice }: Props) {
         <Muted small>{(data.meals || []).length ? (data.meals as Row[]).map(x => `${x.meal}${x.foods ? `: ${String(x.foods).slice(0, 40)}` : ""}`).join(" · ") : "Log what you ate, and a 10-second mindful check"}</Muted></View><Text style={s.chev}>›</Text></Line>
     </Card></TouchableOpacity>
 
+    <Btn title="＋ Guided routine (brushing, bath, breakfast…)" onPress={() => setTemplates(true)}/>
     <Line><Btn kind="outline" title="＋ New routine" onPress={() => setEditing("new")} style={{ flex: 1 }}/><Btn kind="outline" title="📓 Reload notebook" onPress={() => void loadStarter()} style={{ flex: 1 }}/></Line>
     <Muted small>Busy day? Tap “Short” on a routine: only its ★ steps count, and it still earns points. Skipping is fine, too.</Muted>
 
     {playing && <RoutinePlayer r={playing} day={day!} onTick={(step, done) => act(playing, `steps/${step}`, { done })}
-      onMode={mode => act(playing, "mode", { mode })} onClose={() => setPlaying(null)} onEdit={() => { setEditing(playing); setPlaying(null); }}/>}
+      onMode={mode => act(playing, "mode", { mode })} onClose={() => setPlaying(null)} onEdit={() => { setEditing(playing); setPlaying(null); }}
+      onGuided={minutes => { const r = playing; if (!minutes) { setGuided({ r }); setPlaying(null); return; }
+        void api<Row>(`/routines/${r.id}/fit?minutes=${minutes}`).then(f => { setGuided({ r, ids: f.step_ids as string[] }); setPlaying(null);
+          onNotice(`⏱ ${(f.step_ids as string[]).length} steps fit in ${minutes} min${(f.skipped as string[]).length ? ` (skipped: ${(f.skipped as string[]).slice(0, 3).join(", ")})` : ""}`); }).catch(e => onError(msg(e))); }}/>}
+    {guided && <GuidedPlay api={api} r={guided.r} day={day!} stepIds={guided.ids} onTick={(step, done) => act(guided.r, `steps/${step}`, { done })}
+      onClose={() => { setGuided(null); load(); }} onNotice={onNotice}/>}
+    {templates && <TemplatePicker api={api} onClose={() => setTemplates(false)} onAdded={() => { onNotice("＋ Guided routine added"); load(); }} onError={onError}/>}
     {editing && <RoutineEditor api={api} initial={editing === "new" ? null : editing} onClose={() => setEditing(null)}
       onSaved={() => { setEditing(null); load(); void syncRoutineReminders(api); }} onError={onError}/>}
     {meal && <MealCard api={api} rules={data.eating_rules} meals={data.meals || []} onClose={() => setMeal(false)} onSaved={() => { load(); onNotice("Food diary updated 🍽"); }} onError={onError}/>}
@@ -143,7 +154,7 @@ function RoutineCard({ r, highlight, onOpen, onShort, onSkip }: { r: Row; highli
 }
 
 /** One step at a time: a big "next step" card, then the full list. */
-function RoutinePlayer({ r, day, onTick, onMode, onClose, onEdit }: { r: Row; day: string; onTick: (step: string, done: boolean) => Promise<Row | null>; onMode: (m: "full" | "short") => Promise<Row | null>; onClose: () => void; onEdit: () => void }) {
+function RoutinePlayer({ r, day, onTick, onMode, onClose, onEdit, onGuided }: { r: Row; day: string; onTick: (step: string, done: boolean) => Promise<Row | null>; onMode: (m: "full" | "short") => Promise<Row | null>; onClose: () => void; onEdit: () => void; onGuided?: (minutes?: number) => void }) {
   const [later, setLater] = useState<string[]>([]);
   const steps: Row[] = r.steps || [];
   const needed = new Set(r.needed_step_ids as string[]);
@@ -159,8 +170,13 @@ function RoutinePlayer({ r, day, onTick, onMode, onClose, onEdit }: { r: Row; da
         <TouchableOpacity onPress={onEdit}><Text style={s.action}>Edit</Text></TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}>
-        <Muted small>{pretty(day)}{r.starts ? ` · ${hhmm(r.starts)}` : ""}</Muted>
+        <Muted small>{pretty(day)}{r.starts ? ` · ${hhmm(r.starts)}` : ""}{r.guided_minutes ? ` · about ${r.guided_minutes} min` : ""}</Muted>
         <Progress value={r.progress * 100}/>
+        {!!onGuided && r.status !== "done" && <View style={{ gap: 6 }}>
+          <Btn title="▶ Guided play (timers and cues)" onPress={() => onGuided()}/>
+          <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}><Muted small>⏱ Only have</Muted>
+            {[5, 10, 15, 25].map(m => <TouchableOpacity key={m} onPress={() => onGuided(m)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: C.line }}>
+              <Text style={{ color: C.text, fontWeight: "700" }}>{`${m} min`}</Text></TouchableOpacity>)}</View></View>}
         <Line><Text style={s.cardTitle}>Short version</Text><Muted small>only ★ steps</Muted><View style={{ flex: 1 }}/>
           <Switch value={r.mode === "short"} onValueChange={v => void onMode(v ? "short" : "full")} trackColor={{ true: C.green, false: C.line }} thumbColor={C.text}/></Line>
 

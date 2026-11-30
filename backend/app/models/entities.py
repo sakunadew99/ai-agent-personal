@@ -1224,6 +1224,10 @@ class Routine(Base):
 
 class RoutineStep(Base):
     __tablename__ = "routine_steps"
+    __table_args__ = (
+        CheckConstraint("step_type IN ('check','timer','sides','howto','count')", name="ck_routine_steps_step_type"),
+        CheckConstraint("seconds IS NULL OR (seconds BETWEEN 1 AND 14400)", name="ck_routine_steps_seconds"),
+    )
 
     id: Mapped[uuid.UUID] = pk()
     user_id: Mapped[uuid.UUID] = user_fk()
@@ -1232,6 +1236,26 @@ class RoutineStep(Base):
     title: Mapped[str] = mapped_column(String(120))
     detail: Mapped[str | None] = mapped_column(String(200), nullable=True)
     essential: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # part of the short version
+    # Guided steps: check (tick), timer (seconds), sides (zones = [{label, seconds}], e.g. brushing), howto (numbered tips), count (reps)
+    step_type: Mapped[str] = mapped_column(String(8), default="check", server_default="check")
+    seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    zones: Mapped[list | None] = mapped_column(JsonDict, nullable=True)
+    howto: Mapped[list | None] = mapped_column(JsonDict, nullable=True)
+    count_target: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    options: Mapped[dict | None] = mapped_column(JsonDict, nullable=True)      # e.g. {"alternate_hand": true}
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RoutineStepLog(Base):
+    """How long a guided step really took (so Sakuna learns your real times)."""
+    __tablename__ = "routine_step_logs"
+    __table_args__ = (CheckConstraint("seconds BETWEEN 1 AND 14400", name="ck_routine_step_logs_seconds"),)
+
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = user_fk()
+    step_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("routine_steps.id", ondelete="CASCADE"), index=True)
+    local_date: Mapped[date] = mapped_column(Date)
+    seconds: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

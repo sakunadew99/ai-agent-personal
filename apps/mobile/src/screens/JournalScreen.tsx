@@ -4,6 +4,7 @@ import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "reac
 import { peek, type ApiRecord as Row } from "../api";
 import { DateField, isoDate, prettyDate } from "../pickers";
 import { Btn, C, Empty, Muted, Row as Line, Screen, soft } from "../ui";
+import { JournalSuggestions } from "./CoachCards";
 import { Bars, Ring } from "../charts";
 import { appendSpeech, MicButton } from "../voice";
 
@@ -14,7 +15,8 @@ const MOOD_BG: Record<number, string> = { 1: "#4a2a2a", 2: "#4a3a24", 3: "#33403
 const EMPTY: Row = { mood: null, did: "", positives: [], negatives: [], gratitude: [], lesson: "", notes: "", tags: [] };
 
 /** Daily journal: what I did, good and hard things, gratitude, a lesson, notes and mood. Private; AI only when you tap Reflect. */
-export function JournalScreen({ api, onError, onNotice }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void }) {
+export function JournalScreen({ api, onError, onNotice, onOpen }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void; onOpen?: (t: string) => void }) {
+  const [saves, setSaves] = useState(0);
   const [v, setV] = useState<Row | null>(() => peek("/journal"));
   const [day, setDay] = useState<string | null>(() => (peek<Row>("/journal")?.date as string) ?? null);
   const [d, setD] = useState<Row>(() => ({ ...EMPTY, ...(peek<Row>("/journal")?.entry || {}) }));
@@ -39,7 +41,7 @@ export function JournalScreen({ api, onError, onNotice }: { api: Api; onError: (
     try {
       const body = { mood: d.mood, did: d.did || null, positives: d.positives, negatives: d.negatives, gratitude: d.gratitude, lesson: d.lesson || null, notes: d.notes || null, tags: d.tags };
       const x = await api<Row>(`/journal/${day}`, "PUT", body);
-      setV(x); setD({ ...EMPTY, ...(x.entry || {}) }); setDirty(false); onNotice("Journal saved ✍️");
+      setV(x); setD({ ...EMPTY, ...(x.entry || {}) }); setDirty(false); setSaves(n => n + 1); onNotice("Journal saved ✍️");
     } catch (e) { onError(msg(e)); } finally { setBusy(null); }
   }
   async function reflect() {
@@ -104,6 +106,7 @@ export function JournalScreen({ api, onError, onNotice }: { api: Api; onError: (
       <Btn kind="outline" title={busy === "reflect" ? "Thinking…" : "✨ Reflect"} busy={busy === "reflect"} onPress={() => void reflect()} style={{ flex: 1 }}/>
     </View>
     {!!d.ai_reflection && <View style={s.reflection}><Text style={s.kicker}>✨ REFLECTION</Text><Text style={s.body}>{d.ai_reflection}</Text></View>}
+    {!dirty && !!v.entry && <JournalSuggestions key={`${day}-${saves}`} api={api} day={String(day)} firstProblem={(d.negatives as string[] || [])[0]} onOpen={onOpen} onNotice={onNotice} onError={onError}/>}
 
     {(v.on_this_day as Row[]).length > 0 && <View style={s.card}>
       <Text style={s.section}>🕰 On this day</Text>

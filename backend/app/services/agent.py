@@ -109,7 +109,10 @@ def find_task(db: Session, user_id, text: str) -> Task | None:
 
 
 def detect(db: Session, user_id, text: str) -> tuple[str, dict, str] | None:
-    """(tool, body, summary) for water / habit done / task done / edits by name / repeating tasks, else None."""
+    """(tool, body, summary) for water / habit done / task done / edits by name / repeating tasks / routine templates, else None."""
+    tpl = detect_template(db, user_id, text)
+    if tpl:
+        return tpl
     if not re.search(r"(?i)\b(list|wishlist)\b", text):
         edit_ = detect_edit(db, user_id, text)
         if edit_:
@@ -533,3 +536,34 @@ def to_sinhala(db: Session, user: User, text: str) -> str | None:
         if out and hf.has_sinhala(out):
             return out.strip()
     return hf.translate(text, "si")
+
+
+
+# ------------------------------------------------------------------ guided routine templates by chat
+
+_TPL_WORDS = {"brushing": "brushing", "brush": "brushing", "teeth": "brushing", "bath": "bath", "shower": "bath", "breakfast": "breakfast",
+              "morning skin": "skin_am", "skin care": "skin_am", "skincare": "skin_am", "night skin": "skin_pm", "workout": "workout",
+              "exercise": "workout", "breathing": "breathing", "meditation": "breathing", "wind down": "wind_down", "wind-down": "wind_down",
+              "hair": "hair_feet", "foot": "hair_feet", "room reset": "room_reset", "laundry": "room_reset", "cleaning": "room_reset"}
+
+
+def detect_template(db: Session, user_id, text: str) -> tuple[str, dict, str] | None:
+    """'add brushing to my night routine' / 'create a bath routine' -> a guided template (your own routine; easy to delete)."""
+    from app.models.entities import Routine
+    from app.services.guided import TEMPLATES
+    t = text.strip().lower().rstrip(".!")
+    m = re.match(r"^(?:please\s+)?(?:add|put)\s+(?:a\s+|the\s+)?(.+?)\s+(?:steps?\s+|routine\s+)?(?:to|into|in)\s+(?:my\s+|the\s+)?(.+?)\s+routine$", t)
+    m2 = None if m else re.match(r"^(?:please\s+)?(?:create|make|start|set up|add)\s+(?:a\s+|my\s+|the\s+)?(?:guided\s+)?(.+?)\s+routine$", t)
+    what = (m or m2).group(1) if (m or m2) else None
+    if not what:
+        return None
+    key = next((v for k, v in sorted(_TPL_WORDS.items(), key=lambda x: -len(x[0])) if k in what), None)
+    if key is None:
+        return None
+    if m:
+        routines = db.scalars(select(Routine).where(Routine.user_id == user_id)).all()
+        r = _best(m.group(2), [(x.name, x) for x in routines], 0.6)
+        if r is None:
+            return None
+        return "routine_add_template", {"key": key, "routine_id": str(r.id)}, f"Add guided {TEMPLATES[key]['name'].lower()} steps to '{r.name}'"
+    return "routine_add_template", {"key": key}, f"Create the guided '{TEMPLATES[key]['name']}' routine"

@@ -29,6 +29,7 @@ LIST_TOOLS = [
     "complete_task",    # "finished the report" -> done (Undo in the chat reopens it)
     "edit_task",        # "move the report to Friday 5pm", "make it high priority", "rename it to ..."
     "rename_habit",     # "rename my gym habit to Morning gym"
+    "routine_add_template",  # "add brushing to my night routine" (your own routine steps; delete any time)
 ]
 
 

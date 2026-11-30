@@ -140,10 +140,15 @@ def owned_routine(db: Session, user_id, routine_id) -> Routine:
 
 
 def routine_out(db: Session, r: Routine) -> dict:
+    from app.services import guided
     steps = _steps(db, r.id)
+    avg = guided.avg_seconds(db, [s.id for s in steps]) if steps else {}
     return {"id": r.id, "name": r.name, "kind": r.kind, "icon": r.icon, "start_time": r.start_time, "duration_minutes": r.duration_minutes,
             "day_rule": r.day_rule, "days": list(r.days or []), "position": r.position, "active": r.active,
-            "steps": [{"id": s.id, "title": s.title, "detail": s.detail, "essential": s.essential, "position": s.position} for s in steps]}
+            "guided_minutes": round(sum(guided.step_seconds(s, avg) for s in steps) / 60, 1) if steps else 0,
+            "steps": [{"id": s.id, "title": s.title, "detail": s.detail, "essential": s.essential, "position": s.position,
+                       "step_type": s.step_type or "check", "seconds": s.seconds, "zones": s.zones, "howto": s.howto, "count_target": s.count_target,
+                       "options": s.options, "avg_seconds": avg.get(str(s.id))} for s in steps]}
 
 
 # ---------- setup and editing ----------
@@ -191,6 +196,8 @@ def save_routine(db: Session, user_id, data, routine: Routine | None = None) -> 
                 row = RoutineStep(user_id=user_id, routine_id=routine.id)
                 db.add(row)
             row.position, row.title, row.detail, row.essential = i, step.title.strip(), step.detail, step.essential
+            from app.services import guided
+            guided.apply_fields(row, step.model_dump(include=step.model_fields_set & {"step_type", "seconds", "zones", "howto", "count_target", "options"}))
             db.flush()
             keep.add(row.id)
         for sid, row in old.items():

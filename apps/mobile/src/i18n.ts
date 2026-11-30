@@ -101,6 +101,7 @@ export const SI: Record<string, string> = {
   "Build my money plan": "මගේ මුදල් සැලැස්ම හදන්න", "Check in (+2 pts)": "සටහන් කරන්න (+2)", "🔔 Remind me every payday": "🔔 හැම පඩි දිනකම මතක් කරන්න",
   "✏️ Change salary, costs or debts": "✏️ පඩිය, වියදම් හෝ ණය වෙනස් කරන්න", "Check it": "පරීක්ෂා කරන්න",
   "Money plan": "මුදල් සැලැස්ම", "Paid off 🎉": "ගෙවා අවසන් 🎉", "✏️ Update": "✏️ යාවත්කාලීන",
+  "▶ Guided play (timers and cues)": "▶ මඟ පෙන්වන ක්‍රමය", "Skip": "මඟ හරින්න", "⏸ Pause": "⏸ නවත්වන්න", "▶ Resume": "▶ නැවත", "✨ How to do this well": "✨ හොඳින් කරන්නේ කෙසේද", "🧩 Think a problem through": "🧩 ගැටලුවක් හිතා බලමු", "Help me think": "හිතන්න උදව් කරන්න", "＋ Guided routine (brushing, bath, breakfast…)": "＋ මඟ පෙන්වන දින චර්යාව (දත් මැදීම, නෑම, උදේ කෑම…)", "👍 Useful": "👍 ප්‍රයෝජනවත්", "👎 Not useful": "👎 ප්‍රයෝජනවත් නැහැ", "Shorter": "කෙටියෙන්", "More detail": "වැඩි විස්තර",
   "THIS WEEK": "මෙම සතිය", "TODAY": "අද", "✨ Affirm": "✨ ප්‍රකාශ", "✍️ Script": "✍️ ලියන්න", "🎯 WOOP": "🎯 WOOP", "🙏 Thanks": "🙏 ස්තූතිය",
 };
 

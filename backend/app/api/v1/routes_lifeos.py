@@ -76,6 +76,40 @@ def routines_delete(routine_id: uuid.UUID, db: Session = Depends(get_db), user: 
     audit(db, user.id, "routine.delete", "routine", row.id); db.delete(row); db.commit(); return {"deleted": True}
 
 
+@router.get("/routines/templates")
+def routines_templates(user: User = Depends(get_current_user)):
+    """Ready-made guided routines: brushing, bath, breakfast, skin care, quick workout, breathing, wind-down…"""
+    from app.services import guided
+    return guided.templates_out()
+
+
+@router.post("/routines/templates/{key}", status_code=201)
+def routines_from_template(key: str, data: dto.TemplateIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """A new routine from a template, or (routine_id) its steps added to one of your routines."""
+    from app.services import guided
+    row = guided.add_template(db, user.id, key, data.routine_id); db.commit(); return routine_svc.routine_out(db, row)
+
+
+@router.get("/routines/{routine_id}/fit")
+def routines_fit(routine_id: uuid.UUID, minutes: int = Query(ge=1, le=600), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Which steps fit into N minutes (essential steps first, using your real step times)."""
+    from app.services import guided
+    return guided.fit(db, routine_svc.owned_routine(db, user.id, routine_id), minutes)
+
+
+@router.post("/routines/steps/{step_id}/time", status_code=201)
+def routines_step_time(step_id: uuid.UUID, data: dto.StepTimeIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """How long a guided step took (Play mode sends this), so Sakuna learns your real times."""
+    from app.services import guided
+    out = guided.log_time(db, user.id, step_id, data.seconds, data.day or routine_svc.today_for(db, user.id)); db.commit(); return out
+
+
+@router.get("/routines/hand-today")
+def routines_hand(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from app.services import guided
+    return {"hand": guided.hand_today(routine_svc.today_for(db, user.id))}
+
+
 @router.post("/routines/{routine_id}/days/{day}/steps/{step_id}")
 def routines_tick(routine_id: uuid.UUID, day: date, step_id: uuid.UUID, data: dto.StepTickIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     out = routine_svc.tick(db, routine_svc.owned_routine(db, user.id, routine_id), day, step_id, data.done); db.commit(); return out

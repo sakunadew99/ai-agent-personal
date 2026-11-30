@@ -665,6 +665,11 @@ def review_week(db: Session = Depends(get_db), user: User = Depends(get_current_
         out["money"] = money_plan.week_money(db, user.id, _today(db, user))      # the Sunday report's money part
     except Exception:  # noqa: BLE001 - the review must still load
         out["money"] = None
+    try:
+        from app.services import life_coach
+        out["patterns"] = life_coach.patterns(db, user.id, _today(db, user))   # weekly patterns with one small experiment each
+    except Exception:  # noqa: BLE001
+        out["patterns"] = []
     return out
 
 

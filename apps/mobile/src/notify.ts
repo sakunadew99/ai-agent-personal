@@ -451,3 +451,25 @@ export async function schedulePayday(day: number, body: string): Promise<boolean
     return true;
   } catch { return false; }
 }
+
+
+/** Guided Play in the background: a notification at each zone switch / step end (cancelled when Sakuna is open again). */
+export async function scheduleGuidedCues(cues: { in: number; title: string }[]): Promise<void> {
+  try {
+    if (!(await ready())) return;
+    await cancelGuidedCues();
+    let k = 0;
+    for (const c of cues.slice(0, 40)) {
+      if (c.in < 1) continue;
+      await Notifications.scheduleNotificationAsync({
+        identifier: `sakuna-guided-${k++}`,
+        content: { title: c.title.slice(0, 80), body: tr("Guided routine"), data: { kind: "guided" } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(c.in)), channelId: CHANNEL },
+      });
+    }
+  } catch { /* cues are a convenience */ }
+}
+
+export async function cancelGuidedCues(): Promise<void> {
+  try { await cancelWhere(id => id.startsWith("sakuna-guided-")); } catch { /* ignore */ }
+}

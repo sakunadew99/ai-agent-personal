@@ -5,6 +5,7 @@ import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { GapCards } from "./SleepDayScreens";
 import { MicButton } from "../voice";
 import { askAssistant } from "./ChatScreen";
+import { HowToSheet } from "./HowToSheet";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
@@ -250,6 +251,7 @@ export function TodayTasks({ api, data, calendar, onChange, onError, onNotice, o
   onError: (m: string) => void; onNotice: (m: string) => void; onCelebrate: () => void }) {
   const [text, setText] = useState(""); const [showDone, setShowDone] = useState(false); const [busy, setBusy] = useState<string>("");
   const [gone, setGone] = useState<string[]>([]);                // finished / moved here, waiting for the server
+  const [how, setHow] = useState<Row | null>(null);
   useEffect(() => { setGone([]); }, [data]);
   const open = ((data?.open || []) as Row[]).filter(t => !gone.includes(String(t.id))); const done = (data?.done || []) as Row[];
   const total = open.length + Number(data?.done_count || 0); const pct = total ? Math.round(Number(data?.done_count || 0) / total * 100) : 0;
@@ -284,8 +286,10 @@ export function TodayTasks({ api, data, calendar, onChange, onError, onNotice, o
           </View>
         </View>
         {calendar === "connected" && !t.on_calendar && <TouchableOpacity onPress={() => toCal(t)} accessibilityLabel="Add to Google Calendar"><Text style={{ fontSize: 18 }}>📅</Text></TouchableOpacity>}
+        <TouchableOpacity onPress={() => setHow(t)} accessibilityLabel="How to do this well"><Text style={{ fontSize: 18 }}>✨</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => tomorrow(t)} accessibilityLabel="Move to tomorrow"><Text style={{ fontSize: 18 }}>⏭</Text></TouchableOpacity>
       </View></SwipeRow>)}
+    {how && <HowToSheet api={api} title={String(how.title)} target={{ type: "task", id: String(how.id) }} onClose={() => setHow(null)} onNotice={onNotice}/>}
     {open.length > 0 && <Muted small>Swipe a task right for ✓ done, left for ⏭ tomorrow.</Muted>}
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12 }}>
       <Text style={{ color: C.green, fontSize: 18 }}>＋</Text>

@@ -472,6 +472,28 @@ class RoadmapCheckIn(BaseModel):
     ai: bool = True
 
 
+class HowToIn(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    context: str | None = Field(default=None, max_length=300)
+    lang: Literal["en", "si"] = "en"
+
+
+class HowToSaveIn(BaseModel):
+    target: Literal["task", "routine_step"]
+    id: uuid.UUID
+    steps: list[str] = Field(min_length=1, max_length=8)
+
+
+class CoachFeedbackIn(BaseModel):
+    useful: bool
+    style: Literal["short", "detailed"] | None = None
+
+
+class ThinkIn(BaseModel):
+    problem: str = Field(min_length=3, max_length=500)
+    method: Literal["woop", "whys"] = "woop"
+
+
 class DriveAutoIn(BaseModel):
     on: bool
 
@@ -1331,11 +1353,32 @@ class DocumentUpdate(BaseModel):
 
 # ---------- Life OS Phase 1: routines, checklists, meals ----------
 
+class StepZoneIn(BaseModel):
+    label: str = Field(min_length=1, max_length=60)
+    seconds: int = Field(ge=1, le=3600)
+
+
 class RoutineStepIn(BaseModel):
     id: uuid.UUID | None = None
     title: str = Field(min_length=1, max_length=120)
     detail: str | None = Field(default=None, max_length=200)
     essential: bool = False
+    # guided fields: only the ones you send are changed, so older app versions never wipe them
+    step_type: Literal["check", "timer", "sides", "howto", "count"] | None = None
+    seconds: int | None = Field(default=None, ge=1, le=14400)
+    zones: list[StepZoneIn] | None = Field(default=None, max_length=40)
+    howto: list[str] | None = Field(default=None, max_length=12)
+    count_target: int | None = Field(default=None, ge=1, le=100000)
+    options: dict[str, bool] | None = None
+
+
+class StepTimeIn(BaseModel):
+    seconds: int = Field(ge=1, le=14400)
+    day: date | None = None
+
+
+class TemplateIn(BaseModel):
+    routine_id: uuid.UUID | None = None
 
 
 def _week_days(value: list[int] | None) -> list[int] | None:

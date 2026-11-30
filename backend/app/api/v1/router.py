@@ -1725,3 +1725,5 @@ router.include_router(routes_create.router)
 router.include_router(routes_reading.router)
 from app.api.v1 import routes_money  # noqa: E402
 router.include_router(routes_money.router)
+from app.api.v1 import routes_coach  # noqa: E402
+router.include_router(routes_coach.router)

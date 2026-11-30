@@ -296,6 +296,10 @@ def execute_action(db: Session, user: User, action: str, body: dict) -> dict:
         db.add(row); db.flush()
         audit(db, user.id, "note.create", "note", row.id)
         return {"id": str(row.id), "title": row.title}
+    if action == "routine_add_template":
+        from app.services import guided
+        r = guided.add_template(db, user.id, str(body.get("key")), uuid.UUID(str(body["routine_id"])) if body.get("routine_id") else None)
+        return {"id": None, "routine_id": str(r.id)}
     if action == "roadmap_update":
         from app.services import roadmap
         return roadmap.apply_changes(db, user, body)
