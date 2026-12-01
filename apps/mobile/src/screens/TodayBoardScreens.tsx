@@ -155,6 +155,9 @@ export function TodayScreen({ api, onError, onNotice, onOpen, extra, pinnedBar, 
           <Muted small>“Drank 500 ml water; add milk to my buy list and remind me to call Amma at 6pm”</Muted></View></TouchableOpacity>
       <MicButton size={52} onError={onError} onText={spoken => { if (spoken.trim()) { askAssistant(spoken); onOpen("Assistant"); } }}/>
     </View>
+    <TouchableOpacity onPress={() => onOpen("HQ")} activeOpacity={0.85} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 18, backgroundColor: "#1a237e" }}>
+      <Text style={{ fontSize: 22 }}>🏢</Text><View style={{ flex: 1 }}><Text style={{ color: "#fff", fontWeight: "900" }}>Enter Sakuna HQ</Text>
+        <Text style={{ color: "#c5cae9", fontSize: 12 }}>Your day, money and goals as a living 3D office</Text></View><Text style={{ color: "#fff", fontWeight: "900" }}>›</Text></TouchableOpacity>
     {pinnedBar}
     {edit ? <Card style={{ gap: 8 }}><Kicker>ARRANGE YOUR TODAY</Kicker>{order.map((k, i) => <Line key={k}>
       <Switch value={!hidden.includes(k)} onValueChange={() => toggle(k)}/><Text style={{ color: hidden.includes(k) ? C.muted : C.text, flex: 1 }}>{CARD_NAME[k] || k}</Text>

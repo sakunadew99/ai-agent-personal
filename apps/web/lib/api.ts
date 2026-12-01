@@ -1,7 +1,7 @@
 export type JsonRecord = Record<string, any>;
 
 // Browser requests stay on the web origin; Next.js forwards them to the API.
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 export class ApiError extends Error {
   status: number;

@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sakuna HQ</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #c { width: 100%; height: 100%; display: block; touch-action: none; }
+  #tip { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: 86%; background: #000c; color: #fff; padding: 8px 14px;
+         border-radius: 14px; font-size: 14px; pointer-events: none; opacity: 0; transition: opacity .25s; text-align: center; }
+  #load { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 15px; }
+</style>
+<!-- Three.js, pinned version. The page holds no personal data: the app sends it your numbers as messages. -->
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">🏢 Opening Sakuna HQ…</div>
+<div id="tip"></div>
+<script>
+  window.hqSend = function (msg) {
+    var s = JSON.stringify(msg);
+    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(s);
+    else if (window.parent !== window) window.parent.postMessage(s, "*");
+  };
+  window.hqQueue = [];
+  window.hqReceive = function (m) { window.hqQueue.push(m); };   // replaced once the scene is ready
+  window.addEventListener("message", function (e) { try { window.hqReceive(typeof e.data === "string" ? JSON.parse(e.data) : e.data); } catch (_) {} });
+  setTimeout(function () { if (!window.hqReady) window.hqSend({ type: "error", reason: "3d-timeout" }); }, 20000);
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const send = window.hqSend;
+const canvas = document.getElementById("c");
+const tipEl = document.getElementById("tip");
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
+} catch (e) { send({ type: "error", reason: "webgl" }); throw e; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.1, 400);
+camera.position.set(34, 36, 34);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.12;
+controls.maxPolarAngle = Math.PI / 2.35; controls.minPolarAngle = 0.35;
+controls.minZoom = 0.6; controls.maxZoom = 3.2; controls.enablePan = true;
+const hemi = new THREE.HemisphereLight(0xffffff, 0x445066, 1.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(20, 40, 10); scene.add(sun);
+
+// ---------------------------------------------------------------- helpers
+const mats = new Map();
+function mat(color, opts = {}) {
+  const key = color + JSON.stringify(opts);
+  if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0.05, ...opts }));
+  return mats.get(key);
+}
+function box(w, h, d, color, x, y, z, parent, opts) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts)); m.position.set(x, y, z); parent.add(m); return m; }
+function cyl(rt, rb, h, color, x, y, z, parent, opts, seg = 16) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, opts)); m.position.set(x, y, z); parent.add(m); return m; }
+function sphere(r, color, x, y, z, parent, opts) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(color, opts)); m.position.set(x, y, z); parent.add(m); return m; }
+function canvasPlane(w, h, px, draw, parent, x, y, z, ry = 0) {
+  const c = document.createElement("canvas"); c.width = px; c.height = Math.round(px * h / w);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  m.position.set(x, y, z); m.rotation.y = ry; parent.add(m);
+  const redraw = (...a) => { const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height); draw(g, c.width, c.height, ...a); tex.needsUpdate = true; };
+  redraw();
+  return { mesh: m, redraw };
+}
+function label(text, sub, color = "#ffffff") {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 160;
+  const g = c.getContext("2d");
+  g.fillStyle = "rgba(10,14,30,0.78)"; roundRect(g, 6, 6, 500, 148, 34); g.fill();
+  g.fillStyle = color; g.font = "bold 58px system-ui"; g.textAlign = "center"; g.fillText(text, 256, 78);
+  if (sub) { g.fillStyle = "#c9d3ff"; g.font = "40px system-ui"; g.fillText(sub, 256, 130); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  s.scale.set(5.2, 1.62, 1); s.renderOrder = 10; return s;
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function person(color, parent, x, z) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.9, 4, 10), mat(color)); body.position.y = 1.0; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mat("#ffd7b5")); head.position.y = 2.15; g.add(head);
+  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.6, 3, 6), mat(color)); arm.position.set(0.58, 1.2, 0); g.add(arm);
+  g.userData.arm = arm; g.position.set(x, 0.15, z); parent.add(g); return g;
+}
+
+// ---------------------------------------------------------------- themes and rooms
+const THEMES = {
+  default: { wall: "#e9e4dc", floors: ["#ffe0b2", "#d1c4e9", "#c5cae9", "#fff59d", "#ffccbc", "#d7ccc8", "#c8e6c9", "#b3e5fc", "#cfd8dc", "#b2dfdb", "#f8bbd0", "#bbdefb"], accent: "#00c853" },
+  sunset: { wall: "#ffe5d0", floors: ["#ffccbc", "#ffab91", "#ffd180", "#ffe082", "#f48fb1", "#ce93d8", "#ffcc80", "#ffab91", "#ffe0b2", "#f8bbd0", "#ffcdd2", "#ffd54f"], accent: "#ff7043" },
+  ocean: { wall: "#e3f2fd", floors: ["#b3e5fc", "#81d4fa", "#b2ebf2", "#80deea", "#b2dfdb", "#90caf9", "#a5d6a7", "#b3e5fc", "#cfd8dc", "#80cbc4", "#bbdefb", "#e1f5fe"], accent: "#0288d1" },
+  forest: { wall: "#efebe9", floors: ["#c5e1a5", "#a5d6a7", "#dcedc8", "#fff59d", "#bcaaa4", "#d7ccc8", "#81c784", "#aed581", "#cfd8dc", "#a5d6a7", "#e6ee9c", "#c8e6c9"], accent: "#2e7d32" },
+  mono: { wall: "#eeeeee", floors: ["#e0e0e0", "#d6d6d6", "#cccccc", "#e8e8e8", "#dadada", "#d0d0d0", "#e4e4e4", "#d8d8d8", "#cfcfcf", "#e2e2e2", "#d4d4d4", "#ececec"], accent: "#424242" },
+};
+const ROOMS = [
+  ["Today", "🛋 Lobby"], ["Plan", "🗓 Plan room"], ["Roadmap", "🧭 War room"],
+  ["Wealth", "🏦 Vault"], ["Gym", "💪 Gym"], ["Learning", "📚 Library"],
+  ["Mindset", "🌿 Zen garden"], ["Sleep", "😴 Rest pod"], ["Focus", "🛡 Security"],
+  ["Team", "🤖 AI team"], ["Approvals", "📬 Mailroom"], ["Dashboard", "📊 Dashboard"],
+];
+const S = 8, GAP = 0.5, COLS = 3;
+const office = new THREE.Group(); scene.add(office);
+const rooms = {};
+ROOMS.forEach(([key, name], i) => {
+  const col = i % COLS, row = Math.floor(i / COLS);
+  const x = (col - (COLS - 1) / 2) * (S + GAP), z = (row - 1.5) * (S + GAP);
+  const g = new THREE.Group(); g.position.set(x, 0, z); office.add(g);
+  const floor = box(S, 0.3, S, "#dddddd", 0, 0, 0, g); floor.userData.room = key;
+  const wallA = box(S, 2.2, 0.2, "#e9e4dc", 0, 1.25, -S / 2 + 0.1, g);
+  const wallB = box(0.2, 2.2, S, "#e9e4dc", -S / 2 + 0.1, 1.25, 0, g);
+  const lab = label(name, ""); lab.position.set(0, 5.2, 0); g.add(lab);
+  rooms[key] = { g, floor, walls: [wallA, wallB], label: lab, name, x, z, idx: i };
+});
+function applyTheme(t) {
+  const th = THEMES[t] || THEMES.default;
+  ROOMS.forEach(([k], i) => { rooms[k].floor.material = mat(th.floors[i]); rooms[k].walls.forEach(w => (w.material = mat(th.wall))); });
+  avatar.traverse(o => { if (o.isMesh && o !== avatar.children[1]) o.material = mat(th.accent); });
+}
+
+// ---------------------------------------------------------------- static furniture + dynamic props
+const P = {};   // dynamic props
+const deco = new THREE.Group(); scene.add(deco);
+{ // Lobby: whiteboard, clock, water cooler
+  const g = rooms.Today.g;
+  P.board = canvasPlane(4.6, 2.6, 512, (c, w, h, d) => {
+    c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h); c.fillStyle = "#1a237e"; c.font = "bold 34px system-ui"; c.fillText("TODAY", 18, 42);
+    const t = d && d.tasks; c.font = "26px system-ui";
+    if (!t) return; c.fillStyle = "#2e7d32"; c.fillText(`✓ ${t.done} done · ${t.open_count} to go`, 150, 42);
+    (t.open || []).slice(0, 5).forEach((x, k) => { c.fillStyle = x.overdue ? "#c62828" : "#263238"; c.fillText(`☐ ${x.title}${x.due ? "  " + x.due : ""}`.slice(0, 34), 18, 88 + k * 34); });
+  }, g, -0.6, 1.6, -S / 2 + 0.25);
+  P.clock = canvasPlane(1.4, 1.4, 256, (c, w, h, d) => {
+    c.fillStyle = "#fff"; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 6, 0, Math.PI * 2); c.fill(); c.lineWidth = 8; c.strokeStyle = "#37474f"; c.stroke();
+    const hr = d ? d.hour : 12, mn = d ? d.minute : 0;
+    const hand = (a, len, wd) => { c.lineWidth = wd; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + Math.sin(a) * len, h / 2 - Math.cos(a) * len); c.stroke(); };
+    hand(((hr % 12) + mn / 60) / 12 * Math.PI * 2, w * 0.25, 10); hand(mn / 60 * Math.PI * 2, w * 0.38, 6);
+  }, g, 2.7, 1.9, -S / 2 + 0.25);
+  cyl(0.5, 0.6, 1.0, "#90a4ae", -3.0, 0.65, 2.6, g);
+  P.bottle = cyl(0.42, 0.42, 1.2, "#e1f5fe", -3.0, 1.75, 2.6, g, { transparent: true, opacity: 0.35 });
+  P.water = cyl(0.38, 0.38, 1.1, "#29b6f6", -3.0, 1.2, 2.6, g); P.water.geometry.translate(0, 0.55, 0);
+  box(2.6, 0.9, 1.0, "#8d6e63", 1.4, 0.6, 1.8, g);      // reception desk
+}
+{ // Plan room: wall calendar
+  const g = rooms.Plan.g;
+  P.calendar = canvasPlane(3.6, 2.6, 512, (c, w, h, d) => {
+    c.fillStyle = "#fff"; c.fillRect(0, 0, w, h); c.fillStyle = "#e53935"; c.fillRect(0, 0, w, 70);
+    c.fillStyle = "#fff"; c.font = "bold 40px system-ui"; c.fillText(d ? new Date(d.date + "T12:00:00").toDateString() : "Calendar", 18, 50);
+    const t = d && d.tasks && d.tasks.open || []; c.fillStyle = "#263238"; c.font = "28px system-ui";
+    const due = t.filter(x => x.due).slice(0, 4); if (!due.length) c.fillText("No timed tasks today", 18, 130);
+    due.forEach((x, k) => c.fillText(`${x.due}  ${x.title}`.slice(0, 30), 18, 130 + k * 44));
+  }, g, 0, 1.7, -S / 2 + 0.25);
+  box(3.4, 0.8, 1.6, "#a1887f", 0, 0.55, 1.2, g);
+}
+{ // War room: roadmap screen
+  const g = rooms.Roadmap.g;
+  P.war = canvasPlane(5.2, 2.8, 512, (c, w, h, d) => {
+    c.fillStyle = "#0d1b2a"; c.fillRect(0, 0, w, h); const r = d && d.roadmap;
+    c.fillStyle = "#80d8ff"; c.font = "bold 34px system-ui"; c.fillText("🧭 LIFE ROADMAP", 18, 44);
+    if (!r) { c.fillStyle = "#fff"; c.font = "26px system-ui"; c.fillText("Tap to create your roadmap", 18, 110); return; }
+    c.fillStyle = "#fff"; c.font = "28px system-ui"; c.fillText(`Now: ${r.phase}  ·  ${r.done}/${r.total}`, 18, 96);
+    c.fillStyle = "#263b55"; c.fillRect(18, 120, w - 36, 34); c.fillStyle = "#00e676"; c.fillRect(18, 120, (w - 36) * (r.total ? r.done / r.total : 0), 34);
+    c.fillStyle = "#fff"; c.fillText(`All steps: ${r.all_done}/${r.all}`, 18, 200);
+    if (r.late) { c.fillStyle = "#ff8a80"; c.fillText(`⚠ ${r.late} late`, 18, 240); }
+  }, g, 0, 1.8, -S / 2 + 0.25);
+  box(4, 0.6, 2, "#5d4037", 0, 0.45, 1.2, g);
+}
+{ // Vault: door, gold fill, coins, debt bar
+  const g = rooms.Wealth.g;
+  box(3.2, 3.2, 1.4, "#78909c", 0, 1.75, -2.4, g, { metalness: 0.6, roughness: 0.4 });
+  const door = cyl(1.2, 1.2, 0.3, "#b0bec5", 0, 1.75, -1.55, g, { metalness: 0.7, roughness: 0.3 }, 24); door.rotation.x = Math.PI / 2;
+  cyl(0.9, 0.9, 3.2, "#fffde7", 2.6, 1.75, 1.6, g, { transparent: true, opacity: 0.25 });
+  P.gold = cyl(0.82, 0.82, 3.0, "#ffd54f", 2.6, 0.2, 1.6, g, { metalness: 0.8, roughness: 0.3, emissive: "#6d4c00" }); P.gold.geometry.translate(0, 1.5, 0);
+  P.coins = new THREE.Group(); g.add(P.coins);
+  P.debt = box(1, 0.4, 0.4, "#e53935", -1.6, 0.5, 2.8, g); P.debt.geometry.translate(0.5, 0, 0);
+}
+{ // Gym
+  const g = rooms.Gym.g;
+  box(2.6, 0.5, 0.8, "#37474f", -1, 0.55, 1, g); box(0.3, 0.9, 0.3, "#263238", -2.1, 0.6, 1, g); box(0.3, 0.9, 0.3, "#263238", 0.1, 0.6, 1, g);
+  P.bars = [cyl(0.08, 0.08, 2.6, "#9e9e9e", 1.6, 0.9, -1.2, g), cyl(0.45, 0.45, 0.25, "#212121", 1.6, 0.9, -2.4, g), cyl(0.45, 0.45, 0.25, "#212121", 1.6, 0.9, 0, g)];
+  P.bars[0].rotation.x = Math.PI / 2; P.bars[1].rotation.x = Math.PI / 2; P.bars[2].rotation.x = Math.PI / 2;
+  P.gymSign = canvasPlane(4, 1.2, 512, (c, w, h, d) => {
+    c.fillStyle = "#111"; c.fillRect(0, 0, w, h); const wk = d && d.workouts ? d.workouts.week : 0;
+    c.fillStyle = wk >= 3 ? "#00e5ff" : "#ff4081"; c.font = "bold 54px system-ui"; c.textAlign = "center";
+    c.shadowColor = c.fillStyle; c.shadowBlur = 24; c.fillText(`🔥 ${wk} workouts this week`, w / 2, 98);
+  }, g, 0, 2.0, -S / 2 + 0.25);
+}
+{ // Library
+  const g = rooms.Learning.g;
+  for (let k = 0; k < 3; k++) box(4.6, 0.12, 0.9, "#6d4c41", 0, 0.6 + k * 0.85, -S / 2 + 0.7, g);
+  P.books = new THREE.Group(); g.add(P.books);
+  box(2, 0.12, 1.2, "#8d6e63", 1.5, 1.0, 1.5, g); cyl(0.05, 0.05, 1, "#8d6e63", 1.5, 0.5, 1.5, g);
+  P.lamp = new THREE.PointLight(0xffe082, 0, 6); P.lamp.position.set(1.5, 2.2, 1.5); g.add(P.lamp); sphere(0.22, "#ffe082", 1.5, 1.9, 1.5, g, { emissive: "#ffb300" });
+}
+{ // Zen garden: plant
+  const g = rooms.Mindset.g;
+  box(4, 0.25, 4, "#d7ccc8", 0, 0.28, 0.6, g);
+  P.plant = new THREE.Group(); P.plant.position.set(0, 0.4, 0.6); g.add(P.plant);
+  sphere(0.6, "#9e9e9e", -1.6, 0.6, 2, g); sphere(0.4, "#bdbdbd", 1.7, 0.5, -0.6, g);
+}
+{ // Rest pod
+  const g = rooms.Sleep.g;
+  P.pod = new THREE.Mesh(new THREE.CapsuleGeometry(0.9, 2.6, 6, 16), mat("#90a4ae")); P.pod.rotation.z = Math.PI / 2; P.pod.position.set(0, 1.1, 0.5); g.add(P.pod);
+}
+{ // Security
+  const g = rooms.Focus.g;
+  for (let k = 0; k < 3; k++) box(1.6, 1.0, 0.1, "#102027", -2 + k * 2, 1.9, -S / 2 + 0.3, g, { emissive: "#004d40" });
+  box(4.5, 0.8, 1.2, "#455a64", 0, 0.55, -1.8, g);
+  P.alarm = sphere(0.3, "#ff1744", 3, 2.6, -S / 2 + 0.4, g, { emissive: "#000000" });
+  P.alarmLight = new THREE.PointLight(0xff1744, 0, 7); P.alarmLight.position.set(3, 2.6, -2); g.add(P.alarmLight);
+}
+{ // AI team desks
+  const g = rooms.Team.g;
+  P.team = new THREE.Group(); g.add(P.team);
+}
+{ // Mailroom
+  const g = rooms.Approvals.g;
+  box(3.4, 1.0, 1.4, "#795548", 0, 0.65, 0, g);
+  P.mail = new THREE.Group(); P.mail.position.set(0, 1.2, 0); g.add(P.mail);
+}
+{ // Dashboard wall
+  const g = rooms.Dashboard.g;
+  P.dash = canvasPlane(6.6, 3.6, 768, (c, w, h, d) => {
+    c.fillStyle = "#0d1117"; c.fillRect(0, 0, w, h); c.fillStyle = "#58a6ff"; c.font = "bold 40px system-ui"; c.fillText("📊 DASHBOARD", 20, 52);
+    const k = d && d.kpis || []; const cw = (w - 40) / 3, ch = 120;
+    k.forEach((t, i) => { const x = 20 + (i % 3) * cw, y = 80 + Math.floor(i / 3) * (ch + 14);
+      c.fillStyle = "#161b22"; roundRect(c, x, y, cw - 12, ch, 18); c.fill();
+      c.fillStyle = "#8b949e"; c.font = "26px system-ui"; c.fillText(`${t.icon} ${t.label}`, x + 16, y + 40);
+      c.fillStyle = t.good ? "#3fb950" : "#f0883e"; c.font = "bold 44px system-ui"; c.fillText(String(t.value).slice(0, 12), x + 16, y + 96); });
+  }, g, 0, 2.2, -S / 2 + 0.25);
+}
+// skyline and rain
+const skyline = new THREE.Group(); scene.add(skyline);
+const rain = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0x90caf9, size: 0.12, transparent: true, opacity: 0.7 }));
+{ const n = 600, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = (Math.random() - 0.5) * 50; a[i * 3 + 1] = Math.random() * 30; a[i * 3 + 2] = (Math.random() - 0.5) * 50; }
+  rain.geometry.setAttribute("position", new THREE.BufferAttribute(a, 3)); rain.visible = false; scene.add(rain); }
+// you
+const avatar = person("#00c853", scene, rooms.Today.x + 1.5, rooms.Today.z + 1.5);
+let walkTo = null, afterWalk = null;
+// confetti
+const confetti = new THREE.Group(); scene.add(confetti);
+
+// ---------------------------------------------------------------- data -> scene
+let D = null;
+function setData(d) {
+  D = d;
+  applyTheme(d.theme);
+  P.board.redraw(d); P.clock.redraw(d); P.calendar.redraw(d); P.war.redraw(d); P.gymSign.redraw(d); P.dash.redraw(d);
+  const w = d.water ? Math.min(100, d.water.percent || 0) : 0; P.water.scale.y = Math.max(0.02, w / 100);
+  const m = d.money || {}; const prog = Math.max(0, m.progress_pct || 0);
+  P.gold.scale.y = Math.max(0.03, Math.min(1, Math.log10(1 + prog * 10) / 3));
+  P.coins.clear(); [1e3, 3e3, 1e4, 2.5e4, 5e4, 1e5, 2.5e5, 5e5, 1e6].forEach((t, k) => { if ((m.usd || 0) >= t) cyl(0.35, 0.35, 0.12, "#ffca28", -2.6 + (k % 3) * 0.8, 0.25 + Math.floor(k / 3) * 0.14, 2.4, P.coins, { metalness: 0.8, roughness: 0.3 }); });
+  P.debt.scale.x = m.debt ? Math.max(0.2, Math.min(4, m.debt / 25000)) : 0.001; P.debt.visible = !!m.debt;
+  const today = d.workouts && d.workouts.today; P.bars.forEach(b => (b.material = mat(today ? "#00e5ff" : "#9e9e9e", today ? { emissive: "#006064" } : {})));
+  P.books.clear(); const nb = Math.min(36, Math.round(((d.learning || {}).hours_week || 0) * 3));
+  for (let k = 0; k < nb; k++) box(0.22, 0.6, 0.5, ["#e53935", "#1e88e5", "#43a047", "#fdd835", "#8e24aa"][k % 5], -2.1 + (k % 18) * 0.25, 0.97 + Math.floor(k / 18) * 0.85, -S / 2 + 0.7, P.books);
+  P.lamp.intensity = nb ? 2 : 0;
+  // plant
+  P.plant.clear(); const h = d.habits || {}; const streak = Math.min(30, h.best_streak || 0); const tall = 0.6 + streak * 0.09;
+  cyl(0.5, 0.4, 0.6, "#8d6e63", 0, 0.3, 0, P.plant);
+  cyl(0.08, 0.1, tall, h.wilting ? "#8d6e63" : "#388e3c", 0, 0.6 + tall / 2, 0, P.plant);
+  for (let k = 0; k < 3 + Math.floor(streak / 3); k++) { const a = k * 2.1; sphere(0.32, h.wilting ? "#a1887f" : "#66bb6a", Math.cos(a) * 0.5, 0.7 + (k / (3 + streak / 3)) * tall, Math.sin(a) * 0.5, P.plant); }
+  P.plant.rotation.z = h.wilting ? 0.25 : 0;
+  const s = d.sleep || {}; P.pod.material = mat(s.hours == null ? "#90a4ae" : s.hours >= 7 ? "#66bb6a" : s.hours >= 6 ? "#ffb74d" : "#e57373");
+  const strict = !!d.strict; P.alarm.material = mat("#ff1744", { emissive: strict ? "#ff1744" : "#000000" });
+  // AI team
+  P.team.clear(); (d.workers || []).slice(0, 6).forEach((wk, k) => {
+    const x = -2.4 + (k % 3) * 2.4, z = -1.4 + Math.floor(k / 3) * 2.8;
+    box(1.6, 0.7, 0.9, "#a1887f", x, 0.5, z, P.team);
+    const p = person(["#5c6bc0", "#26a69a", "#ef6c00", "#8e24aa", "#00897b", "#6d4c41"][k], P.team, x, z + 0.9); p.scale.setScalar(0.75);
+    p.userData.wave = !!wk.unread;
+    const b = label(wk.icon || "🤖", wk.unread ? "new note" : wk.has_note ? "note" : ""); b.scale.set(2.4, 0.75, 1); b.position.set(x, 2.6, z + 0.9); P.team.add(b);
+    p.userData.room = "Team"; b.userData.room = "Team";
+  });
+  // mail
+  P.mail.clear(); const n = Math.min(12, (d.approvals || {}).count || 0);
+  for (let k = 0; k < n; k++) { const e = box(0.9, 0.06, 0.6, "#fafafa", -1.1 + (k % 3) * 1.1, Math.floor(k / 3) * 0.08, 0, P.mail); e.rotation.y = (k % 2 ? 0.2 : -0.15); e.userData.room = "Approvals"; }
+  // labels with live status
+  const status = { Today: d.tasks ? `${d.tasks.open_count} to do` : "", Wealth: m.level ? `Level ${m.level.level}` : "", Approvals: n ? `${n} waiting` : "all clear",
+    Mindset: h.best_streak ? `🔥 ${h.best_streak}` : "", Sleep: s.hours ? `${s.hours} h` : "", Gym: d.workouts ? `${d.workouts.week}/3` : "", Roadmap: d.roadmap ? d.roadmap.phase : "",
+    Learning: d.learning ? `${d.learning.hours_week} h` : "", Team: (d.workers || []).filter(w => w.unread).length ? "new notes" : "", Focus: strict ? "STRICT ON" : "", Plan: "", Dashboard: "" };
+  ROOMS.forEach(([k, name]) => { const r = rooms[k]; r.g.remove(r.label); r.label = label(name, status[k] || ""); r.label.position.set(0, 5.2, 0); r.g.add(r.label); });
+  buildSkyline(m.level ? m.level.level : 1);
+  buildDeco(d.items || []);
+  timeOfDay(d.hour);
+  rain.visible = d.mood && d.mood.mood != null && d.mood.mood <= 2;
+}
+function buildSkyline(level) {
+  skyline.clear();
+  const n = 6 + level * 5, rnd = mulberry(level * 97);
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * Math.PI * 2, r = 34 + rnd() * 14, hgt = 3 + rnd() * (4 + level * 5);
+    const b = box(3 + rnd() * 3, hgt, 3 + rnd() * 3, ["#546e7a", "#607d8b", "#455a64", "#37474f"][i % 4], Math.cos(a) * r, hgt / 2 - 0.2, Math.sin(a) * r, skyline);
+    b.userData.window = true;
+  }
+  if (level >= 5) { const crown = box(26, 0.4, 37, "#ffd54f", 0, -0.35, 0, skyline, { metalness: 0.6, emissive: "#3e2723" }); crown.userData.gold = true; }
+}
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function buildDeco(items) {
+  deco.clear(); const has = k => items.includes(k); const at = (room, x, z) => [rooms[room].x + x, rooms[room].z + z];
+  if (has("plant")) [["Today", 3.2, -3.2], ["Plan", 3.2, 3.2], ["Dashboard", -3.2, 3.2], ["Team", 3.2, -3.2]].forEach(([r, x, z]) => { const [px, pz] = at(r, x, z);
+    cyl(0.35, 0.3, 0.5, "#6d4c41", px, 0.4, pz, deco); sphere(0.55, "#43a047", px, 1.05, pz, deco); });
+  if (has("poster")) ["Today", "Gym", "Learning"].forEach(r => { const [px, pz] = at(r, -S / 2 + 0.22, 1.5); const p = canvasPlane(1.4, 1.9, 256, (c, w, h) => {
+    c.fillStyle = "#3949ab"; c.fillRect(0, 0, w, h); c.fillStyle = "#fff"; c.font = "bold 34px system-ui"; c.textAlign = "center"; c.fillText("KEEP", w / 2, 120); c.fillText("GOING", w / 2, 170); c.font = "70px system-ui"; c.fillText("🚀", w / 2, 270); }, deco, px, 1.7, pz, Math.PI / 2); });
+  if (has("coffee")) { const [px, pz] = at("Today", 3.2, 2.8); box(0.8, 1.2, 0.6, "#3e2723", px, 0.75, pz, deco); sphere(0.15, "#ff7043", px, 1.1, pz + 0.31, deco, { emissive: "#bf360c" }); }
+  if (has("sofa")) { const [px, pz] = at("Today", -1.2, 3.2); box(3, 0.6, 1, "#5c6bc0", px, 0.5, pz, deco); box(3, 0.9, 0.3, "#5c6bc0", px, 0.95, pz + 0.4, deco); }
+  if (has("neon")) { const n = canvasPlane(7, 1.4, 512, (c, w, h) => { c.fillStyle = "#ff4081"; c.shadowColor = "#ff4081"; c.shadowBlur = 30; c.font = "bold 90px system-ui"; c.textAlign = "center"; c.fillText("SAKUNA HQ", w / 2, 105); },
+    deco, rooms.Plan.x, 3.6, rooms.Plan.z - S / 2 - 0.4); n.mesh.material.depthTest = true; }
+  if (has("trophy")) { const [px, pz] = at("Wealth", -2.8, -2.6); box(1.2, 2.4, 0.6, "#5d4037", px, 1.35, pz, deco); for (let k = 0; k < 3; k++) cyl(0.12, 0.2, 0.4, "#ffd54f", px, 0.9 + k * 0.7, pz + 0.1, deco, { metalness: 0.8 }); }
+  if (has("aquarium")) { const [px, pz] = at("Mindset", 2.6, -2.6); box(2, 1.2, 0.9, "#4fc3f7", px, 1.2, pz, deco, { transparent: true, opacity: 0.45 });
+    for (let k = 0; k < 4; k++) { const f = sphere(0.12, ["#ff7043", "#ffd54f", "#ba68c8", "#4db6ac"][k], px, 1.1 + k * 0.1, pz, deco); f.userData.fish = { px, phase: k * 1.6 }; } }
+  if (has("piano")) { const [px, pz] = at("Learning", -2.2, 2.4); box(2, 1, 1, "#212121", px, 0.65, pz, deco, { metalness: 0.4 }); box(2, 0.05, 0.3, "#fafafa", px, 1.18, pz + 0.4, deco); }
+  if (has("rooftop")) for (let i = 0; i < 10; i++) { const x = (i % 5 - 2) * 5, z = i < 5 ? -20 : 20; cyl(0.25, 0.3, 1.2, "#6d4c41", x, 0.45, z, deco); sphere(1.1, "#2e7d32", x, 1.7, z, deco); }
+}
+function timeOfDay(h) {
+  const day = h >= 7 && h < 17, dusk = (h >= 17 && h < 19) || (h >= 5 && h < 7);
+  scene.background = new THREE.Color(day ? "#87ceeb" : dusk ? "#ff8a65" : "#0b1020");
+  hemi.intensity = day ? 1.0 : dusk ? 0.8 : 0.55; sun.intensity = day ? 1.4 : dusk ? 0.9 : 0.35; sun.color = new THREE.Color(dusk ? "#ffcc80" : day ? "#ffffff" : "#90caf9");
+  skyline.children.forEach(b => { if (b.userData.window) b.material = mat(b.material.color.getStyle(), (!day ? { emissive: "#ffd54f", emissiveIntensity: 0.15 } : {})); });
+}
+
+// ---------------------------------------------------------------- camera, taps, walking
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight, a = w / h; renderer.setSize(w, h, false);
+  let halfW = 17, halfH = halfW / a; if (halfH < 15) { halfH = 15; halfW = halfH * a; }
+  camera.left = -halfW; camera.right = halfW; camera.top = halfH; camera.bottom = -halfH; camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize); resize();
+controls.target.set(0, 0, 0); controls.update();
+let fly = null;
+function focusRoom(key) { const r = rooms[key]; if (!r) return; fly = { t: 0, from: controls.target.clone(), to: new THREE.Vector3(r.x, 0, r.z), z0: camera.zoom, z1: 2.0 }; }
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+canvas.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener("pointerup", e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return;
+  ptr.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(office.children, true).find(h => roomOf(h.object));
+  if (!hit) return;
+  const key = roomOf(hit.object); const r = rooms[key];
+  tip(`${r.name}${hit.object.userData.room === "Approvals" && D && D.approvals && D.approvals.count ? " · tap again to review" : ""}`);
+  focusRoom(key);
+  walkTo = new THREE.Vector3(r.x + 1.2, 0.15, r.z + 1.8);
+  afterWalk = () => send({ type: "open", target: key });
+});
+function roomOf(o) { while (o) { if (o.userData && o.userData.room) return o.userData.room; if (o.parent === office) break; o = o.parent; }
+  const g = o; return ROOMS.map(r => r[0]).find(k => rooms[k].g === g) || null; }
+let tipTimer = 0; function tip(t) { tipEl.textContent = t; tipEl.style.opacity = 1; clearTimeout(tipTimer); tipTimer = setTimeout(() => (tipEl.style.opacity = 0), 2200); }
+
+// deliveries (an AI worker brings a nudge) and celebrations
+const deliveries = [];
+function deliver(m) {
+  const t = rooms.Team, l = rooms.Today;
+  const p = person("#ff7043", scene, t.x, t.z); const b = label("✉️", (m.title || "").slice(0, 22)); b.scale.set(4.4, 1.4, 1); b.position.y = 3.3; p.add(b);
+  deliveries.push({ p, to: new THREE.Vector3(avatar.position.x + 1, 0.15, avatar.position.z), target: m.target || "Today", t: 0 });
+  tip(`✉️ ${m.title || "A note for you"}`);
+}
+function celebrate() {
+  for (let i = 0; i < 70; i++) { const c = box(0.15, 0.15, 0.04, ["#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#e040fb"][i % 5], avatar.position.x, 3, avatar.position.z, confetti);
+    c.userData.v = new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.3 + Math.random() * 0.3, (Math.random() - 0.5) * 0.4); c.userData.life = 90; }
+}
+
+// ---------------------------------------------------------------- loop (30 fps, paused when hidden)
+let paused = false, last = 0;
+document.addEventListener("visibilitychange", () => (paused = document.hidden));
+renderer.setAnimationLoop(ts => {
+  if (paused || ts - last < 33) return; const dt = Math.min(0.1, (ts - last) / 1000); last = ts;
+  if (fly) { fly.t = Math.min(1, fly.t + dt * 1.6); const k = 1 - Math.pow(1 - fly.t, 3);
+    controls.target.lerpVectors(fly.from, fly.to, k); camera.zoom = fly.z0 + (fly.z1 - fly.z0) * k; camera.updateProjectionMatrix(); if (fly.t >= 1) fly = null; }
+  if (walkTo) { const d = walkTo.clone().sub(avatar.position); d.y = 0; const dist = d.length();
+    if (dist < 0.15) { walkTo = null; const f = afterWalk; afterWalk = null; if (f) setTimeout(f, 250); }
+    else { d.normalize().multiplyScalar(Math.min(dist, dt * 14)); avatar.position.add(d); avatar.rotation.y = Math.atan2(d.x, d.z); avatar.position.y = 0.15 + Math.abs(Math.sin(ts / 90)) * 0.15; } }
+  for (const dl of [...deliveries]) { const d = dl.to.clone().sub(dl.p.position); d.y = 0; const dist = d.length();
+    if (dist > 0.2) { d.normalize().multiplyScalar(Math.min(dist, dt * 6)); dl.p.position.add(d); dl.p.rotation.y = Math.atan2(d.x, d.z); dl.p.position.y = 0.15 + Math.abs(Math.sin(ts / 110)) * 0.12; }
+    else if ((dl.t += dt) > 6) { scene.remove(dl.p); deliveries.splice(deliveries.indexOf(dl), 1); } }
+  P.team.children.forEach(o => { if (o.userData.wave) o.userData.arm.rotation.z = Math.sin(ts / 180) * 0.9 - 0.6; });
+  deco.children.forEach(o => { const f = o.userData.fish; if (f) o.position.x = f.px + Math.sin(ts / 700 + f.phase) * 0.7; });
+  confetti.children.slice().forEach(c => { c.position.add(c.userData.v); c.userData.v.y -= 0.02; c.rotation.x += 0.2; if (--c.userData.life <= 0) confetti.remove(c); });
+  if (rain.visible) { const a = rain.geometry.attributes.position.array; for (let i = 1; i < a.length; i += 3) { a[i] -= 0.6; if (a[i] < 0) a[i] = 30; } rain.geometry.attributes.position.needsUpdate = true; }
+  if (D && D.strict) P.alarmLight.intensity = 1.5 + Math.sin(ts / 200) * 1.2; else P.alarmLight.intensity = 0;
+  controls.update(); renderer.render(scene, camera);
+});
+
+// ---------------------------------------------------------------- messages from the app
+function receive(m) {
+  if (!m || typeof m !== "object") return;
+  if (m.type === "data" && m.data) setData(m.data);
+  else if (m.type === "focus") focusRoom(m.room);
+  else if (m.type === "deliver") deliver(m);
+  else if (m.type === "celebrate") celebrate();
+  else if (m.type === "pause") paused = !!m.on;
+}
+const queued = window.hqQueue || []; window.hqReceive = receive; queued.forEach(receive);
+document.getElementById("load").remove();
+window.hqReady = true;
+send({ type: "ready" });
+</script>
+</body>
+</html>

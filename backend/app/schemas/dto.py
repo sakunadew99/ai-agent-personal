@@ -494,6 +494,14 @@ class ThinkIn(BaseModel):
     method: Literal["woop", "whys"] = "woop"
 
 
+class HqBuyIn(BaseModel):
+    item: str = Field(min_length=2, max_length=20)
+
+
+class HqThemeIn(BaseModel):
+    theme: Literal["default", "sunset", "ocean", "forest", "mono"]
+
+
 class DriveAutoIn(BaseModel):
     on: bool
 

@@ -45,6 +45,7 @@ import { AskPage, BodyPage, ContentPage, HubPage, LearnFeedPage, ReelsPage, Disc
 import { DreamsPage, DrillPage, HealthAdvicePanel, MedicinesPage, ReceiptPage, RitualsPage, SkillsPage, SkinPage } from "@/components/LifeOsPages7";
 import { DayPage, GymPage, LanguagesPage, ProgressPage } from "@/components/LifeOsPages4";
 import { NudgeBanner, TodayPlanCard } from "@/components/SmartCards";
+import { HqPage } from "@/components/HqPage";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 type Row = JsonRecord;
@@ -53,6 +54,7 @@ type Field = { name: string; label: string; type?: string; required?: boolean; o
 const navigation = [
   { label: "Home", icon: "home", group: "TODAY", hint: "Your day at a glance" },
   { label: "Today", icon: "sun", hint: "24-hour ring, sleep, water, habits, week review" },
+  { label: "Sakuna HQ", icon: "home", hint: "Your life as a living 3D office + dashboard" },
   { label: "Life board", icon: "check", hint: "Tasks Now/Next/Later and habit strength" },
   { label: "Sleep", icon: "moon", hint: "Bedtime and wake time from phone use and Mi Band" },
   { label: "Water", icon: "heart", hint: "Daily target from your weight" },
@@ -168,7 +170,7 @@ function niceDate(value: unknown) {
 }
 // Same groups as the phone's "All apps"; anything not listed lands in MORE so a new page is never hidden.
 const NAV_GROUPS: [string, string[]][] = [
-  ["🌞 TODAY & PLAN", ["Home", "Today", "Life board", "Ask Sakuna", "Focus", "Planner", "My day", "Day tracker", "My schedule", "Morning & evening", "Capture inbox", "Weekly review", "Life balance", "My life", "Search"]],
+  ["🌞 TODAY & PLAN", ["Home", "Today", "Sakuna HQ", "Life board", "Ask Sakuna", "Focus", "Planner", "My day", "Day tracker", "My schedule", "Morning & evening", "Capture inbox", "Weekly review", "Life balance", "My life", "Search"]],
   ["💪 BODY", ["Health", "Gym", "Fitness guide", "Body measurements", "Sleep", "Water", "Martial arts & swimming", "Skin & glow", "Pelvic floor", "Medicines"]],
   ["🎓 GROW", ["Learning", "Reading", "Learn anything", "Languages", "Say it", "Speaking coach", "English check", "Role-play coach", "Exam coach", "Skills & trainers", "Study abroad", "Progress", "Brain gym"]],
   ["📺 DISCOVER", ["Learning hub", "Learning reels", "Learning feed", "My videos", "News"]],
@@ -469,6 +471,7 @@ export default function Home() {
       case "Home": return <><Overview dashboard={dashboard} onNavigate={navigate} reply={chatReply} text={chatText} setText={setChatText} ask={askAssistant} pending={askingAssistant} onCompleteTask={async id => { await call(`/tasks/${id}/complete`, token, { method: "PATCH" }); setToast("Task completed"); await fetchPage("Home", token); }} quickStart={<><NudgeBanner token={token}/><TodayPlanCard token={token} onOpen={page => navigate(page as Parameters<typeof navigate>[0])}/><LifeCompassCard token={token} onNavigate={page => navigate(page as Parameters<typeof navigate>[0])}/><CommandBar token={token} onChanged={() => void fetchPage("Home", token)}/><CoachCard token={token} onNavigate={navigate} onChanged={() => void fetchPage("Home", token)}/><QuickStart onNavigate={navigate} onCapture={() => setPaletteOpen(true)} openTasks={Number(dashboard.task_counts?.open ?? tasks.length)}/><SecondBrainCard token={token} onChanged={() => { call<Row[]>("/approvals", token).then(rows => setPendingApprovals(toList(rows).filter(row => row.status === "pending").length)).catch(() => undefined); }}/></>} /></>;
       case "Weekly review": return <WeeklyReview tasks={toList(data.tasks)} sessions={toList(data.sessions)} dashboard={data.dashboard || {}} reviews={toList(data.reviews)} save={async content => { await submit("/memories", { content, category: "decision" }); }} />;
       case "My life": return <MyLife tasks={tasks} goals={goals} habits={toList(data.habits)} token={token} refresh={() => fetchPage()} submit={submit} />;
+      case "Sakuna HQ": return <HqPage token={token} onNavigate={navigate}/>;
       case "Assistant": return <ChatPage token={token} conversations={toList(data.conversations)} onChanged={() => { call<Row[]>("/conversations", token).then(rows => setData(current => ({ ...current, conversations: rows }))).catch(() => undefined); }} />;
       case "Capture inbox": return <InboxPage token={token} />;
       case "Planner": return <><PlannerBoard token={token} /><Planner plan={data.plan || {}} week={toList(data.week)} submit={submit} token={token} /></>;
