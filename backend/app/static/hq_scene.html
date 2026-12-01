@@ -369,7 +369,8 @@ function timeOfDay(h) {
   const day = h >= 7 && h < 17, dusk = (h >= 17 && h < 19) || (h >= 5 && h < 7);
   scene.background = new THREE.Color(day ? "#87ceeb" : dusk ? "#ff8a65" : "#0b1020");
   hemi.intensity = day ? 1.0 : dusk ? 0.8 : 0.55; sun.intensity = day ? 1.4 : dusk ? 0.9 : 0.35; sun.color = new THREE.Color(dusk ? "#ffcc80" : day ? "#ffffff" : "#90caf9");
-  skyline.children.forEach(b => { if (b.userData.window) b.material = mat(b.material.color.getStyle(), (!day ? { emissive: "#ffd54f", emissiveIntensity: 0.15 } : {})); });
+  skyline.children.forEach((b, i) => { if (b.userData.window) b.material = day ? mat(["#546e7a", "#607d8b", "#455a64", "#37474f"][i % 4])
+    : mat(["#1c2833", "#212f3d", "#17202a", "#1b2631"][i % 4], { emissive: i % 3 ? "#ffca28" : "#4fc3f7", emissiveIntensity: 0.05 }); });   // dark towers, faint lights at night
 }
 
 // ---------------------------------------------------------------- camera, taps, walking
@@ -379,6 +380,7 @@ function resize() {
   camera.left = -halfW; camera.right = halfW; camera.top = halfH; camera.bottom = -halfH; camera.updateProjectionMatrix();
 }
 window.addEventListener("resize", resize); resize();
+camera.zoom = window.innerWidth < window.innerHeight ? 0.78 : 0.95; camera.updateProjectionMatrix();   // whole office visible on a portrait phone
 controls.target.set(0, 0, 0); controls.update();
 let fly = null;
 function focusRoom(key) { const r = rooms[key]; if (!r) return; fly = { t: 0, from: controls.target.clone(), to: new THREE.Vector3(r.x, 0, r.z), z0: camera.zoom, z1: 2.0 }; }
