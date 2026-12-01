@@ -35,6 +35,8 @@
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
 const send = window.hqSend;
 const canvas = document.getElementById("c");
@@ -86,12 +88,43 @@ function label(text, sub, color = "#ffffff") {
   s.scale.set(5.2, 1.62, 1); s.renderOrder = 10; return s;
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+// CC0 models (served next to this page): Kenney furniture + the "RobotExpressive" robot. Until they load (or if they can't),
+// simple shapes stand in, so the office always works.
+const MODELS = {}; let ROBOT = null; const mixers = new Set();
+const FALLBACK = { desk: [2, 1.05, 1.07, "#a1887f"], chairDesk: [0.9, 1.6, 0.86, "#455a64"], computerScreen: [1.07, 0.8, 0.28, "#263238"], bookcaseOpen: [1.09, 2.4, 0.68, "#8d6e63"],
+  bookcaseClosedWide: [2.18, 2.15, 0.68, "#8d6e63"], loungeSofa: [2.67, 1.25, 1.12, "#5c6bc0"], loungeChair: [1.33, 1.25, 1.12, "#5c6bc0"], loungeChairRelax: [1.33, 1.72, 1.84, "#7986cb"],
+  tableCoffee: [1.8, 0.63, 1.09, "#a1887f"], tableCoffeeGlass: [1.8, 0.63, 1.09, "#b3e5fc"], tableRound: [1.89, 1.0, 2.18, "#a1887f"], stoolBar: [0.72, 1.18, 0.63, "#795548"],
+  rugRectangle: [4.28, 0.03, 2.51, "#90a4ae"], rugRound: [2.51, 0.03, 2.51, "#b0bec5"], pottedPlant: [0.58, 1.78, 0.66, "#43a047"], bedSingle: [1.55, 1.02, 3.06, "#cfd8dc"],
+  kitchenBar: [1.17, 1.14, 0.57, "#8d6e63"], kitchenCoffeeMachine: [0.52, 0.48, 0.65, "#3e2723"], coatRackStanding: [0.74, 2.1, 0.74, "#6d4c41"], speaker: [0.4, 1.73, 0.4, "#212121"],
+  sideTable: [1.46, 1.05, 0.6, "#8d6e63"], cardboardBoxClosed: [0.58, 0.77, 0.58, "#bc8f5a"], cardboardBoxOpen: [1.01, 0.77, 0.58, "#bc8f5a"], bench: [1.09, 1.28, 0.54, "#455a64"],
+  lampRoundFloor: [0.41, 2.34, 0.48, "#fff59d"], lampSquareTable: [0.33, 0.79, 0.33, "#fff59d"], cabinetBedDrawerTable: [0.72, 0.72, 0.59, "#8d6e63"], radio: [0.86, 0.62, 0.27, "#6d4c41"],
+  plantSmall1: [0.26, 0.38, 0.26, "#66bb6a"], plantSmall2: [0.26, 0.38, 0.26, "#66bb6a"], plantSmall3: [0.27, 0.39, 0.23, "#66bb6a"], bear: [1.06, 1.23, 0.67, "#a1887f"] };
+function model(name, parent, x, z, opts = {}) {
+  const { s = 1, ry = 0, y = 0.15 } = opts;
+  let o;
+  if (MODELS[name]) o = MODELS[name].clone();
+  else { const f = FALLBACK[name] || [1, 1, 1, "#9e9e9e"]; const gm = new THREE.BoxGeometry(f[0], f[1], f[2]); gm.translate(0, f[1] / 2, 0); o = new THREE.Mesh(gm, mat(f[3])); }
+  o.scale.setScalar(s); o.position.set(x, y, z); o.rotation.y = ry; parent.add(o); return o;
+}
+function clearGroup(g) { g.traverse(o => { if (o.userData && o.userData.mixer) mixers.delete(o.userData.mixer); }); g.clear(); }
 function person(color, parent, x, z) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.9, 4, 10), mat(color)); body.position.y = 1.0; g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mat("#ffd7b5")); head.position.y = 2.15; g.add(head);
-  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.6, 3, 6), mat(color)); arm.position.set(0.58, 1.2, 0); g.add(arm);
-  g.userData.arm = arm; g.position.set(x, 0.15, z); parent.add(g); return g;
+  const g = new THREE.Group(); g.position.set(x, 0.15, z); parent.add(g);
+  g.userData.play = () => {};
+  if (ROBOT) {
+    const r = SkeletonUtils.clone(ROBOT.scene); r.scale.setScalar(ROBOT.scale);
+    r.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); if (/main/i.test(o.material.name || "")) o.material.color.set(color); } });
+    g.add(r);
+    const mixer = new THREE.AnimationMixer(r); const acts = {}; ROBOT.clips.forEach(c => (acts[c.name] = mixer.clipAction(c)));
+    let cur = null;
+    g.userData.play = name => { const a = acts[name] || acts.Idle; if (!a || cur === a) return; a.reset().fadeIn(0.25).play(); if (cur) cur.fadeOut(0.25); cur = a; };
+    g.userData.play("Idle"); g.userData.mixer = mixer; mixers.add(mixer);
+  } else {
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.9, 4, 10), mat(color)); body.position.y = 1.0; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mat("#ffd7b5")); head.position.y = 2.15; g.add(head);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.6, 3, 6), mat(color)); arm.position.set(0.58, 1.2, 0); g.add(arm);
+    g.userData.arm = arm;
+  }
+  return g;
 }
 
 // ---------------------------------------------------------------- themes and rooms
@@ -119,12 +152,13 @@ ROOMS.forEach(([key, name], i) => {
   const wallA = box(S, 2.2, 0.2, "#e9e4dc", 0, 1.25, -S / 2 + 0.1, g);
   const wallB = box(0.2, 2.2, S, "#e9e4dc", -S / 2 + 0.1, 1.25, 0, g);
   const lab = label(name, ""); lab.position.set(0, 5.2, 0); g.add(lab);
-  rooms[key] = { g, floor, walls: [wallA, wallB], label: lab, name, x, z, idx: i };
+  const furn = new THREE.Group(); g.add(furn);
+  rooms[key] = { g, floor, walls: [wallA, wallB], label: lab, name, x, z, idx: i, furn };
 });
 function applyTheme(t) {
   const th = THEMES[t] || THEMES.default;
   ROOMS.forEach(([k], i) => { rooms[k].floor.material = mat(th.floors[i]); rooms[k].walls.forEach(w => (w.material = mat(th.wall))); });
-  avatar.traverse(o => { if (o.isMesh && o !== avatar.children[1]) o.material = mat(th.accent); });
+  if (!ROBOT) avatar.traverse(o => { if (o.isMesh && o !== avatar.children[1]) o.material = mat(th.accent); });
 }
 
 // ---------------------------------------------------------------- static furniture + dynamic props
@@ -147,7 +181,6 @@ const deco = new THREE.Group(); scene.add(deco);
   cyl(0.5, 0.6, 1.0, "#90a4ae", -3.0, 0.65, 2.6, g);
   P.bottle = cyl(0.42, 0.42, 1.2, "#e1f5fe", -3.0, 1.75, 2.6, g, { transparent: true, opacity: 0.35 });
   P.water = cyl(0.38, 0.38, 1.1, "#29b6f6", -3.0, 1.2, 2.6, g); P.water.geometry.translate(0, 0.55, 0);
-  box(2.6, 0.9, 1.0, "#8d6e63", 1.4, 0.6, 1.8, g);      // reception desk
 }
 { // Plan room: wall calendar
   const g = rooms.Plan.g;
@@ -158,7 +191,6 @@ const deco = new THREE.Group(); scene.add(deco);
     const due = t.filter(x => x.due).slice(0, 4); if (!due.length) c.fillText("No timed tasks today", 18, 130);
     due.forEach((x, k) => c.fillText(`${x.due}  ${x.title}`.slice(0, 30), 18, 130 + k * 44));
   }, g, 0, 1.7, -S / 2 + 0.25);
-  box(3.4, 0.8, 1.6, "#a1887f", 0, 0.55, 1.2, g);
 }
 { // War room: roadmap screen
   const g = rooms.Roadmap.g;
@@ -171,7 +203,6 @@ const deco = new THREE.Group(); scene.add(deco);
     c.fillStyle = "#fff"; c.fillText(`All steps: ${r.all_done}/${r.all}`, 18, 200);
     if (r.late) { c.fillStyle = "#ff8a80"; c.fillText(`⚠ ${r.late} late`, 18, 240); }
   }, g, 0, 1.8, -S / 2 + 0.25);
-  box(4, 0.6, 2, "#5d4037", 0, 0.45, 1.2, g);
 }
 { // Vault: door, gold fill, coins, debt bar
   const g = rooms.Wealth.g;
@@ -184,7 +215,6 @@ const deco = new THREE.Group(); scene.add(deco);
 }
 { // Gym
   const g = rooms.Gym.g;
-  box(2.6, 0.5, 0.8, "#37474f", -1, 0.55, 1, g); box(0.3, 0.9, 0.3, "#263238", -2.1, 0.6, 1, g); box(0.3, 0.9, 0.3, "#263238", 0.1, 0.6, 1, g);
   P.bars = [cyl(0.08, 0.08, 2.6, "#9e9e9e", 1.6, 0.9, -1.2, g), cyl(0.45, 0.45, 0.25, "#212121", 1.6, 0.9, -2.4, g), cyl(0.45, 0.45, 0.25, "#212121", 1.6, 0.9, 0, g)];
   P.bars[0].rotation.x = Math.PI / 2; P.bars[1].rotation.x = Math.PI / 2; P.bars[2].rotation.x = Math.PI / 2;
   P.gymSign = canvasPlane(4, 1.2, 512, (c, w, h, d) => {
@@ -195,25 +225,21 @@ const deco = new THREE.Group(); scene.add(deco);
 }
 { // Library
   const g = rooms.Learning.g;
-  for (let k = 0; k < 3; k++) box(4.6, 0.12, 0.9, "#6d4c41", 0, 0.6 + k * 0.85, -S / 2 + 0.7, g);
   P.books = new THREE.Group(); g.add(P.books);
-  box(2, 0.12, 1.2, "#8d6e63", 1.5, 1.0, 1.5, g); cyl(0.05, 0.05, 1, "#8d6e63", 1.5, 0.5, 1.5, g);
   P.lamp = new THREE.PointLight(0xffe082, 0, 6); P.lamp.position.set(1.5, 2.2, 1.5); g.add(P.lamp); sphere(0.22, "#ffe082", 1.5, 1.9, 1.5, g, { emissive: "#ffb300" });
 }
 { // Zen garden: plant
   const g = rooms.Mindset.g;
-  box(4, 0.25, 4, "#d7ccc8", 0, 0.28, 0.6, g);
   P.plant = new THREE.Group(); P.plant.position.set(0, 0.4, 0.6); g.add(P.plant);
   sphere(0.6, "#9e9e9e", -1.6, 0.6, 2, g); sphere(0.4, "#bdbdbd", 1.7, 0.5, -0.6, g);
 }
 { // Rest pod
   const g = rooms.Sleep.g;
-  P.pod = new THREE.Mesh(new THREE.CapsuleGeometry(0.9, 2.6, 6, 16), mat("#90a4ae")); P.pod.rotation.z = Math.PI / 2; P.pod.position.set(0, 1.1, 0.5); g.add(P.pod);
+  P.pod = box(1.4, 0.18, 1.9, "#90a4ae", 0, 1.0, 1.0, g);    // the blanket on the bed: its colour = last night's sleep
 }
 { // Security
   const g = rooms.Focus.g;
   for (let k = 0; k < 3; k++) box(1.6, 1.0, 0.1, "#102027", -2 + k * 2, 1.9, -S / 2 + 0.3, g, { emissive: "#004d40" });
-  box(4.5, 0.8, 1.2, "#455a64", 0, 0.55, -1.8, g);
   P.alarm = sphere(0.3, "#ff1744", 3, 2.6, -S / 2 + 0.4, g, { emissive: "#000000" });
   P.alarmLight = new THREE.PointLight(0xff1744, 0, 7); P.alarmLight.position.set(3, 2.6, -2); g.add(P.alarmLight);
 }
@@ -223,8 +249,7 @@ const deco = new THREE.Group(); scene.add(deco);
 }
 { // Mailroom
   const g = rooms.Approvals.g;
-  box(3.4, 1.0, 1.4, "#795548", 0, 0.65, 0, g);
-  P.mail = new THREE.Group(); P.mail.position.set(0, 1.2, 0); g.add(P.mail);
+  P.mail = new THREE.Group(); P.mail.position.set(0, 1.12, 0); g.add(P.mail);
 }
 { // Dashboard wall
   const g = rooms.Dashboard.g;
@@ -237,13 +262,34 @@ const deco = new THREE.Group(); scene.add(deco);
       c.fillStyle = t.good ? "#3fb950" : "#f0883e"; c.font = "bold 44px system-ui"; c.fillText(String(t.value).slice(0, 12), x + 16, y + 96); });
   }, g, 0, 2.2, -S / 2 + 0.25);
 }
+function furnish() {
+  const R = k => { clearGroup(rooms[k].furn); return rooms[k].furn; };
+  const PI = Math.PI;
+  let g = R("Today"); model("rugRectangle", g, 0.6, 1.2, { y: 0.16 }); model("tableCoffee", g, 0.6, 1.3); model("loungeSofa", g, 0.6, 2.9, { ry: PI });
+  model("kitchenBar", g, 2.9, -1.2, { ry: -PI / 2 }); model("coatRackStanding", g, 3.3, -3.3); model("pottedPlant", g, -3.3, -3.3);
+  g = R("Plan"); model("tableRound", g, 0, 1.0); model("stoolBar", g, -1.5, 1.0, { ry: PI / 2 }); model("stoolBar", g, 1.5, 1.0, { ry: -PI / 2 }); model("stoolBar", g, 0, 2.6, { ry: PI });
+  model("pottedPlant", g, 3.3, -3.3); model("plantSmall2", g, 0.2, 0.9, { y: 1.15 });
+  g = R("Roadmap"); model("desk", g, 0, 1.3, { ry: PI }); model("computerScreen", g, 0, 1.1, { y: 1.2, ry: PI }); model("chairDesk", g, 0, 2.4, { ry: PI });
+  model("speaker", g, -3.3, -3.3); model("speaker", g, 3.3, -3.3);
+  g = R("Wealth"); model("sideTable", g, -2.4, 2.9); model("radio", g, -2.6, 2.9, { y: 1.2 }); model("plantSmall1", g, -1.9, 2.9, { y: 1.2 });
+  g = R("Gym"); model("rugRectangle", g, -0.6, 1.4, { y: 0.16, s: 0.8 }); model("bench", g, -1.4, 1.2, { ry: PI / 2 }); model("speaker", g, -3.3, -3.3); model("pottedPlant", g, 3.3, 3.2);
+  g = R("Learning"); model("bookcaseClosedWide", g, -1.7, -3.45); model("bookcaseOpen", g, 1.6, -3.45); model("desk", g, 1.4, 1.4);
+  model("chairDesk", g, 1.4, 2.5, { ry: PI }); model("lampSquareTable", g, 2.2, 1.3, { y: 1.2 }); model("loungeChairRelax", g, -2.2, 1.6, { ry: PI / 5 });
+  g = R("Mindset"); model("rugRound", g, 0, 0.6, { y: 0.16, s: 1.4 }); model("plantSmall1", g, -2.4, -2.4, { s: 2.4 }); model("plantSmall3", g, 2.4, 2.6, { s: 2.4 }); model("bear", g, -2.8, 2.6, { ry: PI / 4 });
+  g = R("Sleep"); model("bedSingle", g, 0, 0.6); model("cabinetBedDrawerTable", g, 1.6, -0.6); model("lampSquareTable", g, 1.6, -0.6, { y: 0.87 }); model("rugRound", g, -1.8, 2.4, { y: 0.16, s: 0.7 });
+  g = R("Focus"); for (const x of [-1.3, 1.3]) { model("desk", g, x, -2.6); model("computerScreen", g, x, -2.75, { y: 1.2 }); model("chairDesk", g, x, -1.5, { ry: PI }); }
+  g = R("Approvals"); model("tableCoffee", g, 0, 0, { s: 1.5 }); model("cardboardBoxClosed", g, -2.9, -2.9); model("cardboardBoxOpen", g, -1.8, -3.1); model("cardboardBoxClosed", g, 3.0, 2.8, { s: 1.3 });
+  g = R("Dashboard"); model("tableCoffeeGlass", g, 0, 0.9); model("loungeSofa", g, 0, 2.6, { ry: PI }); model("lampRoundFloor", g, -3.3, -3.3); model("lampRoundFloor", g, 3.3, -3.3);
+}
+furnish();
+
 // skyline and rain
 const skyline = new THREE.Group(); scene.add(skyline);
 const rain = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0x90caf9, size: 0.12, transparent: true, opacity: 0.7 }));
 { const n = 600, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = (Math.random() - 0.5) * 50; a[i * 3 + 1] = Math.random() * 30; a[i * 3 + 2] = (Math.random() - 0.5) * 50; }
   rain.geometry.setAttribute("position", new THREE.BufferAttribute(a, 3)); rain.visible = false; scene.add(rain); }
 // you
-const avatar = person("#00c853", scene, rooms.Today.x + 1.5, rooms.Today.z + 1.5);
+let avatar = person("#00c853", scene, rooms.Today.x + 1.5, rooms.Today.z + 1.5);
 let walkTo = null, afterWalk = null;
 // confetti
 const confetti = new THREE.Group(); scene.add(confetti);
@@ -260,23 +306,22 @@ function setData(d) {
   P.coins.clear(); [1e3, 3e3, 1e4, 2.5e4, 5e4, 1e5, 2.5e5, 5e5, 1e6].forEach((t, k) => { if ((m.usd || 0) >= t) cyl(0.35, 0.35, 0.12, "#ffca28", -2.6 + (k % 3) * 0.8, 0.25 + Math.floor(k / 3) * 0.14, 2.4, P.coins, { metalness: 0.8, roughness: 0.3 }); });
   P.debt.scale.x = m.debt ? Math.max(0.2, Math.min(4, m.debt / 25000)) : 0.001; P.debt.visible = !!m.debt;
   const today = d.workouts && d.workouts.today; P.bars.forEach(b => (b.material = mat(today ? "#00e5ff" : "#9e9e9e", today ? { emissive: "#006064" } : {})));
-  P.books.clear(); const nb = Math.min(36, Math.round(((d.learning || {}).hours_week || 0) * 3));
-  for (let k = 0; k < nb; k++) box(0.22, 0.6, 0.5, ["#e53935", "#1e88e5", "#43a047", "#fdd835", "#8e24aa"][k % 5], -2.1 + (k % 18) * 0.25, 0.97 + Math.floor(k / 18) * 0.85, -S / 2 + 0.7, P.books);
+  P.books.clear(); const nb = Math.min(36, Math.round(((d.learning || {}).hours_week || 0) * 3));     // study hours -> book piles on the desk
+  for (let k = 0; k < nb; k++) box(0.42, 0.1, 0.3, ["#e53935", "#1e88e5", "#43a047", "#fdd835", "#8e24aa"][k % 5], 0.55 + Math.floor(k / 6) * 0.3, 1.25 + (k % 6) * 0.105, 1.5, P.books);
   P.lamp.intensity = nb ? 2 : 0;
   // plant
-  P.plant.clear(); const h = d.habits || {}; const streak = Math.min(30, h.best_streak || 0); const tall = 0.6 + streak * 0.09;
-  cyl(0.5, 0.4, 0.6, "#8d6e63", 0, 0.3, 0, P.plant);
-  cyl(0.08, 0.1, tall, h.wilting ? "#8d6e63" : "#388e3c", 0, 0.6 + tall / 2, 0, P.plant);
-  for (let k = 0; k < 3 + Math.floor(streak / 3); k++) { const a = k * 2.1; sphere(0.32, h.wilting ? "#a1887f" : "#66bb6a", Math.cos(a) * 0.5, 0.7 + (k / (3 + streak / 3)) * tall, Math.sin(a) * 0.5, P.plant); }
-  P.plant.rotation.z = h.wilting ? 0.25 : 0;
+  P.plant.clear(); const h = d.habits || {}; const streak = Math.min(30, h.best_streak || 0);   // the plant grows with your best streak
+  const plant = model("pottedPlant", P.plant, 0, 0, { s: 0.8 + streak * 0.06, y: 0 });
+  if (h.wilting) plant.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color("#8d6e63"), 0.55); } });
+  P.plant.rotation.z = h.wilting ? 0.22 : 0;
   const s = d.sleep || {}; P.pod.material = mat(s.hours == null ? "#90a4ae" : s.hours >= 7 ? "#66bb6a" : s.hours >= 6 ? "#ffb74d" : "#e57373");
   const strict = !!d.strict; P.alarm.material = mat("#ff1744", { emissive: strict ? "#ff1744" : "#000000" });
   // AI team
-  P.team.clear(); (d.workers || []).slice(0, 6).forEach((wk, k) => {
+  clearGroup(P.team); (d.workers || []).slice(0, 6).forEach((wk, k) => {
     const x = -2.4 + (k % 3) * 2.4, z = -1.4 + Math.floor(k / 3) * 2.8;
-    box(1.6, 0.7, 0.9, "#a1887f", x, 0.5, z, P.team);
-    const p = person(["#5c6bc0", "#26a69a", "#ef6c00", "#8e24aa", "#00897b", "#6d4c41"][k], P.team, x, z + 0.9); p.scale.setScalar(0.75);
-    p.userData.wave = !!wk.unread;
+    model("desk", P.team, x, z - 0.4, { s: 0.75 }); model("computerScreen", P.team, x, z - 0.5, { s: 0.7, y: 0.94 });
+    const p = person(["#5c6bc0", "#26a69a", "#ef6c00", "#8e24aa", "#00897b", "#6d4c41"][k], P.team, x, z + 0.7); p.scale.setScalar(0.75);
+    p.userData.wave = !!wk.unread; p.userData.play(wk.unread ? "Wave" : "Idle");
     const b = label(wk.icon || "🤖", wk.unread ? "new note" : wk.has_note ? "note" : ""); b.scale.set(2.4, 0.75, 1); b.position.set(x, 2.6, z + 0.9); P.team.add(b);
     p.userData.room = "Team"; b.userData.room = "Team";
   });
@@ -297,7 +342,7 @@ function buildSkyline(level) {
   skyline.clear();
   const n = 6 + level * 5, rnd = mulberry(level * 97);
   for (let i = 0; i < n; i++) {
-    const a = rnd() * Math.PI * 2, r = 34 + rnd() * 14, hgt = 3 + rnd() * (4 + level * 5);
+    const a = Math.PI * (0.8 + rnd() * 0.9), r = 30 + rnd() * 12, hgt = 3 + rnd() * (4 + level * 5);   // behind the office only, never between you and it
     const b = box(3 + rnd() * 3, hgt, 3 + rnd() * 3, ["#546e7a", "#607d8b", "#455a64", "#37474f"][i % 4], Math.cos(a) * r, hgt / 2 - 0.2, Math.sin(a) * r, skyline);
     b.userData.window = true;
   }
@@ -305,13 +350,13 @@ function buildSkyline(level) {
 }
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function buildDeco(items) {
-  deco.clear(); const has = k => items.includes(k); const at = (room, x, z) => [rooms[room].x + x, rooms[room].z + z];
-  if (has("plant")) [["Today", 3.2, -3.2], ["Plan", 3.2, 3.2], ["Dashboard", -3.2, 3.2], ["Team", 3.2, -3.2]].forEach(([r, x, z]) => { const [px, pz] = at(r, x, z);
-    cyl(0.35, 0.3, 0.5, "#6d4c41", px, 0.4, pz, deco); sphere(0.55, "#43a047", px, 1.05, pz, deco); });
+  clearGroup(deco); const has = k => items.includes(k); const at = (room, x, z) => [rooms[room].x + x, rooms[room].z + z];
+  if (has("plant")) [["Today", -3.3, 3.2], ["Plan", 3.3, 3.2], ["Dashboard", -3.3, 3.2], ["Team", 3.3, -3.3], ["Wealth", 3.3, -3.3]].forEach(([r, x, z]) => { const [px, pz] = at(r, x, z);
+    model("pottedPlant", deco, px, pz); });
   if (has("poster")) ["Today", "Gym", "Learning"].forEach(r => { const [px, pz] = at(r, -S / 2 + 0.22, 1.5); const p = canvasPlane(1.4, 1.9, 256, (c, w, h) => {
     c.fillStyle = "#3949ab"; c.fillRect(0, 0, w, h); c.fillStyle = "#fff"; c.font = "bold 34px system-ui"; c.textAlign = "center"; c.fillText("KEEP", w / 2, 120); c.fillText("GOING", w / 2, 170); c.font = "70px system-ui"; c.fillText("🚀", w / 2, 270); }, deco, px, 1.7, pz, Math.PI / 2); });
-  if (has("coffee")) { const [px, pz] = at("Today", 3.2, 2.8); box(0.8, 1.2, 0.6, "#3e2723", px, 0.75, pz, deco); sphere(0.15, "#ff7043", px, 1.1, pz + 0.31, deco, { emissive: "#bf360c" }); }
-  if (has("sofa")) { const [px, pz] = at("Today", -1.2, 3.2); box(3, 0.6, 1, "#5c6bc0", px, 0.5, pz, deco); box(3, 0.9, 0.3, "#5c6bc0", px, 0.95, pz + 0.4, deco); }
+  if (has("coffee")) { const [px, pz] = at("Today", 2.9, 1.4); model("kitchenBar", deco, px, pz, { ry: -Math.PI / 2 }); model("kitchenCoffeeMachine", deco, px, pz, { y: 1.29, ry: -Math.PI / 2 }); }
+  if (has("sofa")) { const [px, pz] = at("Team", -3.0, 3.0); model("loungeChairRelax", deco, px, pz, { ry: Math.PI * 0.75 }); const [qx, qz] = at("Plan", -2.8, 3.0); model("loungeChair", deco, qx, qz, { ry: Math.PI * 0.8 }); }
   if (has("neon")) { const n = canvasPlane(7, 1.4, 512, (c, w, h) => { c.fillStyle = "#ff4081"; c.shadowColor = "#ff4081"; c.shadowBlur = 30; c.font = "bold 90px system-ui"; c.textAlign = "center"; c.fillText("SAKUNA HQ", w / 2, 105); },
     deco, rooms.Plan.x, 3.6, rooms.Plan.z - S / 2 - 0.4); n.mesh.material.depthTest = true; }
   if (has("trophy")) { const [px, pz] = at("Wealth", -2.8, -2.6); box(1.2, 2.4, 0.6, "#5d4037", px, 1.35, pz, deco); for (let k = 0; k < 3; k++) cyl(0.12, 0.2, 0.4, "#ffd54f", px, 0.9 + k * 0.7, pz + 0.1, deco, { metalness: 0.8 }); }
@@ -364,6 +409,7 @@ function deliver(m) {
   tip(`✉️ ${m.title || "A note for you"}`);
 }
 function celebrate() {
+  avatar.userData.play("Dance"); setTimeout(() => avatar.userData.play("Idle"), 3500);
   for (let i = 0; i < 70; i++) { const c = box(0.15, 0.15, 0.04, ["#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#e040fb"][i % 5], avatar.position.x, 3, avatar.position.z, confetti);
     c.userData.v = new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.3 + Math.random() * 0.3, (Math.random() - 0.5) * 0.4); c.userData.life = 90; }
 }
@@ -376,12 +422,15 @@ renderer.setAnimationLoop(ts => {
   if (fly) { fly.t = Math.min(1, fly.t + dt * 1.6); const k = 1 - Math.pow(1 - fly.t, 3);
     controls.target.lerpVectors(fly.from, fly.to, k); camera.zoom = fly.z0 + (fly.z1 - fly.z0) * k; camera.updateProjectionMatrix(); if (fly.t >= 1) fly = null; }
   if (walkTo) { const d = walkTo.clone().sub(avatar.position); d.y = 0; const dist = d.length();
-    if (dist < 0.15) { walkTo = null; const f = afterWalk; afterWalk = null; if (f) setTimeout(f, 250); }
-    else { d.normalize().multiplyScalar(Math.min(dist, dt * 14)); avatar.position.add(d); avatar.rotation.y = Math.atan2(d.x, d.z); avatar.position.y = 0.15 + Math.abs(Math.sin(ts / 90)) * 0.15; } }
+    if (dist < 0.15) { walkTo = null; avatar.userData.play("Idle"); const f = afterWalk; afterWalk = null; if (f) setTimeout(f, 250); }
+    else { avatar.userData.play("Running"); d.normalize().multiplyScalar(Math.min(dist, dt * 14)); avatar.position.add(d); avatar.rotation.y = Math.atan2(d.x, d.z);
+      if (!ROBOT) avatar.position.y = 0.15 + Math.abs(Math.sin(ts / 90)) * 0.15; } }
   for (const dl of [...deliveries]) { const d = dl.to.clone().sub(dl.p.position); d.y = 0; const dist = d.length();
-    if (dist > 0.2) { d.normalize().multiplyScalar(Math.min(dist, dt * 6)); dl.p.position.add(d); dl.p.rotation.y = Math.atan2(d.x, d.z); dl.p.position.y = 0.15 + Math.abs(Math.sin(ts / 110)) * 0.12; }
-    else if ((dl.t += dt) > 6) { scene.remove(dl.p); deliveries.splice(deliveries.indexOf(dl), 1); } }
-  P.team.children.forEach(o => { if (o.userData.wave) o.userData.arm.rotation.z = Math.sin(ts / 180) * 0.9 - 0.6; });
+    if (dist > 0.2) { dl.p.userData.play("Walking"); d.normalize().multiplyScalar(Math.min(dist, dt * 6)); dl.p.position.add(d); dl.p.rotation.y = Math.atan2(d.x, d.z);
+      if (!ROBOT) dl.p.position.y = 0.15 + Math.abs(Math.sin(ts / 110)) * 0.12; }
+    else { dl.p.userData.play("Wave"); if ((dl.t += dt) > 6) { clearGroup(dl.p); scene.remove(dl.p); deliveries.splice(deliveries.indexOf(dl), 1); } } }
+  P.team.children.forEach(o => { if (o.userData.wave && o.userData.arm) o.userData.arm.rotation.z = Math.sin(ts / 180) * 0.9 - 0.6; });
+  mixers.forEach(m => m.update(dt));
   deco.children.forEach(o => { const f = o.userData.fish; if (f) o.position.x = f.px + Math.sin(ts / 700 + f.phase) * 0.7; });
   confetti.children.slice().forEach(c => { c.position.add(c.userData.v); c.userData.v.y -= 0.02; c.rotation.x += 0.2; if (--c.userData.life <= 0) confetti.remove(c); });
   if (rain.visible) { const a = rain.geometry.attributes.position.array; for (let i = 1; i < a.length; i += 3) { a[i] -= 0.6; if (a[i] < 0) a[i] = 30; } rain.geometry.attributes.position.needsUpdate = true; }
@@ -398,6 +447,19 @@ function receive(m) {
   else if (m.type === "celebrate") celebrate();
   else if (m.type === "pause") paused = !!m.on;
 }
+const loader = new GLTFLoader();
+Promise.allSettled([loader.loadAsync("assets/furniture.glb"), loader.loadAsync("assets/robot.glb")]).then(([f, r]) => {
+  if (f.status === "fulfilled") f.value.scene.children.forEach(n => { MODELS[n.name] = n; });
+  if (r.status === "fulfilled") {
+    const sc = r.value.scene; sc.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(sc, true);   // world matrices first, else the size is wrong
+    ROBOT = { scene: sc, clips: r.value.animations, scale: 2.1 / Math.max(0.01, bb.max.y - bb.min.y) };
+    const pos = avatar.position.clone(), rot = avatar.rotation.y; scene.remove(avatar);       // swap in the robot
+    avatar = person("#00c853", scene, pos.x, pos.z); avatar.rotation.y = rot;
+  }
+  furnish(); if (D) setData(D);
+  send({ type: "models", furniture: f.status === "fulfilled", robot: r.status === "fulfilled" });
+});
+
 const queued = window.hqQueue || []; window.hqReceive = receive; queued.forEach(receive);
 document.getElementById("load").remove();
 window.hqReady = true;

@@ -57,3 +57,13 @@ def test_office_level_by_net_worth():
     from app.services.hq import level_for
     assert level_for(0)["level"] == 1 and level_for(1500)["level"] == 2 and level_for(250_000)["level"] == 4 and level_for(2e6)["level"] == 5
     assert level_for(500)["next_at_usd"] == 1000 and level_for(2e6)["next_at_usd"] is None
+
+
+def test_cc0_assets_are_served_and_nothing_else():
+    with TestClient(app) as client:
+        r = client.get("/api/v1/hq/assets/furniture.glb")
+        assert r.status_code == 200 and r.content[:4] == b"glTF" and r.headers["access-control-allow-origin"] == "*"
+        assert client.get("/api/v1/hq/assets/robot.glb").content[:4] == b"glTF"
+        assert "CC0" in client.get("/api/v1/hq/assets/CREDITS.txt").text
+        assert client.get("/api/v1/hq/assets/..%2Fhq_scene.html").status_code == 404
+        assert client.get("/api/v1/hq/assets/secrets.env").status_code == 404

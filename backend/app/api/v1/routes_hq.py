@@ -50,3 +50,17 @@ def hq_buy(data: dto.HqBuyIn, db: Session = Depends(get_db), user: User = Depend
 def hq_theme(data: dto.HqThemeIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     from app.services import hq
     out = hq.set_theme(db, user.id, data.theme); db.commit(); return out
+
+
+ASSETS = {"furniture.glb": "model/gltf-binary", "robot.glb": "model/gltf-binary", "CREDITS.txt": "text/plain; charset=utf-8"}
+
+
+@router.get("/hq/assets/{name}", include_in_schema=False)
+def hq_asset(name: str):
+    """CC0 3D models for the office (public, no personal data). Only the known files are served."""
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+    if name not in ASSETS:
+        raise HTTPException(404, "Not found")
+    return FileResponse(SCENE.parent / "hq" / name, media_type=ASSETS[name],
+                        headers={"Cache-Control": "public, max-age=604800", "Access-Control-Allow-Origin": "*"})

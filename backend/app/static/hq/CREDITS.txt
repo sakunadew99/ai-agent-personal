@@ -1,0 +1,10 @@
+Sakuna HQ 3D assets (all CC0 1.0 / public domain: free for any use, credit not required but given with thanks)
+
+furniture.glb
+  41 models from "Furniture Pack" by Kenney (www.kenney.nl), CC0 1.0
+  Source: https://opengameart.org/content/furniture-kit (kenney_furniturePack.zip, License.txt: Creative Commons Zero)
+  Converted from OBJ/MTL to a single GLB (centred, base at 0, colours from the MTL) by Sakuna's own converter.
+
+robot.glb
+  "RobotExpressive" by Tomás Laulhé (Quaternius), CC0 1.0; facial morph targets by Don McCurdy
+  Source: three.js r160 examples/models/gltf/RobotExpressive (README states CC0 1.0)
