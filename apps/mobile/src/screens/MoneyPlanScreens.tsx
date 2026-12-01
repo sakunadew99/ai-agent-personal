@@ -9,6 +9,7 @@ import type { ApiRecord as Row } from "../api";
 import { LineChart, Meter } from "../charts";
 import { schedulePayday } from "../notify";
 import { Badge, Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line } from "../ui";
+import { CalcButton } from "./MoneyPad";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
@@ -146,6 +147,7 @@ export function MoneyPlan({ api, onError, onNotice }: Props) {
     <Muted small>Want this roadmap checked every day, with weekly, monthly and yearly reports? Open Hubs → Today & plan → 🧭 Life roadmap.</Muted>
     <Card style={{ gap: 4 }}><Kicker>📚 MONEY MINDSET READING</Kicker>{(v.books as string[]).map(b => <Text key={b} style={{ color: C.text }}>{`• ${b}`}</Text>)}
       <Muted small>Money affirmations: Mindset studio → 💰 Money mindset.</Muted></Card>
+    <CalcButton api={api} cur={cur}/>
     <Btn kind="outline" title="✏️ Change salary, costs or debts" onPress={() => setEdit(true)}/>
     <Muted small>{v.disclaimer}</Muted>
   </View>;

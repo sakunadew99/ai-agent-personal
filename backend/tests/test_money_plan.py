@@ -98,3 +98,22 @@ def test_afford_million_scam_and_idea_check():
         week = a("GET", "/review/week").json()["money"]
         assert week["debt"] == 40000 and "statement in full" in week["focus"]
         assert datetime.now(TZ)
+
+
+def test_money_pad_quick_picks_and_today_allowance():
+    from datetime import timedelta
+    with TestClient(app) as client:
+        a, b = _user(client), _user(client)
+        a("POST", "/money/setup", {"salary": 100000, "payday": 25, "fixed": {"boarding": 6500}, "food_transport": 30000})
+        now = datetime.now(TZ)
+        for k in range(3):
+            a("POST", "/finance/expenses", {"amount": "650", "currency": "LKR", "category": "food", "notes": "Lunch", "spent_at": (now - timedelta(minutes=k)).isoformat()})
+        a("POST", "/finance/expenses", {"amount": "120", "currency": "LKR", "category": "transport", "notes": "Bus", "spent_at": now.isoformat()})
+        picks = a("GET", "/finance/quick-picks").json()
+        assert picks[0]["label"] == "Lunch" and picks[0]["count"] == 3 and picks[0]["amount"] == 650
+        assert b("GET", "/finance/quick-picks").json() == []
+        t = a("GET", "/finance/today").json()
+        assert t["spent_today"] == 2070 and t["allowance_day"] > 0 and t["left_today"] == t["allowance_day"] - 2070
+        assert len(t["days"]) >= 28 and "income" in t["how"]
+        tb = b("GET", "/finance/today").json()
+        assert tb["spent_today"] == 0 and tb["allowance_day"] is None

@@ -652,3 +652,67 @@ def today_card(db: Session, user_id, today: date) -> dict:
     debt = sum((Decimal(d.balance) for d in db.scalars(select(Liability).where(Liability.user_id == user_id, Liability.currency == cur)).all()), ZERO)
     days = dict((p.app_prefs or {}).get("money_checkins") or {})
     return {"setup_done": bool(s), "currency": cur, "net_worth": snap.net_worth if snap else None, "debt": debt, "checkin": checkin_view(days, today)}
+
+
+# ------------------------------------------------------------------ money pad: your usual spends, today's allowance, month calendar
+
+def quick_picks(db: Session, user_id, limit: int = 8) -> list[dict]:
+    """Your most repeated spends (last 60 days): same category, label and amount. One tap re-adds them."""
+    p = _profile(db, user_id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    since = datetime.combine(now_utc().astimezone(tz).date() - timedelta(days=60), time.min, tz)
+    rows = db.scalars(select(Expense).where(Expense.user_id == user_id, Expense.record_kind == "actual", Expense.spent_at >= since)
+                      .order_by(Expense.spent_at.desc()).limit(500)).all()
+    groups: dict[tuple, dict] = {}
+    for e in rows:
+        label = (e.merchant or e.notes or "").strip()[:40]
+        key = (e.category, label.lower(), Decimal(e.amount).quantize(Decimal("1")), e.currency)
+        g = groups.setdefault(key, {"category": e.category, "label": label, "amount": Decimal(e.amount).quantize(Decimal("1")), "currency": e.currency, "count": 0})
+        g["count"] += 1
+    ranked = sorted(groups.values(), key=lambda g: -g["count"])
+    return ranked[:limit]
+
+
+def today_spend(db: Session, user_id) -> dict:
+    """Spent today vs a daily allowance (income minus what your payday plan saves, spread over the month), the month calendar
+    and how many days in a row you stayed under it. Plain code."""
+    import calendar
+    p = _profile(db, user_id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    today = now_utc().astimezone(tz).date()
+    setup = _setup(p)
+    cur = (setup.get("currency") or p.currency or "LKR").upper()
+    first = today.replace(day=1)
+    lo, hi = _month_bounds(first, tz)
+    spent: dict[date, Decimal] = defaultdict(Decimal)
+    for e in db.scalars(select(Expense).where(Expense.user_id == user_id, Expense.currency == cur, Expense.record_kind == "actual",
+                                              Expense.spent_at >= lo, Expense.spent_at < hi)).all():
+        spent[e.spent_at.astimezone(tz).date() if e.spent_at.tzinfo else e.spent_at.date()] += Decimal(e.amount)
+    flows = _flows(db, user_id, cur, tz, today, 4)
+    full = [f for f in flows[1:4] if f["income"] > 0]
+    income = Decimal(str(setup.get("salary") or 0)) or ((sum((f["income"] for f in full), ZERO) / len(full)) if full else ZERO)
+    days_in = calendar.monthrange(today.year, today.month)[1]
+    allowance: Decimal | None = None
+    how = ""
+    if income > 0:
+        needs = sum((Decimal(str(v)) for v in (setup.get("fixed") or {}).values()), ZERO) + Decimal(str(setup.get("food_transport") or 0))
+        debts = db.scalars(select(Liability).where(Liability.user_id == user_id, Liability.currency == cur)).all()
+        dmin = sum(((Decimal(d.min_payment) if d.min_payment is not None else max(Decimal("1000"), Decimal(d.balance) * Decimal("0.05"))) for d in debts
+                    if Decimal(d.balance or 0) > 0), ZERO)
+        high = any((d.apr_pct or DEFAULT_CARD_APR) >= 15 for d in debts if Decimal(d.balance or 0) > 0)
+        split = payday_split(income, needs, dmin, high, 0.0)
+        save = sum((Decimal(x["amount"]) for x in split["parts"] if any(w in x["label"] for w in ("debt", "emergency", "invest", "USD"))), ZERO)
+        allowance = max(ZERO, (income - save) / days_in).quantize(Decimal("1"))
+        how = f"({cur} {income:,.0f} income − {cur} {save:,.0f} your plan saves or pays to debt) ÷ {days_in} days"
+    elif full:
+        allowance = (sum((f["spending"] for f in full), ZERO) / len(full) / days_in).quantize(Decimal("1"))
+        how = "your average daily spending in recent months"
+    streak, d = 0, today - timedelta(days=1)
+    while allowance is not None and d >= first and spent.get(d, ZERO) <= allowance:
+        streak += 1
+        d -= timedelta(days=1)
+    left = (allowance - spent.get(today, ZERO)) if allowance is not None else None
+    month_left = (allowance * days_in - sum(spent.values(), ZERO)) if allowance is not None else None
+    return {"currency": cur, "today": today.isoformat(), "spent_today": spent.get(today, ZERO), "allowance_day": allowance, "left_today": left,
+            "month_left": month_left, "under_budget_streak": streak, "how": how,
+            "days": [{"date": (first + timedelta(days=i)).isoformat(), "spent": spent.get(first + timedelta(days=i), ZERO)} for i in range(days_in)]}

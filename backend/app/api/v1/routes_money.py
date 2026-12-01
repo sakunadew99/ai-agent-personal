@@ -183,3 +183,19 @@ def roadmap_check(data: dto.RoadmapCheckIn, db: Session = Depends(get_db), user:
     """The monitor: checks progress and proposes changes. Proposals wait in Approvals until you approve."""
     from app.services import roadmap
     out = roadmap.check(db, user, data.ai); db.commit(); return out
+
+
+# ---------------- money pad
+
+@router.get("/finance/quick-picks")
+def finance_quick_picks(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Your usual spends (most repeated in the last 60 days) for one-tap adding."""
+    from app.services import money_plan as mp
+    return mp.quick_picks(db, user.id)
+
+
+@router.get("/finance/today")
+def finance_today(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Spent today vs your daily allowance, money left this month, the month calendar and your under-budget streak."""
+    from app.services import money_plan as mp
+    return mp.today_spend(db, user.id)

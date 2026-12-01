@@ -3,6 +3,7 @@ import { Alert, Text, TouchableOpacity, View } from "react-native";
 import { peek, type ApiRecord as Row } from "../api";
 import { NetWorthCard } from "./SmartCards";
 import { MoneyEntries } from "./EditKit";
+import { MoneyPad } from "./MoneyPad";
 import { Bars, Hero, LineChart, Ring, Segments, SplitBar, StatTile, TileRow } from "../charts";
 import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, Kicker, Muted, money, niceDate, Row as Line, Screen } from "../ui";
 
@@ -14,13 +15,6 @@ const SOURCES = ["salary", "freelance", "business", "other"] as const;
 /** Monthly money summary plus 10-second expense/income entry. */
 export function FinanceScreen({ api, onError, onNotice }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void }) {
   const [summary, setSummary] = useState<Row>({});
-  const [kind, setKind] = useState<(typeof KINDS)[number]>("expense");
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("LKR");
-  const [category, setCategory] = useState<(typeof EXPENSE_CATS)[number]>("food");
-  const [source, setSource] = useState<(typeof SOURCES)[number]>("freelance");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
   const [trends, setTrends] = useState<Row | null>(() => peek<Row>("/finance/trends"));
   const [subs, setSubs] = useState<Row | null>(null);
   const month = new Date().toISOString().slice(0, 7);
@@ -30,17 +24,6 @@ export function FinanceScreen({ api, onError, onNotice }: { api: Api; onError: (
   }, [api, onError, month]);
   useEffect(() => { void load(); }, [load]);
 
-  async function save() {
-    const value = Number(amount.replace(/,/g, ""));
-    if (!value || value <= 0) { onError("Enter an amount greater than 0."); return; }
-    setBusy(true);
-    try {
-      const code = currency.trim().toUpperCase() || "LKR";
-      if (kind === "expense") await api("/finance/expenses", "POST", { amount: value, currency: code, category, scope: "personal", record_kind: "actual", ...(note ? { notes: note } : {}) });
-      else await api("/finance/income", "POST", { amount: value, currency: code, source, record_kind: "actual", ...(note ? { notes: note } : {}) });
-      setAmount(""); setNote(""); onNotice(`${kind === "expense" ? "Expense" : "Income"} saved.`); await load();
-    } catch (reason) { onError(reason instanceof Error ? reason.message : "Could not save"); } finally { setBusy(false); }
-  }
 
   const cur = String(summary.currency || trends?.currency || "USD");
   const tm: Row = trends?.this_month || {};
@@ -52,6 +35,7 @@ export function FinanceScreen({ api, onError, onNotice }: { api: Api; onError: (
   return <Screen>
     <Hero kicker={`MONEY · ${month}`} title={money(tm.net ?? summary.net_income, cur)} sub="left this month after spending"
       right={<Ring value={Math.max(0, rate ?? 0)} size={100} color={rate !== null && rate < 0 ? C.red : C.green} label={rate === null ? "—" : `${Math.round(rate)}%`} sub="SAVED"/>}/>
+    <MoneyPad api={api} onError={onError} onNotice={onNotice} onSaved={() => void load()}/>
     <TileRow>
       <StatTile label="Income" icon="↘" tone="green" value={short(Number(tm.income ?? summary.total_income ?? 0))} hint={cur}/>
       <StatTile label="Spent" icon="↗" tone="red" value={short(Number(tm.spent ?? summary.total_expenses ?? 0))}
@@ -84,14 +68,6 @@ export function FinanceScreen({ api, onError, onNotice }: { api: Api; onError: (
         <Text key={c.category} style={{ color: C.amber, fontSize: 12 }}>{`▲ ${c.category} is already above last month (${money(c.previous, cur)}).`}</Text>)}
     </Card>
 
-    <Card><Kicker>QUICK ADD</Kicker>
-      <Segments options={KINDS} value={kind} onChange={setKind}/>
-      <Line><View style={{ flex: 2 }}><Field value={amount} onChangeText={setAmount} placeholder="Amount" keyboardType="decimal-pad"/></View>
-        <View style={{ flex: 1 }}><Field value={currency} onChangeText={setCurrency} placeholder="LKR" autoCapitalize="characters" maxLength={3}/></View></Line>
-      {kind === "expense" ? <Chips options={EXPENSE_CATS} value={category} onChange={setCategory}/> : <Chips options={SOURCES} value={source} onChange={setSource}/>}
-      <Field voice value={note} onChangeText={setNote} placeholder="Note (optional)"/>
-      <Btn title={`Save ${kind}`} onPress={() => void save()} busy={busy}/>
-    </Card>
 
     {(trends?.biggest || []).length > 0 && <Card><Kicker>BIGGEST THIS MONTH</Kicker>
       {(trends!.biggest as Row[]).map(b => <Line key={b.id} style={{ paddingVertical: 4 }}>
