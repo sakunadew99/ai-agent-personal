@@ -80,12 +80,12 @@ function canvasPlane(w, h, px, draw, parent, x, y, z, ry = 0) {
 function label(text, sub, color = "#ffffff") {
   const c = document.createElement("canvas"); c.width = 512; c.height = 160;
   const g = c.getContext("2d");
-  g.fillStyle = "rgba(10,14,30,0.78)"; roundRect(g, 6, 6, 500, 148, 34); g.fill();
+  g.fillStyle = "rgba(10,14,30,0.62)"; roundRect(g, 6, 6, 500, 148, 34); g.fill();
   g.fillStyle = color; g.font = "bold 58px system-ui"; g.textAlign = "center"; g.fillText(text, 256, 78);
   if (sub) { g.fillStyle = "#c9d3ff"; g.font = "40px system-ui"; g.fillText(sub, 256, 130); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  s.scale.set(5.2, 1.62, 1); s.renderOrder = 10; return s;
+  s.scale.set(4.4, 1.37, 1); s.renderOrder = 10; return s;
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 // CC0 models (served next to this page): Kenney furniture + the "RobotExpressive" robot. Until they load (or if they can't),
@@ -318,11 +318,11 @@ function setData(d) {
   const strict = !!d.strict; P.alarm.material = mat("#ff1744", { emissive: strict ? "#ff1744" : "#000000" });
   // AI team
   clearGroup(P.team); (d.workers || []).slice(0, 6).forEach((wk, k) => {
-    const x = -2.4 + (k % 3) * 2.4, z = -1.4 + Math.floor(k / 3) * 2.8;
+    const x = -2.4 + (k % 3) * 2.4, z = 0.6 + Math.floor(k / 3) * 2.0;   // front half of the room, so the room label never covers them
     model("desk", P.team, x, z - 0.4, { s: 0.75 }); model("computerScreen", P.team, x, z - 0.5, { s: 0.7, y: 0.94 });
     const p = person(["#5c6bc0", "#26a69a", "#ef6c00", "#8e24aa", "#00897b", "#6d4c41"][k], P.team, x, z + 0.7); p.scale.setScalar(0.75);
     p.userData.wave = !!wk.unread; p.userData.play(wk.unread ? "Wave" : "Idle");
-    const b = label(wk.icon || "🤖", wk.unread ? "new note" : wk.has_note ? "note" : ""); b.scale.set(2.4, 0.75, 1); b.position.set(x, 2.6, z + 0.9); P.team.add(b);
+    const b = label(wk.icon || "🤖", wk.unread ? "new note" : wk.has_note ? "note" : ""); b.scale.set(2.2, 0.69, 1); b.position.set(x, 2.35, z + 0.9); P.team.add(b);
     p.userData.room = "Team"; b.userData.room = "Team";
   });
   // mail
@@ -383,7 +383,9 @@ window.addEventListener("resize", resize); resize();
 camera.zoom = window.innerWidth < window.innerHeight ? 0.78 : 0.95; camera.updateProjectionMatrix();   // whole office visible on a portrait phone
 controls.target.set(0, 0, 0); controls.update();
 let fly = null;
-function focusRoom(key) { const r = rooms[key]; if (!r) return; fly = { t: 0, from: controls.target.clone(), to: new THREE.Vector3(r.x, 0, r.z), z0: camera.zoom, z1: 2.0 }; }
+// Pan (camera and look-at point move together) so the angle stays the same and the room ends exactly in the middle.
+function focusRoom(key, instant = false) { const r = rooms[key]; if (!r) return;
+  fly = { t: instant ? 1 : 0, from: controls.target.clone(), to: new THREE.Vector3(r.x, 0.6, r.z), cam: camera.position.clone(), z0: camera.zoom, z1: 2.0 }; }
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
 canvas.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY }; });
 canvas.addEventListener("pointerup", e => {
@@ -422,7 +424,8 @@ document.addEventListener("visibilitychange", () => (paused = document.hidden));
 renderer.setAnimationLoop(ts => {
   if (paused || ts - last < 33) return; const dt = Math.min(0.1, (ts - last) / 1000); last = ts;
   if (fly) { fly.t = Math.min(1, fly.t + dt * 1.6); const k = 1 - Math.pow(1 - fly.t, 3);
-    controls.target.lerpVectors(fly.from, fly.to, k); camera.zoom = fly.z0 + (fly.z1 - fly.z0) * k; camera.updateProjectionMatrix(); if (fly.t >= 1) fly = null; }
+    controls.target.lerpVectors(fly.from, fly.to, k); camera.position.copy(fly.cam).add(controls.target.clone().sub(fly.from));
+    camera.zoom = fly.z0 + (fly.z1 - fly.z0) * k; camera.updateProjectionMatrix(); if (fly.t >= 1) fly = null; }
   if (walkTo) { const d = walkTo.clone().sub(avatar.position); d.y = 0; const dist = d.length();
     if (dist < 0.15) { walkTo = null; avatar.userData.play("Idle"); const f = afterWalk; afterWalk = null; if (f) setTimeout(f, 250); }
     else { avatar.userData.play("Running"); d.normalize().multiplyScalar(Math.min(dist, dt * 14)); avatar.position.add(d); avatar.rotation.y = Math.atan2(d.x, d.z);
@@ -444,7 +447,7 @@ renderer.setAnimationLoop(ts => {
 function receive(m) {
   if (!m || typeof m !== "object") return;
   if (m.type === "data" && m.data) setData(m.data);
-  else if (m.type === "focus") focusRoom(m.room);
+  else if (m.type === "focus") focusRoom(m.room, !!m.instant);
   else if (m.type === "deliver") deliver(m);
   else if (m.type === "celebrate") celebrate();
   else if (m.type === "pause") paused = !!m.on;
