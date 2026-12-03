@@ -786,3 +786,314 @@ def day_dashboard(db: Session, user_id, day: date | None = None) -> dict:
             "allowance": allowance, "left": (Decimal(allowance) - spent) if allowance is not None else None,
             "vs_yesterday": spent - yesterday, "yesterday": yesterday, "usual_same_weekday": usual, "count": len(todays),
             "by_category": by_cat, "needs": needs, "wants": spent - needs, "by_hour": hours, "week": week, "entries": entries, "insights": insights}
+
+
+# ------------------------------------------------------------------ reports (month / year), CSV export
+
+def report(db: Session, user_id, period: str = "month", month: str | None = None, year: int | None = None) -> dict:
+    """Spending report for a month or a year: totals, savings rate, categories, biggest items, biggest days, daily heat (month)
+    or months (year). Your own records, plain code."""
+    import calendar
+    p = _profile(db, user_id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    today = now_utc().astimezone(tz).date()
+    cur = (_setup(p).get("currency") or p.currency or "LKR").upper()
+    if period == "year":
+        y = year or today.year
+        start, end = date(y, 1, 1), date(y + 1, 1, 1)
+        label = str(y)
+    else:
+        y, m = (int(x) for x in (month or today.strftime("%Y-%m")).split("-"))
+        start = date(y, m, 1)
+        end = date(y + (m == 12), m % 12 + 1, 1)
+        label = start.strftime("%B %Y")
+    lo, hi = datetime.combine(start, time.min, tz), datetime.combine(end, time.min, tz)
+    exps = db.scalars(select(Expense).where(Expense.user_id == user_id, Expense.currency == cur, Expense.record_kind == "actual",
+                                            Expense.spent_at >= lo, Expense.spent_at < hi)).all()
+    incs = db.scalars(select(Income).where(Income.user_id == user_id, Income.currency == cur, Income.record_kind == "actual",
+                                           Income.received_at >= lo, Income.received_at < hi)).all()
+
+    def local(dt):
+        return (dt if dt.tzinfo else dt.replace(tzinfo=zone("UTC"))).astimezone(tz)
+    spent = sum((Decimal(e.amount) for e in exps), ZERO)
+    income = sum((Decimal(i.amount) for i in incs), ZERO)
+    cats: dict[str, Decimal] = defaultdict(Decimal)
+    days: dict[date, Decimal] = defaultdict(Decimal)
+    months: dict[int, list[Decimal]] = defaultdict(lambda: [ZERO, ZERO])
+    for e in exps:
+        cats[e.category] += Decimal(e.amount)
+        d = local(e.spent_at).date()
+        days[d] += Decimal(e.amount)
+        months[d.month][1] += Decimal(e.amount)
+    for i in incs:
+        months[local(i.received_at).date().month][0] += Decimal(i.amount)
+    by_cat = [{"category": k, "amount": v, "pct": round(float(v / spent * 100)) if spent else 0} for k, v in sorted(cats.items(), key=lambda x: -x[1])]
+    top = sorted(exps, key=lambda e: -Decimal(e.amount))[:5]
+    n_days = ((min(end, today + timedelta(days=1)) - start).days) or 1
+    out = {"period": period, "label": label, "currency": cur, "start": start.isoformat(), "end": (end - timedelta(days=1)).isoformat(),
+           "income": income, "spent": spent, "saved": income - spent, "savings_rate": round(float((income - spent) / income * 100)) if income > 0 else None,
+           "per_day": (spent / n_days).quantize(Decimal("1")), "by_category": by_cat, "count": len(exps),
+           "biggest": [{"date": local(e.spent_at).date().isoformat(), "category": e.category, "amount": Decimal(e.amount), "note": (e.merchant or e.notes or "")[:60]} for e in top],
+           "biggest_days": [{"date": d.isoformat(), "spent": v} for d, v in sorted(days.items(), key=lambda x: -x[1])[:5]],
+           "no_spend_days": sum(1 for k in range(n_days) if days.get(start + timedelta(days=k), ZERO) == 0)}
+    if period == "year":
+        out["months"] = [{"month": k, "label": calendar.month_abbr[k], "income": months[k][0], "spent": months[k][1]} for k in range(1, 13)]
+    else:
+        out["days"] = [{"date": (start + timedelta(days=k)).isoformat(), "spent": days.get(start + timedelta(days=k), ZERO)} for k in range((end - start).days)]
+    out["summary"] = (f"{label}: income {cur} {income:,.0f}, spent {cur} {spent:,.0f}, saved {cur} {income - spent:,.0f}"
+                      + (f" ({out['savings_rate']}%)" if out["savings_rate"] is not None else "")
+                      + (f". Top: {by_cat[0]['category']} {cur} {by_cat[0]['amount']:,.0f} ({by_cat[0]['pct']}%)" if by_cat else "")
+                      + f". {out['no_spend_days']} no-spend day(s).")
+    return out
+
+
+def export_csv(db: Session, user_id, start: date, end: date) -> str:
+    """Your income and spending between two dates as CSV (opens in Excel / Google Sheets)."""
+    import csv
+    import io
+    p = _profile(db, user_id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    lo, hi = datetime.combine(start, time.min, tz), datetime.combine(end + timedelta(days=1), time.min, tz)
+    rows = []
+    for e in db.scalars(select(Expense).where(Expense.user_id == user_id, Expense.spent_at >= lo, Expense.spent_at < hi)).all():
+        rows.append((e.spent_at, "expense", e.category, f"-{Decimal(e.amount):.2f}", e.currency, e.merchant or e.notes or ""))
+    for i in db.scalars(select(Income).where(Income.user_id == user_id, Income.received_at >= lo, Income.received_at < hi)).all():
+        rows.append((i.received_at, "income", i.source, f"{Decimal(i.amount):.2f}", i.currency, i.notes or ""))
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["date", "time", "type", "category", "amount", "currency", "note"])
+    for when, kind, cat, amt, cur, note in sorted(rows, key=lambda r: r[0]):
+        loc = (when if when.tzinfo else when.replace(tzinfo=zone("UTC"))).astimezone(tz)
+        note = str(note).replace("\n", " ")[:200]
+        if note[:1] in ("=", "+", "-", "@"):          # no spreadsheet formulas from text
+            note = "'" + note
+        w.writerow([loc.date().isoformat(), loc.strftime("%H:%M"), kind, cat, amt, cur, note])
+    return buf.getvalue()
+
+
+# ------------------------------------------------------------------ bank statement import (CSV): preview, then confirm
+
+CAT_RULES = [
+    ("food", r"keells|cargills|food|restaurant|cafe|bakery|pizza|kfc|mcdonald|burger|uber ?eats|pickme ?food|hotel|kade|juice|tea"),
+    ("transport", r"pickme|uber|fuel|petrol|diesel|ceypetco|ioc|lanka ?ioc|bus|train|taxi|parking|toll"),
+    ("subscriptions", r"netflix|spotify|youtube|google|apple|microsoft|dialog|mobitel|airtel|hutch|slt|chatgpt|openai|subscription"),
+    ("housing", r"rent|boarding|electric|ceb|leco|water ?board|nwsdb"),
+    ("health", r"pharma|hospital|clinic|osu|healthguard|lab|dental|medical|gym"),
+    ("education", r"udemy|coursera|course|school|university|book|exam|ielts|goethe"),
+    ("shopping", r"daraz|odel|cool ?planet|fashion|store|shop|mall|amazon|aliexpress|cloth"),
+    ("savings", r"transfer to (my )?savings|fixed deposit|unit trust|cal |ndbib|investment"),
+]
+
+
+def _guess_category(text: str) -> str:
+    t = text.lower()
+    return next((c for c, pat in CAT_RULES if re.search(pat, t)), "other")
+
+
+def _parse_date(s: str) -> date | None:
+    s = s.strip().split(" ")[0].split("T")[0]
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d/%m/%y", "%Y/%m/%d", "%m/%d/%Y", "%d %b %Y", "%d-%b-%Y", "%d-%b-%y"):
+        try:
+            return datetime.strptime(s, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _amount(s: str) -> Decimal | None:
+    t = re.sub(r"[^\d.\-()]", "", (s or "").replace(",", ""))
+    if not t or t in ("-", "."):
+        return None
+    neg = t.startswith("(") and t.endswith(")")
+    try:
+        v = Decimal(t.strip("()"))
+    except Exception:  # noqa: BLE001 - not a number
+        return None
+    return -v if neg else v
+
+
+def import_preview(db: Session, user_id, text: str) -> dict:
+    """Read a bank statement CSV (date, description, amount or debit/credit). Nothing is saved: you check the rows first."""
+    import csv
+    import io
+    text = text.lstrip("﻿")[:2_000_000]
+    try:
+        dialect = csv.Sniffer().sniff(text[:4000], delimiters=",;\t|")
+    except csv.Error:
+        dialect = csv.excel
+    rows = list(csv.reader(io.StringIO(text), dialect))
+    if len(rows) < 2:
+        raise HTTPException(422, "The file has no rows.")
+    head_i = next((i for i, r in enumerate(rows[:15]) if any(re.search(r"(?i)date", c) for c in r)), 0)
+    head = [c.strip().lower() for c in rows[head_i]]
+
+    def col(*pats):
+        return next((i for i, h in enumerate(head) for pat in pats if re.search(pat, h)), None)
+    c_date = col(r"^date|txn date|transaction date|value date|posting")
+    c_desc = col(r"desc|narration|details|particular|remark|merchant|reference")
+    c_amt = col(r"^amount|amount \(|amt")
+    c_debit = col(r"debit|withdraw|paid out|dr\b")
+    c_credit = col(r"credit|deposit|paid in|cr\b")
+    if c_date is None or (c_amt is None and c_debit is None and c_credit is None):
+        raise HTTPException(422, "Couldn't find the date and amount columns. Export the statement as CSV with headers.")
+    p = _profile(db, user_id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    cur = (_setup(p).get("currency") or p.currency or "LKR").upper()
+    out = []
+    for r in rows[head_i + 1:head_i + 1 + 1000]:
+        if not r or c_date >= len(r):
+            continue
+        d = _parse_date(r[c_date])
+        if d is None:
+            continue
+        desc = (r[c_desc] if c_desc is not None and c_desc < len(r) else "").strip()[:200]
+        if c_amt is not None and c_amt < len(r) and _amount(r[c_amt]) is not None:
+            amt = _amount(r[c_amt])
+        else:
+            dr = _amount(r[c_debit]) if c_debit is not None and c_debit < len(r) else None
+            cr = _amount(r[c_credit]) if c_credit is not None and c_credit < len(r) else None
+            amt = (cr or ZERO) - (dr or ZERO) if (dr or cr) else None
+        if not amt:
+            continue
+        kind = "income" if amt > 0 else "expense"
+        cat = ("salary" if re.search(r"(?i)salary|payroll", desc) else "freelance" if re.search(r"(?i)fiverr|upwork|payoneer|paypal|wise", desc) else "other") \
+            if kind == "income" else _guess_category(desc)
+        out.append({"i": len(out), "date": d.isoformat(), "description": desc, "amount": abs(amt), "kind": kind, "category": cat, "currency": cur})
+    if out:
+        lo = datetime.combine(min(date.fromisoformat(x["date"]) for x in out), time.min, tz)
+        hi = datetime.combine(max(date.fromisoformat(x["date"]) for x in out) + timedelta(days=1), time.min, tz)
+        have = {(e.spent_at.astimezone(tz).date() if e.spent_at.tzinfo else e.spent_at.date(), Decimal(e.amount).quantize(Decimal("0.01")))
+                for e in db.scalars(select(Expense).where(Expense.user_id == user_id, Expense.spent_at >= lo, Expense.spent_at < hi)).all()}
+        have |= {(i.received_at.astimezone(tz).date() if i.received_at.tzinfo else i.received_at.date(), Decimal(i.amount).quantize(Decimal("0.01")))
+                 for i in db.scalars(select(Income).where(Income.user_id == user_id, Income.received_at >= lo, Income.received_at < hi)).all()}
+        for x in out:
+            x["duplicate"] = (date.fromisoformat(x["date"]), Decimal(x["amount"]).quantize(Decimal("0.01"))) in have
+    return {"rows": out, "count": len(out), "duplicates": sum(1 for x in out if x.get("duplicate")),
+            "spent": sum((x["amount"] for x in out if x["kind"] == "expense"), ZERO), "income": sum((x["amount"] for x in out if x["kind"] == "income"), ZERO)}
+
+
+def import_confirm(db: Session, user_id, rows: list[dict]) -> dict:
+    from app.services.audit import audit
+    p = _profile(db, user_id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    cats = {"food", "transport", "housing", "subscriptions", "shopping", "health", "education", "business", "savings", "other"}
+    srcs = {"salary", "freelance", "business", "other"}
+    made = {"expense": 0, "income": 0}
+    for r in rows[:1000]:
+        d = r["date"] if isinstance(r["date"], date) else date.fromisoformat(str(r["date"]))
+        when = datetime.combine(d, time(12, 0), tz)
+        note = (str(r.get("description") or "")[:200] + " (bank import)").strip()
+        if r["kind"] == "expense":
+            db.add(Expense(user_id=user_id, amount=Decimal(str(r["amount"])), currency=r["currency"], category=r["category"] if r["category"] in cats else "other",
+                           scope="personal", record_kind="actual", spent_at=when, notes=note))
+        else:
+            db.add(Income(user_id=user_id, amount=Decimal(str(r["amount"])), currency=r["currency"], source=r["category"] if r["category"] in srcs else "other",
+                          record_kind="actual", received_at=when, notes=note))
+        made[r["kind"]] += 1
+    audit(db, user_id, "finance.import", "user", user_id, made)
+    db.flush()
+    return {"ok": True, **made}
+
+
+# ------------------------------------------------------------------ this month's bills (fixed costs, renewals, debt payments)
+
+def bills(db: Session, user_id) -> dict:
+    """Bills for this month, pre-filled from your money setup, renewals and debts; 'paid' if a matching expense exists."""
+    p = _profile(db, user_id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    today = now_utc().astimezone(tz).date()
+    s = _setup(p)
+    cur = (s.get("currency") or p.currency or "LKR").upper()
+    first = today.replace(day=1)
+    lo, hi = _month_bounds(first, tz)
+    notes = [((e.notes or "") + " " + (e.merchant or "")).lower() for e in db.scalars(select(Expense).where(
+        Expense.user_id == user_id, Expense.spent_at >= lo, Expense.spent_at < hi)).all()]
+    out = []
+    payday = int(s.get("payday") or 25)
+
+    def paid(name: str) -> bool:
+        n = name.lower()
+        return any(n in x for x in notes)
+    for name, amt in (s.get("fixed") or {}).items():
+        cat = "housing" if re.search(r"(?i)board|rent|room|house", name) else "subscriptions" if re.search(r"(?i)phone|internet|data|bill", name) else "other"
+        out.append({"name": name.capitalize(), "amount": Decimal(str(amt)), "category": cat, "due": first.replace(day=min(payday, 28)).isoformat(), "kind": "fixed"})
+    for sub in db.scalars(select(Subscription).where(Subscription.user_id == user_id, Subscription.active.is_(True), Subscription.currency == cur)).all():
+        if sub.amount and first <= sub.next_due < (first.replace(day=28) + timedelta(days=4)).replace(day=1):
+            out.append({"name": sub.name, "amount": Decimal(sub.amount), "category": "subscriptions", "due": sub.next_due.isoformat(), "kind": "renewal"})
+    for d in db.scalars(select(Liability).where(Liability.user_id == user_id, Liability.currency == cur)).all():
+        if Decimal(d.balance or 0) > 0:
+            amt = Decimal(d.min_payment) if d.min_payment is not None else Decimal(d.balance)
+            out.append({"name": f"{d.name} payment", "amount": min(amt, Decimal(d.balance)), "category": "other",
+                        "due": first.replace(day=min(d.due_day or payday, 28)).isoformat(), "kind": "debt"})
+    for b in out:
+        b["paid"] = paid(b["name"].replace(" payment", ""))
+        b["overdue"] = not b["paid"] and b["due"] < today.isoformat()
+    out.sort(key=lambda b: (b["paid"], b["due"]))
+    return {"currency": cur, "month": first.strftime("%B %Y"), "bills": out,
+            "total": sum((b["amount"] for b in out), ZERO), "unpaid": sum((b["amount"] for b in out if not b["paid"]), ZERO)}
+
+
+# ------------------------------------------------------------------ weekly money coach (Sunday note)
+
+def week_coach(db: Session, user, use_ai: bool = False) -> dict:
+    """Last 7 days of spending in plain language with one practical tip. Rules always; your AI model may reword it kindly."""
+    p = _profile(db, user.id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    today = now_utc().astimezone(tz).date()
+    cur = (_setup(p).get("currency") or p.currency or "LKR").upper()
+    start = today - timedelta(days=6)
+    lo = datetime.combine(start - timedelta(days=7), time.min, tz)
+    exps = db.scalars(select(Expense).where(Expense.user_id == user.id, Expense.currency == cur, Expense.record_kind == "actual",
+                                            Expense.spent_at >= lo)).all()
+
+    def local(dt):
+        return (dt if dt.tzinfo else dt.replace(tzinfo=zone("UTC"))).astimezone(tz)
+    week = [e for e in exps if local(e.spent_at).date() >= start]
+    prev = [e for e in exps if local(e.spent_at).date() < start]
+    total = sum((Decimal(e.amount) for e in week), ZERO)
+    before = sum((Decimal(e.amount) for e in prev), ZERO)
+    lines, tip = [], "Keep logging every spend: the coach gets sharper every week."
+    if not week:
+        return {"currency": cur, "total": ZERO, "lines": ["No spending logged in the last 7 days."], "tip": "Log each spend with the Money pad (10 seconds).", "ai_text": None}
+    lines.append(f"You spent {cur} {total:,.0f} in 7 days" + (f" ({'+' if total >= before else '−'}{abs(total - before) / before * 100:.0f}% vs the week before)." if before else "."))
+    cats: dict[str, Decimal] = defaultdict(Decimal)
+    for e in week:
+        cats[e.category] += Decimal(e.amount)
+    top, top_amt = max(cats.items(), key=lambda x: x[1])
+    share = float(top_amt / total * 100)
+    lines.append(f"{top.capitalize()} was {share:.0f}% ({cur} {top_amt:,.0f}).")
+    late = sum((Decimal(e.amount) for e in week if local(e.spent_at).hour >= 21), ZERO)
+    if total and late / total >= Decimal("0.2"):
+        lines.append(f"{late / total * 100:.0f}% happened after 9 pm.")
+        tip = "Try a no-spend rule after 9 pm this week: plan tomorrow's food before evening."
+    wkend = sum((Decimal(e.amount) for e in week if local(e.spent_at).weekday() >= 5), ZERO)
+    if total and wkend / total >= Decimal("0.45"):
+        lines.append(f"The weekend was {wkend / total * 100:.0f}% of the week.")
+        tip = "Set a weekend amount on Friday and keep it in cash or a separate account."
+    allowance = today_spend(db, user.id).get("allowance_day")
+    if allowance is not None:
+        per_day: dict[date, Decimal] = defaultdict(Decimal)
+        for e in week:
+            per_day[local(e.spent_at).date()] += Decimal(e.amount)
+        over = sum(1 for k in range(7) if per_day.get(start + timedelta(days=k), ZERO) > Decimal(allowance))
+        no_spend = sum(1 for k in range(7) if per_day.get(start + timedelta(days=k), ZERO) == 0)
+        lines.append(f"{over} day(s) over your daily budget, {no_spend} no-spend day(s).")
+        if over >= 3:
+            tip = "Turn on budget alerts and check the Money pad's 'left today' before buying."
+        elif no_spend >= 2 and tip.startswith("Keep"):
+            tip = "Great no-spend days: put what you saved into a savings jar now."
+    if top == "food" and share >= 35 and tip.startswith("Keep"):
+        tip = "Food is the big one: cook or pack lunch 3 days this week and track the difference."
+    if top == "shopping" and share >= 30 and tip.startswith("Keep"):
+        tip = "Use a 48-hour rule for shopping: add it to the wish list first, buy only if you still want it."
+    big = max(week, key=lambda e: Decimal(e.amount))
+    lines.append(f"Biggest: {cur} {Decimal(big.amount):,.0f} ({(big.merchant or big.notes or big.category)[:40]}).")
+    ai_text = None
+    if use_ai:
+        from app.services.ai_client import ai_enabled, chat_complete, model_for
+        if ai_enabled():
+            ai_text = chat_complete(db, user.id, "money_coach", model_for("conversation"), [
+                {"role": "system", "content": "You are a warm, practical money coach for a young professional in Sri Lanka. Rewrite these facts as a short "
+                                              "4-sentence note ending with the tip. No judgement, no investment advice, keep every number exactly."},
+                {"role": "user", "content": "\n".join(lines) + f"\nTip: {tip}"}], 0.4)
+    return {"currency": cur, "total": total, "previous": before, "lines": lines, "tip": tip, "ai_text": ai_text}

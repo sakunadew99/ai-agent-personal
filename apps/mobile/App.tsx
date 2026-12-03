@@ -64,7 +64,7 @@ import { MindsetScreen, WaterScreen } from "./src/screens/MindsetScreens";
 import { BoardScreen, BodyOverview, CalendarDay, CalendarRange, TodayScreen } from "./src/screens/TodayBoardScreens";
 import { AppearanceScreen } from "./src/screens/AppearanceScreen";
 import { Onboarding, SettingsScreen } from "./src/screens/SettingsScreen";
-import { applyNotificationPrefs, notifyApprovals, savedNotifyPrefs, scheduleSmartCheckins, scheduleWaterSmart } from "./src/notify";
+import { applyNotificationPrefs, budgetCheck, notifyApprovals, savedNotifyPrefs, scheduleMoneyCoach, scheduleSmartCheckins, scheduleWaterSmart } from "./src/notify";
 import { InAppNudges } from "./src/InAppNudges";
 import { logError } from "./src/errors";
 import { subscribe as onThemeChange } from "./src/theme";
@@ -152,7 +152,8 @@ function App() {
     const sub = AppState.addEventListener("change", st => { if (st === "active") { void autoSyncHealth(api); void notifyStockAlerts(api); void uploadSleep(api);
       if (prefsRef.current?.notifications?.approvals?.on !== false) void notifyApprovals(api);
       if (prefsRef.current?.notifications?.water?.on) void scheduleWaterSmart(api);
-      void scheduleSmartCheckins(api); } });
+      void scheduleSmartCheckins(api);
+      if (prefsRef.current?.notifications?.budget?.on !== false) void budgetCheck(api); } });
     return () => sub.remove();
   }, [token, api]);
 
@@ -192,6 +193,7 @@ function App() {
       else if (data.kind === "backup") { setTab("More"); setSub("Profile"); }
       else if (data.kind === "payday") { setTab("More"); setSub("Wealth"); }
       else if (data.kind === "roadmap") { setTab("More"); setSub("Roadmap"); }
+      else if (data.kind === "budget" || data.kind === "money_coach") { setTab("More"); setSub("Finance"); }
       else if (data.kind === "water") {
         const ml = resp.actionIdentifier === "water500" ? 500 : resp.actionIdentifier === "water250" ? 250 : 0;
         if (ml) void api("/water", "POST", { ml }).then(() => showNotice(`💧 +${ml} ml logged`)).catch(() => undefined); else { setTab("More"); setSub("Water"); }
@@ -210,6 +212,7 @@ function App() {
     void api<Row>("/settings").then(r => {
       setPrefs(r.prefs); if (!r.prefs.onboarding_done) setOnboard(true);
       void applyNotificationPrefs(api, r.prefs.notifications);
+      void scheduleMoneyCoach(r.prefs.notifications?.money_coach?.on !== false);
       if (r.prefs.notifications?.approvals?.on !== false) void notifyApprovals(api);
     }).catch(() => void savedNotifyPrefs().then(async n => { if (n) await applyNotificationPrefs(api, n); else await Promise.all([syncReminders(api), syncHabitReminders(api), syncMedicineReminders(api)]); }));
     void uploadUsage(api); void uploadUsage(api, new Date(Date.now() - 86400000));   // phone screen time for today and yesterday's report

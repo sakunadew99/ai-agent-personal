@@ -9,6 +9,7 @@ import { Animated, Modal, ScrollView, Text, TouchableOpacity, View } from "react
 import type { ApiRecord as Row } from "../api";
 import { DateField, isoDate } from "../pickers";
 import { Bars, SplitBar } from "../charts";
+import { budgetCheck } from "../notify";
 import { Btn, C, Card, Field, Kicker, Muted } from "../ui";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
@@ -104,7 +105,9 @@ export function MoneyPad({ api, onError, onNotice, onSaved }: { api: Api; onErro
       const body = k === "expense" ? { amount, currency: cur, category, scope: "personal", record_kind: "actual", spent_at: when(day), ...(text ? { notes: text } : {}) }
         : { amount, currency: cur, source: category, record_kind: "actual", received_at: when(day), ...(text ? { notes: text } : {}) };
       const row = await api<Row>(k === "expense" ? "/finance/expenses" : "/finance/income", "POST", body);
+      if (row?.queued) { onNotice(`📴 Saved on this phone: ${k === "expense" ? "−" : "+"}${fmt(amount, cur)} goes to the server when you're online`); setExpr(""); setNote(""); pop(); return; }
       setLast({ kind: k, id: String(row.id), text: `${k === "expense" ? "−" : "+"}${fmt(amount, cur)}` });
+      if (k === "expense") void budgetCheck(api);
       setExpr(""); setNote(""); pop(); load(); onSaved(); setDashKey(k => k + 1);
       setTimeout(() => setLast(l => (l?.id === String(row.id) ? null : l)), 8000);
     } catch (e) { onError(msg(e)); } finally { setBusy(false); }

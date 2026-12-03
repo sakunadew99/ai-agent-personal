@@ -502,6 +502,23 @@ class HqThemeIn(BaseModel):
     theme: Literal["default", "sunset", "ocean", "forest", "mono"]
 
 
+class ImportPreviewIn(BaseModel):
+    text: str = Field(min_length=10, max_length=2_000_000)
+
+
+class ImportRowIn(BaseModel):
+    date: date
+    description: str = Field(default="", max_length=200)
+    amount: Decimal = Field(gt=0, lt=Decimal("1000000000"))
+    kind: Literal["expense", "income"]
+    category: str = Field(max_length=32)
+    currency: str = Field(default="LKR", pattern=r"^[A-Z]{3}$")
+
+
+class ImportConfirmIn(BaseModel):
+    rows: list[ImportRowIn] = Field(min_length=1, max_length=1000)
+
+
 class DriveAutoIn(BaseModel):
     on: bool
 

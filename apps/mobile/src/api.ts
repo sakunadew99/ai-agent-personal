@@ -145,7 +145,7 @@ async function rawRequest<T = ApiRecord>(path: string, token = "", method = "GET
 // ---------- Offline: save now, send when the internet is back ----------
 // Logging things (day tracker, gym, inbox, tasks, habits, journal, meals) works without internet. The request waits in a
 // small file on this phone and is sent, in order, the next time any request succeeds or the app starts.
-const OFFLINE_OK = /^\/(day\/entries|capture|gym\/workouts|tasks|habits\/[^/]+\/logs|journal\/\d{4}-\d{2}-\d{2}|meals)$/;
+const OFFLINE_OK = /^\/(day\/entries|capture|gym\/workouts|tasks|habits\/[^/]+\/logs|journal\/\d{4}-\d{2}-\d{2}|meals|finance\/expenses|finance\/income|water)$/;
 type Queued = { path: string; method: string; body?: unknown; at: number };
 let queue: Queued[] = [];
 let flushing = false;

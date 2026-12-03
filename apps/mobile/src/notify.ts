@@ -473,3 +473,48 @@ export async function scheduleGuidedCues(cues: { in: number; title: string }[]):
 export async function cancelGuidedCues(): Promise<void> {
   try { await cancelWhere(id => id.startsWith("sakuna-guided-")); } catch { /* ignore */ }
 }
+
+
+/**
+ * Budget alerts (local, from your own numbers): "80% of today's budget used" and "Over by LKR X" once a day each, plus a
+ * 21:00 summary that is re-planned whenever you log or open Sakuna. Respects the "Budget alerts" switch.
+ */
+export async function budgetCheck(api: Api): Promise<void> {
+  try {
+    if (!(await ready())) return;
+    const prefs = await api<Row>("/settings").catch(() => null);
+    if (prefs?.prefs?.notifications?.budget?.on === false) { await cancelWhere(id => id === "sakuna-budget-summary"); return; }
+    const t = await api<Row>("/finance/today");
+    if (t.allowance_day == null) return;
+    const a = Number(t.allowance_day), spent = Number(t.spent_today), cur = String(t.currency || "LKR"), day = String(t.today);
+    const fmt = (n: number) => `${cur} ${Math.round(n).toLocaleString()}`;
+    const seen = JSON.parse((await SecureStore.getItemAsync("sakuna.budgetAlerts")) || "{}");
+    const mark = async (k: string) => { seen[day] = { ...(seen[day] || {}), [k]: true }; await SecureStore.setItemAsync("sakuna.budgetAlerts", JSON.stringify({ [day]: seen[day] })); };
+    if (spent > a && !seen[day]?.over) {
+      await Notifications.scheduleNotificationAsync({ content: { title: tr("⚠️ Over today's budget"), body: `${fmt(spent - a)} over (${fmt(spent)} of ${fmt(a)}).`, data: { kind: "budget" } }, trigger: null });
+      await mark("over");
+    } else if (spent >= a * 0.8 && spent <= a && !seen[day]?.warn) {
+      await Notifications.scheduleNotificationAsync({ content: { title: tr("💸 80% of today's budget used"), body: `${fmt(a - spent)} left for today.`, data: { kind: "budget" } }, trigger: null });
+      await mark("warn");
+    }
+    const at = new Date(); at.setHours(21, 0, 0, 0);
+    await cancelWhere(id => id === "sakuna-budget-summary");
+    if (at.getTime() > Date.now() + 60_000) {
+      await Notifications.scheduleNotificationAsync({ identifier: "sakuna-budget-summary",
+        content: { title: tr("💰 Today's money"), body: `Spent ${fmt(spent)} of ${fmt(a)}${t.month_left != null ? ` · ${fmt(Number(t.month_left))} left this month` : ""}. Log anything missing?`, data: { kind: "budget" } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL } });
+    }
+  } catch { /* alerts are a convenience */ }
+}
+
+/** Sunday 19:30: "your money coach note is ready" (opens Spending). */
+export async function scheduleMoneyCoach(on: boolean): Promise<void> {
+  try {
+    if (!(await ready())) return;
+    await cancelWhere(id => id === "sakuna-money-coach");
+    if (!on) return;
+    await Notifications.scheduleNotificationAsync({ identifier: "sakuna-money-coach",
+      content: { title: tr("🧠 Your weekly money note"), body: tr("Where your money went this week, and one tip for next week."), data: { kind: "money_coach" } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour: 19, minute: 30, channelId: CHANNEL } });
+  } catch { /* ignore */ }
+}

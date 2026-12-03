@@ -26,6 +26,8 @@ NOTIFY = {   # key: (label, default on, default time HH:MM or None)
     "affirmation": ("✨ Affirmation of the day", False, "08:00"),
     "weekly": ("🗓 Sunday weekly report", True, "19:00"),
     "backup": ("💾 Sunday backup reminder", True, "20:00"),
+    "budget": ("💸 Budget alerts + 21:00 money summary", True, "21:00"),
+    "money_coach": ("🧠 Sunday money coach", True, "19:30"),
 }
 CARDS = ["brief", "goals", "money", "tasks", "next_event", "ring", "gaps", "sleep_water", "affirmation", "inbox", "top_task", "habits", "stacking", "week", "more"]
 MAX_PINNED = 8

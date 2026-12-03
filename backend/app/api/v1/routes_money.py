@@ -206,3 +206,61 @@ def finance_day(day: date | None = None, db: Session = Depends(get_db), user: Us
     """Daily spending dashboard for one day (default today): vs budget, yesterday and your usual weekday, categories, hours, entries."""
     from app.services import money_plan as mp
     return mp.day_dashboard(db, user.id, day)
+
+
+# ---------------- reports, CSV export, bank import, bills
+
+@router.get("/finance/report")
+def finance_report(period: str = Query(default="month", pattern="^(month|year)$"), month: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
+                   year: int | None = Query(default=None, ge=2000, le=2100), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Monthly or yearly spending report: totals, savings rate, categories, biggest items and days, daily heat / months."""
+    from app.services import money_plan as mp
+    return mp.report(db, user.id, period, month, year)
+
+
+@router.get("/finance/export.csv")
+def finance_export_csv(start: date, end: date, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Your income and spending as CSV (for Excel / Google Sheets)."""
+    from fastapi.responses import PlainTextResponse
+    from app.services import money_plan as mp
+    if end < start or (end - start).days > 1100:
+        raise HTTPException(422, "Choose up to 3 years")
+    return PlainTextResponse(mp.export_csv(db, user.id, start, end), media_type="text/csv",
+                             headers={"Content-Disposition": f'attachment; filename="sakuna-money-{start}-{end}.csv"'})
+
+
+@router.post("/finance/import/preview")
+def finance_import_preview(data: dto.ImportPreviewIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Read a bank statement CSV and show the rows with suggested categories. Nothing is saved yet."""
+    from app.services import money_plan as mp
+    return mp.import_preview(db, user.id, data.text)
+
+
+@router.post("/finance/import/confirm")
+def finance_import_confirm(data: dto.ImportConfirmIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Save the rows you ticked."""
+    from app.services import money_plan as mp
+    out = mp.import_confirm(db, user.id, [r.model_dump() for r in data.rows]); db.commit(); return out
+
+
+@router.get("/finance/bills")
+def finance_bills(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """This month's bills from your setup, renewals and debts, ready to mark paid."""
+    from app.services import money_plan as mp
+    return mp.bills(db, user.id)
+
+
+@router.get("/finance/coach")
+def finance_coach(ai: bool = False, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Weekly money coach: last 7 days in plain language with one tip (ai=true lets your AI model reword it)."""
+    from app.services import money_plan as mp
+    out = mp.week_coach(db, user, ai); db.commit(); return out
+
+
+@router.get("/finance/export")
+def finance_export_json(start: date, end: date, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Same CSV wrapped in JSON (for the phone's share sheet)."""
+    from app.services import money_plan as mp
+    if end < start or (end - start).days > 1100:
+        raise HTTPException(422, "Choose up to 3 years")
+    return {"filename": f"sakuna-money-{start}-{end}.csv", "csv": mp.export_csv(db, user.id, start, end)}
