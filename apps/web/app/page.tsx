@@ -41,6 +41,7 @@ import { BrainGymPage, NewsAndWatch } from "@/components/LifeOsPages3";
 import { SearchPage, VideosPage } from "@/components/LifeOsPages5";
 import { SchedulePage, SpeakingPage } from "@/components/LifeOsPages6";
 import { BoardPage, MindsetPage, SleepPage, TodayPage, WaterPage } from "@/components/LifeOsPages9";
+import { GuidedRoutinesPage, LifeCoachPage, MoneyPadPage, RoadmapPage } from "@/components/LifeOsPages10";
 import { AskPage, BodyPage, ContentPage, HubPage, LearnFeedPage, ReelsPage, DisciplinePage, EnglishPage, FreelancePage, SportsPage, FitnessGuidePage, KegelPage, NotesPage, ReadingPage, ResourcesPage, RolePlayPage, TravelPage, WealthPage } from "@/components/LifeOsPages8";
 import { DreamsPage, DrillPage, HealthAdvicePanel, MedicinesPage, ReceiptPage, RitualsPage, SkillsPage, SkinPage } from "@/components/LifeOsPages7";
 import { DayPage, GymPage, LanguagesPage, ProgressPage } from "@/components/LifeOsPages4";
@@ -54,6 +55,10 @@ type Field = { name: string; label: string; type?: string; required?: boolean; o
 const navigation = [
   { label: "Home", icon: "home", group: "TODAY", hint: "Your day at a glance" },
   { label: "Today", icon: "sun", hint: "24-hour ring, sleep, water, habits, week review" },
+  { label: "Money pad", icon: "wallet", hint: "Log spends fast, daily dashboard, bills, jars, reports, bank CSV" },
+  { label: "Life roadmap", icon: "compass", hint: "Your live roadmap, reports and the monitor" },
+  { label: "Guided routines", icon: "check", hint: "Brushing, bath, breakfast… step by step with timers" },
+  { label: "Life coach", icon: "sparkle", hint: "How to do things well, think it through, patterns" },
   { label: "Sakuna HQ", icon: "home", hint: "Your life as a living 3D office + dashboard" },
   { label: "Life board", icon: "check", hint: "Tasks Now/Next/Later and habit strength" },
   { label: "Sleep", icon: "moon", hint: "Bedtime and wake time from phone use and Mi Band" },
@@ -170,12 +175,12 @@ function niceDate(value: unknown) {
 }
 // Same groups as the phone's "All apps"; anything not listed lands in MORE so a new page is never hidden.
 const NAV_GROUPS: [string, string[]][] = [
-  ["🌞 TODAY & PLAN", ["Home", "Today", "Sakuna HQ", "Life board", "Ask Sakuna", "Focus", "Planner", "My day", "Day tracker", "My schedule", "Morning & evening", "Capture inbox", "Weekly review", "Life balance", "My life", "Search"]],
+  ["🌞 TODAY & PLAN", ["Home", "Today", "Sakuna HQ", "Life board", "Ask Sakuna", "Focus", "Planner", "My day", "Day tracker", "My schedule", "Morning & evening", "Guided routines", "Life roadmap", "Capture inbox", "Weekly review", "Life balance", "My life", "Search"]],
   ["💪 BODY", ["Health", "Gym", "Fitness guide", "Body measurements", "Sleep", "Water", "Martial arts & swimming", "Skin & glow", "Pelvic floor", "Medicines"]],
   ["🎓 GROW", ["Learning", "Reading", "Learn anything", "Languages", "Say it", "Speaking coach", "English check", "Role-play coach", "Exam coach", "Skills & trainers", "Study abroad", "Progress", "Brain gym"]],
   ["📺 DISCOVER", ["Learning hub", "Learning reels", "Learning feed", "My videos", "News"]],
-  ["🌅 MIND", ["Mindset studio", "Journal", "Notes", "Self-control", "Dreams & goals", "Rewards", "Experiences", "Insights", "About you"]],
-  ["💰 MONEY & CAREER", ["Finance", "$1M journey", "Invest", "Scan receipt", "Career", "Freelancing kit", "Content studio", "Travel guide", "Documents"]],
+  ["🌅 MIND", ["Mindset studio", "Life coach", "Journal", "Notes", "Self-control", "Dreams & goals", "Rewards", "Experiences", "Insights", "About you"]],
+  ["💰 MONEY & CAREER", ["Money pad", "Finance", "$1M journey", "Invest", "Scan receipt", "Career", "Freelancing kit", "Content studio", "Travel guide", "Documents"]],
   ["✨ SAKUNA AI", ["Assistant", "AI team", "Approvals", "Memory"]],
   ["⚙️ SETTINGS", ["Settings"]],
 ];
@@ -501,6 +506,10 @@ export default function Home() {
       case "Learning reels": return <ReelsPage token={token} />;
       case "Learning hub": return <HubPage token={token} />;
       case "Today": return <TodayPage token={token} />;
+      case "Money pad": return <MoneyPadPage token={token} />;
+      case "Life roadmap": return <RoadmapPage token={token} />;
+      case "Guided routines": return <GuidedRoutinesPage token={token} />;
+      case "Life coach": return <LifeCoachPage token={token} />;
       case "Life board": return <BoardPage token={token} />;
       case "Sleep": return <SleepPage token={token} />;
       case "Water": return <WaterPage token={token} />;
