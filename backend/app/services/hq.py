@@ -20,7 +20,11 @@ ITEMS = {
     "plant": ("🪴 Office plants", 100), "poster": ("🖼 Motivation posters", 150), "coffee": ("☕ Coffee machine", 200),
     "neon": ("💡 Neon 'Sakuna' sign", 250), "sofa": ("🛋 Comfy sofa", 300), "trophy": ("🏆 Trophy cabinet", 400),
     "aquarium": ("🐠 Aquarium", 500), "piano": ("🎹 Piano corner", 700), "rooftop": ("🌇 Rooftop garden", 1000),
+    # things your robot can wear (bought once, then put on / take off for free)
+    "av_cap": ("🧢 Cap for your robot", 150), "av_shades": ("🕶 Sunglasses for your robot", 200),
+    "av_headphones": ("🎧 Headphones for your robot", 300), "av_crown": ("👑 Crown for your robot", 800),
 }
+AVATAR_COLORS = ("#00c853", "#2979ff", "#ff6d00", "#d500f9", "#ff1744", "#00bfa5", "#ffd600", "#546e7a")
 THEMES = ("default", "sunset", "ocean", "forest", "mono")
 PHASE_NAME = {"now": "This month", "m1_3": "Months 1-3", "m3_6": "Months 3-6", "m6_12": "Months 6-12", "y1_3": "Years 1-3"}
 
@@ -138,6 +142,7 @@ def data(db: Session, user: User) -> dict:
     hq = _hq_prefs(p)
     out["items"] = [k for k in hq.get("items", []) if k in ITEMS]
     out["theme"] = hq.get("theme") if hq.get("theme") in THEMES else "default"
+    out["avatar"] = _avatar(hq)
     out["kpis"] = _kpis(out)
     return out
 
@@ -161,8 +166,9 @@ def shop(db: Session, user_id) -> dict:
     from app.services import game
     p = _profile(db, user_id)
     owned = set(_hq_prefs(p).get("items", []))
-    return {"balance": game.balance(db, user_id), "items": [{"key": k, "name": n, "cost": c, "owned": k in owned} for k, (n, c) in ITEMS.items()],
-            "themes": list(THEMES), "theme": _hq_prefs(p).get("theme", "default")}
+    return {"balance": game.balance(db, user_id),
+            "items": [{"key": k, "name": n, "cost": c, "owned": k in owned, "kind": "avatar" if k.startswith("av_") else "office"} for k, (n, c) in ITEMS.items()],
+            "themes": list(THEMES), "theme": _hq_prefs(p).get("theme", "default"), "avatar": _avatar(_hq_prefs(p)), "colors": list(AVATAR_COLORS)}
 
 
 def buy(db: Session, user_id, key: str) -> dict:
@@ -196,3 +202,79 @@ def set_theme(db: Session, user_id, theme: str) -> dict:
     _save(p, hq)
     return shop(db, user_id)
 
+
+
+# ---------------------------------------------------------------- your robot (colour + things it wears)
+
+def _avatar(hq: dict) -> dict:
+    a = hq.get("avatar") or {}
+    owned = set(hq.get("items", []))
+    return {"color": a.get("color") if a.get("color") in AVATAR_COLORS else AVATAR_COLORS[0],
+            "wear": [k for k in a.get("wear", []) if k in owned and k.startswith("av_")]}
+
+
+def set_avatar(db: Session, user_id, color: str, wear: list[str]) -> dict:
+    """Colour is free; you can only wear accessories you bought with points."""
+    if color not in AVATAR_COLORS:
+        raise HTTPException(422, "Pick one of the colours shown")
+    p = _profile(db, user_id)
+    hq = _hq_prefs(p)
+    owned = set(hq.get("items", []))
+    bad = [k for k in wear if k not in owned or not k.startswith("av_")]
+    if bad:
+        raise HTTPException(409, "Buy it in the shop first")
+    hq["avatar"] = {"color": color, "wear": list(dict.fromkeys(wear))}
+    _save(p, hq)
+    return shop(db, user_id)
+
+
+# ---------------------------------------------------------------- weekly replay (a camera tour with your week's numbers)
+
+def replay(db: Session, user: User) -> dict:
+    """The last 7 days as a short tour: each room with one line from your own records. Plain counts, no AI."""
+    from app.services import consistency, money_plan
+    from app.services.life_coach import _workout_days
+    p = _profile(db, user.id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    today = now_utc().astimezone(tz).date()
+    since = today - timedelta(days=6)
+    steps: list[dict] = []
+
+    def add(room: str, fn) -> None:
+        try:
+            text = fn()
+        except Exception:  # noqa: BLE001 - a missing part just skips that room
+            db.rollback()
+            text = None
+        if text:
+            steps.append({"room": room, "caption": text})
+
+    review: dict = {}
+    try:
+        review = consistency.weekly_review(db, user.id, today)
+    except Exception:  # noqa: BLE001
+        db.rollback()
+
+    add("Today", lambda: f"✅ {review.get('tasks_done', 0)} tasks done · 💧 water goal met {review.get('water_days_met', 0)}/7 days" if review else None)
+    add("Gym", lambda: f"💪 {len(_workout_days(db, user.id, since, tz))} workout days this week")
+
+    def learn():
+        rows = db.scalars(select(TimeEntry).where(TimeEntry.user_id == user.id, TimeEntry.category == "study", TimeEntry.local_date >= since)).all()
+        mins = sum(((e.end_time.hour * 60 + e.end_time.minute) - (e.start_time.hour * 60 + e.start_time.minute)) % 1440 for e in rows)
+        return f"📚 {round(mins / 60, 1)} hours of learning"
+    add("Learning", learn)
+    add("Sleep", lambda: f"😴 Average sleep {round(review['sleep_avg_minutes'] / 60, 1)} h a night" if review.get("sleep_avg_minutes") else None)
+
+    def money():
+        w = money_plan.week_money(db, user.id, today)
+        return f"💸 Spent {w['currency']} {Decimal(w['spent_week']):,.0f} · earned {w['currency']} {Decimal(w['income_week']):,.0f}"
+    add("Wealth", money)
+
+    def road():
+        n = sum(1 for i in db.scalars(select(RoadmapItem).where(RoadmapItem.user_id == user.id, RoadmapItem.status == "done")).all()
+                if i.done_at and (i.done_at if i.done_at.tzinfo else i.done_at.replace(tzinfo=zone("UTC"))).astimezone(tz).date() >= since)
+        return f"🧭 {n} roadmap step{'s' if n != 1 else ''} finished" if n else "🧭 No roadmap steps finished: pick one small step for next week"
+    add("Roadmap", road)
+    add("Mindset", lambda: f"🌿 Habits at {review['habits_avg_strength']}% strength" if review.get("habits_avg_strength") is not None else None)
+    add("Dashboard", lambda: f"📊 Week score {review.get('score', 0)}/100 · next week: {str(review.get('one_change') or '')[:90]}" if review else None)
+    return {"from": since.isoformat(), "to": today.isoformat(), "steps": steps}

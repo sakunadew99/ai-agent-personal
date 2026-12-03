@@ -502,6 +502,11 @@ class HqThemeIn(BaseModel):
     theme: Literal["default", "sunset", "ocean", "forest", "mono"]
 
 
+class HqAvatarIn(BaseModel):
+    color: str = Field(pattern=r"^#[0-9a-f]{6}$")
+    wear: list[str] = Field(default_factory=list, max_length=4)
+
+
 class ImportPreviewIn(BaseModel):
     text: str = Field(min_length=10, max_length=2_000_000)
 

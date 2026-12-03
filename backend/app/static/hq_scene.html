@@ -9,6 +9,9 @@
   #c { width: 100%; height: 100%; display: block; touch-action: none; }
   #tip { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: 86%; background: #000c; color: #fff; padding: 8px 14px;
          border-radius: 14px; font-size: 14px; pointer-events: none; opacity: 0; transition: opacity .25s; text-align: center; }
+  #cap { box-sizing: border-box; position: fixed; left: 50%; top: 14px; transform: translateX(-50%); width: min(92%, 560px); background: #0d1117e6; color: #fff; padding: 12px 16px;
+         border-radius: 16px; font-size: 17px; font-weight: 700; text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; line-height: 1.35; }
+  #cap small { display: block; color: #8b949e; font-weight: 600; font-size: 12px; margin-bottom: 4px; letter-spacing: .06em; }
   #load { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 15px; }
 </style>
 <!-- Three.js, pinned version. The page holds no personal data: the app sends it your numbers as messages. -->
@@ -21,6 +24,7 @@
 <canvas id="c"></canvas>
 <div id="load">🏢 Opening Sakuna HQ…</div>
 <div id="tip"></div>
+<div id="cap"></div>
 <script>
   window.hqSend = function (msg) {
     var s = JSON.stringify(msg);
@@ -41,6 +45,7 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 const send = window.hqSend;
 const canvas = document.getElementById("c");
 const tipEl = document.getElementById("tip");
+const capEl = document.getElementById("cap");
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
@@ -158,7 +163,6 @@ ROOMS.forEach(([key, name], i) => {
 function applyTheme(t) {
   const th = THEMES[t] || THEMES.default;
   ROOMS.forEach(([k], i) => { rooms[k].floor.material = mat(th.floors[i]); rooms[k].walls.forEach(w => (w.material = mat(th.wall))); });
-  if (!ROBOT) avatar.traverse(o => { if (o.isMesh && o !== avatar.children[1]) o.material = mat(th.accent); });
 }
 
 // ---------------------------------------------------------------- static furniture + dynamic props
@@ -178,9 +182,11 @@ const deco = new THREE.Group(); scene.add(deco);
     const hand = (a, len, wd) => { c.lineWidth = wd; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + Math.sin(a) * len, h / 2 - Math.cos(a) * len); c.stroke(); };
     hand(((hr % 12) + mn / 60) / 12 * Math.PI * 2, w * 0.25, 10); hand(mn / 60 * Math.PI * 2, w * 0.38, 6);
   }, g, 2.7, 1.9, -S / 2 + 0.25);
-  cyl(0.5, 0.6, 1.0, "#90a4ae", -3.0, 0.65, 2.6, g);
+  const cooler = cyl(0.5, 0.6, 1.0, "#90a4ae", -3.0, 0.65, 2.6, g);
   P.bottle = cyl(0.42, 0.42, 1.2, "#e1f5fe", -3.0, 1.75, 2.6, g, { transparent: true, opacity: 0.35 });
   P.water = cyl(0.38, 0.38, 1.1, "#29b6f6", -3.0, 1.2, 2.6, g); P.water.geometry.translate(0, 0.55, 0);
+  [cooler, P.bottle, P.water].forEach(o => (o.userData.act = "water"));          // tap the cooler: +250 ml
+  P.board.mesh.userData.act = "board";                                            // tap a task line on the whiteboard: mark it done
 }
 { // Plan room: wall calendar
   const g = rooms.Plan.g;
@@ -299,6 +305,7 @@ let D = null;
 function setData(d) {
   D = d;
   applyTheme(d.theme);
+  dressAvatar(d.avatar);
   P.board.redraw(d); P.clock.redraw(d); P.calendar.redraw(d); P.war.redraw(d); P.gymSign.redraw(d); P.dash.redraw(d);
   const w = d.water ? Math.min(100, d.water.percent || 0) : 0; P.water.scale.y = Math.max(0.02, w / 100);
   const m = d.money || {}; const prog = Math.max(0, m.progress_pct || 0);
@@ -327,7 +334,7 @@ function setData(d) {
   });
   // mail
   P.mail.clear(); const n = Math.min(12, (d.approvals || {}).count || 0);
-  for (let k = 0; k < n; k++) { const e = box(0.9, 0.06, 0.6, "#fafafa", -1.1 + (k % 3) * 1.1, Math.floor(k / 3) * 0.08, 0, P.mail); e.rotation.y = (k % 2 ? 0.2 : -0.15); e.userData.room = "Approvals"; }
+  for (let k = 0; k < n; k++) { const e = box(0.9, 0.06, 0.6, "#fafafa", -1.1 + (k % 3) * 1.1, Math.floor(k / 3) * 0.08, 0, P.mail); e.rotation.y = (k % 2 ? 0.2 : -0.15); e.userData.room = "Approvals"; e.userData.act = "approvals"; }
   // labels with live status
   const status = { Today: d.tasks ? `${d.tasks.open_count} to do` : "", Wealth: m.level ? `Level ${m.level.level}` : "", Approvals: n ? `${n} waiting` : "all clear",
     Mindset: h.best_streak ? `🔥 ${h.best_streak}` : "", Sleep: s.hours ? `${s.hours} h` : "", Gym: d.workouts ? `${d.workouts.week}/3` : "", Roadmap: d.roadmap ? d.roadmap.phase : "",
@@ -384,8 +391,10 @@ camera.zoom = window.innerWidth < window.innerHeight ? 0.78 : 0.95; camera.updat
 controls.target.set(0, 0, 0); controls.update();
 let fly = null;
 // Pan (camera and look-at point move together) so the angle stays the same and the room ends exactly in the middle.
-function focusRoom(key, instant = false) { const r = rooms[key]; if (!r) return;
-  fly = { t: instant ? 1 : 0, from: controls.target.clone(), to: new THREE.Vector3(r.x, 0.6, r.z), cam: camera.position.clone(), z0: camera.zoom, z1: 2.0 }; }
+function focusRoom(key, instant = false, zoom = 2.0) { const r = rooms[key]; if (!r) return;
+  fly = { t: instant ? 1 : 0, from: controls.target.clone(), to: new THREE.Vector3(r.x, 0.6, r.z), cam: camera.position.clone(), z0: camera.zoom, z1: zoom }; }
+const HOME_ZOOM = camera.zoom;
+function overview() { fly = { t: 0, from: controls.target.clone(), to: new THREE.Vector3(0, 0, 0), cam: camera.position.clone(), z0: camera.zoom, z1: HOME_ZOOM }; }
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
 canvas.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY }; });
 canvas.addEventListener("pointerup", e => {
@@ -393,7 +402,9 @@ canvas.addEventListener("pointerup", e => {
   ptr.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   ray.setFromCamera(ptr, camera);
   const hit = ray.intersectObjects(office.children, true).find(h => roomOf(h.object));
+  if (replayOn) { stopReplay(); return; }                       // a tap ends the weekly replay
   if (!hit) return;
+  if (hit.object.userData.act && doAction(hit)) return;
   const key = roomOf(hit.object); const r = rooms[key];
   tip(`${r.name}${hit.object.userData.room === "Approvals" && D && D.approvals && D.approvals.count ? " · tap again to review" : ""}`);
   focusRoom(key);
@@ -403,6 +414,69 @@ canvas.addEventListener("pointerup", e => {
 function roomOf(o) { while (o) { if (o.userData && o.userData.room) return o.userData.room; if (o.parent === office) break; o = o.parent; }
   const g = o; return ROOMS.map(r => r[0]).find(k => rooms[k].g === g) || null; }
 let tipTimer = 0; function tip(t) { tipEl.textContent = t; tipEl.style.opacity = 1; clearTimeout(tipTimer); tipTimer = setTimeout(() => (tipEl.style.opacity = 0), 2200); }
+
+// ---------------------------------------------------------------- tap-to-do (the app does the real work and confirms where needed)
+function doAction(hit) {
+  const act = hit.object.userData.act;
+  if (act === "water") {
+    const t = (D && D.water && D.water.target) || 2500; P.water.scale.y = Math.min(1, P.water.scale.y + 250 / t);   // instant feedback
+    tip("💧 +250 ml"); send({ type: "action", action: "water", ml: 250 }); return true;
+  }
+  if (act === "approvals") { tip("📬 Opening your approvals"); send({ type: "action", action: "approvals" }); return true; }
+  if (act === "board" && hit.uv) {
+    const y = (1 - hit.uv.y) * 289, k = Math.floor((y - 62) / 34);               // the lines are drawn at 88 + k*34 on a 512x289 canvas
+    const open = (D && D.tasks && D.tasks.open) || [];
+    if (k >= 0 && k < Math.min(5, open.length)) { tip(`☐ ${open[k].title}`); send({ type: "action", action: "task", id: open[k].id, title: open[k].title }); return true; }
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------- your robot: colour + accessories (follow the head bone)
+let dressed = "";
+const ACC = {
+  av_cap: g => { const dome = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat("#e53935")); dome.scale.y = 0.55; dome.position.y = -0.14; g.add(dome);
+    const brim = box(0.62, 0.04, 0.42, "#c62828", 0, -0.13, 0.55, g); brim.rotation.x = 0.1; },
+  av_shades: g => { box(0.95, 0.06, 0.06, "#111111", 0, -0.42, 0.62, g); for (const x of [-0.24, 0.24]) box(0.36, 0.2, 0.05, "#111111", x, -0.48, 0.64, g, { metalness: 0.6, roughness: 0.2 }); },
+  av_headphones: g => { const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 8, 24, Math.PI), mat("#263238")); band.position.y = -0.4; g.add(band);
+    for (const x of [-0.62, 0.62]) { const c = cyl(0.2, 0.2, 0.16, "#00bcd4", x, -0.45, 0, g, { emissive: "#004d57" }); c.rotation.z = Math.PI / 2; } },
+  av_crown: g => { cyl(0.36, 0.36, 0.2, "#ffd54f", 0, 0.12, 0, g, { metalness: 0.8, roughness: 0.25, emissive: "#3e2723" }, 20);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const c = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 8), mat("#ffd54f", { metalness: 0.8, roughness: 0.25 }));
+      c.position.set(Math.cos(a) * 0.32, 0.32, Math.sin(a) * 0.32); g.add(c); } sphere(0.07, "#e53935", 0, 0.14, 0.36, g, { emissive: "#7f0000" }); },
+};
+function dressAvatar(av) {
+  const color = (av && av.color) || "#00c853", wear = (av && av.wear) || [];
+  const key = color + "|" + wear.join(",") + "|" + (ROBOT ? 1 : 0); if (key === dressed) return; dressed = key;
+  const pos = avatar.position.clone(), rot = avatar.rotation.y; clearGroup(avatar); scene.remove(avatar);
+  avatar = person(color, scene, pos.x, pos.z); avatar.rotation.y = rot;
+  const acc = new THREE.Group(); avatar.add(acc); avatar.userData.acc = acc;
+  wear.forEach(k => ACC[k] && ACC[k](acc));
+  let head = null; avatar.traverse(o => { if (!head && o.isBone && /^head$/i.test(o.name)) head = o; });
+  avatar.updateMatrixWorld(true);
+  const top = new THREE.Box3().setFromObject(avatar, true).max.y - avatar.position.y;   // top of the head in the avatar's own units
+  if (head) { const hp = avatar.worldToLocal(head.getWorldPosition(new THREE.Vector3())); avatar.userData.headTop = top - hp.y; avatar.userData.head = head; }
+  acc.position.set(0, top - 0.02, 0);
+}
+const _hv = new THREE.Vector3();
+function followHead() {
+  const a = avatar.userData; if (!a.acc || !a.head) return;
+  avatar.worldToLocal(a.head.getWorldPosition(_hv)); a.acc.position.set(_hv.x, _hv.y + a.headTop - 0.02, _hv.z);
+}
+
+// ---------------------------------------------------------------- weekly replay: a camera tour with one line per room
+let replayOn = null;
+function caption(html) { capEl.innerHTML = html; capEl.style.opacity = html ? 1 : 0; }
+function startReplay(m) {
+  const steps = (m.steps || []).filter(x => rooms[x.room]); if (!steps.length) return;
+  stopReplay(true); replayOn = { steps, i: -1, title: m.title || "YOUR WEEK", timer: 0 }; nextReplay();
+}
+function nextReplay() {
+  const r = replayOn; if (!r) return; r.i++;
+  if (r.i >= r.steps.length) { overview(); caption(`<small>${r.title}</small>That was your week 🎉 Tap anywhere to close.`); celebrate(); r.timer = setTimeout(() => stopReplay(), 4500); return; }
+  const st = r.steps[r.i]; focusRoom(st.room, false, 2.3);
+  caption(`<small>${r.title} · ${r.i + 1}/${r.steps.length} · ${rooms[st.room].name}</small>${String(st.caption).replace(/[<>&]/g, "")}`);
+  r.timer = setTimeout(nextReplay, 3600);
+}
+function stopReplay(silent) { if (!replayOn) return; clearTimeout(replayOn.timer); replayOn = null; caption(""); if (!silent) { overview(); send({ type: "replay_done" }); } }
 
 // deliveries (an AI worker brings a nudge) and celebrations
 const deliveries = [];
@@ -435,7 +509,7 @@ renderer.setAnimationLoop(ts => {
       if (!ROBOT) dl.p.position.y = 0.15 + Math.abs(Math.sin(ts / 110)) * 0.12; }
     else { dl.p.userData.play("Wave"); if ((dl.t += dt) > 6) { clearGroup(dl.p); scene.remove(dl.p); deliveries.splice(deliveries.indexOf(dl), 1); } } }
   P.team.children.forEach(o => { if (o.userData.wave && o.userData.arm) o.userData.arm.rotation.z = Math.sin(ts / 180) * 0.9 - 0.6; });
-  mixers.forEach(m => m.update(dt));
+  mixers.forEach(m => m.update(dt)); followHead();
   deco.children.forEach(o => { const f = o.userData.fish; if (f) o.position.x = f.px + Math.sin(ts / 700 + f.phase) * 0.7; });
   confetti.children.slice().forEach(c => { c.position.add(c.userData.v); c.userData.v.y -= 0.02; c.rotation.x += 0.2; if (--c.userData.life <= 0) confetti.remove(c); });
   if (rain.visible) { const a = rain.geometry.attributes.position.array; for (let i = 1; i < a.length; i += 3) { a[i] -= 0.6; if (a[i] < 0) a[i] = 30; } rain.geometry.attributes.position.needsUpdate = true; }
@@ -451,6 +525,9 @@ function receive(m) {
   else if (m.type === "deliver") deliver(m);
   else if (m.type === "celebrate") celebrate();
   else if (m.type === "pause") paused = !!m.on;
+  else if (m.type === "replay") startReplay(m);
+  else if (m.type === "stop_replay") stopReplay();
+  else if (m.type === "water_done" && m.ok === false && D) setData(D);      // the app couldn't save it: put the level back
 }
 const loader = new GLTFLoader();
 Promise.allSettled([loader.loadAsync("assets/furniture.glb"), loader.loadAsync("assets/robot.glb")]).then(([f, r]) => {
@@ -458,8 +535,7 @@ Promise.allSettled([loader.loadAsync("assets/furniture.glb"), loader.loadAsync("
   if (r.status === "fulfilled") {
     const sc = r.value.scene; sc.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(sc, true);   // world matrices first, else the size is wrong
     ROBOT = { scene: sc, clips: r.value.animations, scale: 2.1 / Math.max(0.01, bb.max.y - bb.min.y) };
-    const pos = avatar.position.clone(), rot = avatar.rotation.y; scene.remove(avatar);       // swap in the robot
-    avatar = person("#00c853", scene, pos.x, pos.z); avatar.rotation.y = rot;
+    dressed = ""; dressAvatar(D && D.avatar);                                       // swap in the robot (keeps colour + accessories)
   }
   furnish(); if (D) setData(D);
   send({ type: "models", furniture: f.status === "fulfilled", robot: r.status === "fulfilled" });

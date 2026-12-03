@@ -67,3 +67,40 @@ def test_cc0_assets_are_served_and_nothing_else():
         assert "CC0" in client.get("/api/v1/hq/assets/CREDITS.txt").text
         assert client.get("/api/v1/hq/assets/..%2Fhq_scene.html").status_code == 404
         assert client.get("/api/v1/hq/assets/secrets.env").status_code == 404
+
+
+def test_avatar_colour_free_accessories_need_buying_and_ownership():
+    from app.core.database import SessionLocal
+    from app.models.entities import PointsLedger
+    with TestClient(app) as client:
+        a, b = _user(client), _user(client)
+        assert client.put("/api/v1/hq/avatar", json={"color": "#2979ff", "wear": []}).status_code == 401
+        assert a("GET", "/hq").json()["avatar"] == {"color": "#00c853", "wear": []}
+        s = a("PUT", "/hq/avatar", {"color": "#2979ff", "wear": []}).json()
+        assert s["avatar"]["color"] == "#2979ff" and "#ff6d00" in s["colors"]
+        assert any(i["key"] == "av_cap" and i["kind"] == "avatar" for i in s["items"])
+        assert a("PUT", "/hq/avatar", {"color": "#123456", "wear": []}).status_code == 422          # only the offered colours
+        assert a("PUT", "/hq/avatar", {"color": "#2979ff", "wear": ["av_cap"]}).status_code == 409  # not bought yet
+        me = a("GET", "/me").json()["user"]["id"]
+        with SessionLocal() as db:
+            db.add(PointsLedger(user_id=uuid.UUID(me), event_type="test", ref_id="hq-av", points=200, area="work", reason="seed", local_date=date.today()))
+            db.commit()
+        assert a("POST", "/hq/buy", {"item": "av_cap"}).status_code == 200
+        assert a("PUT", "/hq/avatar", {"color": "#2979ff", "wear": ["av_cap", "plant"]}).status_code == 409   # decorations aren't wearable
+        s = a("PUT", "/hq/avatar", {"color": "#2979ff", "wear": ["av_cap"]}).json()
+        assert s["avatar"] == {"color": "#2979ff", "wear": ["av_cap"]} and a("GET", "/hq").json()["avatar"]["wear"] == ["av_cap"]
+        assert b("GET", "/hq").json()["avatar"] == {"color": "#00c853", "wear": []}               # B's robot untouched
+        assert b("PUT", "/hq/avatar", {"color": "#2979ff", "wear": ["av_cap"]}).status_code == 409  # B can't wear A's purchase
+
+
+def test_weekly_replay_tour_uses_own_records():
+    with TestClient(app) as client:
+        a, b = _user(client), _user(client)
+        assert client.get("/api/v1/hq/replay").status_code == 401
+        cur = a("GET", "/finance/today").json()["currency"]
+        a("POST", "/finance/expenses", {"amount": 650, "currency": cur, "category": "food", "scope": "personal", "record_kind": "actual"})
+        r = a("GET", "/hq/replay").json()
+        rooms = [s["room"] for s in r["steps"]]
+        assert rooms[0] == "Today" and "Gym" in rooms and "Wealth" in rooms and "Roadmap" in rooms
+        assert "650" in next(s["caption"] for s in r["steps"] if s["room"] == "Wealth")
+        assert "650" not in next(s["caption"] for s in b("GET", "/hq/replay").json()["steps"] if s["room"] == "Wealth")

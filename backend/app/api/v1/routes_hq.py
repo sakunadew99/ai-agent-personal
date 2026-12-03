@@ -52,6 +52,20 @@ def hq_theme(data: dto.HqThemeIn, db: Session = Depends(get_db), user: User = De
     out = hq.set_theme(db, user.id, data.theme); db.commit(); return out
 
 
+@router.put("/hq/avatar")
+def hq_avatar(data: dto.HqAvatarIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Your robot's colour (free) and the accessories it wears (bought with points)."""
+    from app.services import hq
+    out = hq.set_avatar(db, user.id, data.color, data.wear); db.commit(); return out
+
+
+@router.get("/hq/replay")
+def hq_replay(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Your last 7 days as a camera tour of the office (one line per room, from your own records)."""
+    from app.services import hq
+    return hq.replay(db, user)
+
+
 ASSETS = {"furniture.glb": "model/gltf-binary", "robot.glb": "model/gltf-binary", "CREDITS.txt": "text/plain; charset=utf-8"}
 
 

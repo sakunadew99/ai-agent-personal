@@ -4,7 +4,7 @@
  * Tap a room to walk there and open it. Dashboard bar on top, decorations shop, themes, and a 2D lite mode.
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Alert, AppState, Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { WebView as RNWebView } from "react-native-webview";
 import { getServerUrl, type ApiRecord as Row } from "../api";
@@ -52,10 +52,26 @@ export function HQScreen({ api, onOpen, onError, onNotice }: { api: Api; onOpen:
   }, [ready, api, post]);
   useEffect(() => { const sub = AppState.addEventListener("change", st => post({ type: "pause", on: st !== "active" })); return () => sub.remove(); }, [post]);
   const open = (t: string) => { if (t === "Dashboard") { setDash(true); return; } onOpen(t); };
+  const msg = (e: unknown, f: string) => (e instanceof Error ? e.message : f);
+  // tap-to-do from the scene: water is a small, undoable log; finishing a task asks first
+  const action = (m: Row) => {
+    if (m.action === "water") void api("/water", "POST", { ml: Number(m.ml) || 250 }).then(() => { onNotice("💧 +250 ml logged"); void load(); })
+      .catch(e => { post({ type: "water_done", ok: false }); onError(msg(e, "Couldn't log water")); });
+    else if (m.action === "approvals") onOpen("Approvals");
+    else if (m.action === "task" && m.id) Alert.alert("Mark this done?", String(m.title || ""), [{ text: "Not yet", style: "cancel" },
+      { text: "Done ✓", onPress: () => void api(`/tasks/${m.id}/complete`, "PATCH").then(() => void load()).catch(e => onError(msg(e, "Couldn't update the task"))) }]);
+  };
+  const replay = () => void api<Row>("/hq/replay").then(r => {
+    const steps = (r.steps as Row[]) || [];
+    if (!steps.length) { onNotice("Not enough this week for a replay yet."); return; }
+    if (lite || !ready) { Alert.alert("🎬 Your week", steps.map(s => String(s.caption)).join("\n\n")); return; }
+    post({ type: "replay", title: "YOUR WEEK", steps });
+  }).catch(e => onError(msg(e, "Couldn't build your week")));
   const onMessage = (e: { nativeEvent: { data: string } }) => {
     let m: Row; try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
     if (m.type === "ready") setReady(true);
     else if (m.type === "open") open(String(m.target));
+    else if (m.type === "action") action(m);
     else if (m.type === "error") { setLite(true); onNotice("3D isn't available right now, so HQ opened in lite mode."); }
   };
   const toggleLite = () => { const v = !lite; setLite(v); void SecureStore.setItemAsync(LITE_KEY, v ? "on" : "off").catch(() => undefined); };
@@ -67,6 +83,7 @@ export function HQScreen({ api, onOpen, onError, onNotice }: { api: Api; onOpen:
     <View style={{ padding: 10, gap: 8, backgroundColor: C.bg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Text style={{ color: C.text, fontWeight: "900", fontSize: 16, flex: 1 }} numberOfLines={1}>{`🏢 ${lvl ? `${lvl.name} · level ${lvl.level}` : "Sakuna HQ"}`}</Text>
+        <TouchableOpacity onPress={replay} accessibilityLabel="Replay my week"><Text style={{ fontSize: 20 }}>🎬</Text></TouchableOpacity>
         <TouchableOpacity onPress={openShop}><Text style={{ fontSize: 20 }}>🛒</Text></TouchableOpacity>
         <TouchableOpacity onPress={toggleLite}><Text style={{ fontSize: 20 }}>{lite ? "🧊" : "🔋"}</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => { void load(); if (!lite) web.current?.reload(); setReady(false); }}><Text style={{ fontSize: 20 }}>↻</Text></TouchableOpacity>
@@ -74,6 +91,7 @@ export function HQScreen({ api, onOpen, onError, onNotice }: { api: Api; onOpen:
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{kpis.map(k => <TouchableOpacity key={k.key} onPress={() => setDash(true)}
         style={{ flexDirection: "row", gap: 4, alignItems: "center", paddingHorizontal: 9, paddingVertical: 5, borderRadius: 12, backgroundColor: k.good ? `${C.green}22` : `${C.amber}22` }}>
         <Text style={{ fontSize: 12 }}>{k.icon}</Text><Text style={{ color: C.text, fontSize: 12, fontWeight: "800" }}>{k.value}</Text></TouchableOpacity>)}</View>
+      {!lite && ready && <Muted small>Tap the water cooler for +250 ml, a task on the lobby whiteboard to finish it, the envelopes for approvals. 🎬 replays your week.</Muted>}
       {lvl?.next_at_usd ? <Muted small>{`Next office: ${lvl.next_name} at $${Number(lvl.next_at_usd).toLocaleString()} net worth · now $${Number(d?.money?.usd || 0).toLocaleString()}`}</Muted> : null}
     </View>
     {lite ? <ScrollView contentContainerStyle={{ padding: 12, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -132,6 +150,17 @@ function Shop({ api, shop, onClose, onChanged, onError, onNotice }: { api: Api; 
       <View style={{ backgroundColor: C.panel, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, gap: 10, maxHeight: "88%" }}>
         <Kicker>{`🛒 OFFICE UPGRADES · ⭐ ${shop.balance} POINTS`}</Kicker>
         <ScrollView contentContainerStyle={{ gap: 8 }}>
+          <Kicker>🤖 YOUR ROBOT</Kicker>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{((shop.colors as string[]) || []).map(c => <TouchableOpacity key={c} accessibilityLabel={`Robot colour ${c}`}
+            onPress={() => void api<Row>("/hq/avatar", "PUT", { color: c, wear: shop.avatar?.wear || [] }).then(onChanged).catch(e => onError(e instanceof Error ? e.message : "Couldn't change"))}
+            style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c, borderWidth: shop.avatar?.color === c ? 3 : 0, borderColor: "#fff" }}/>)}</View>
+          {(shop.items as Row[]).filter(i => i.kind === "avatar" && i.owned).length > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {(shop.items as Row[]).filter(i => i.kind === "avatar" && i.owned).map(i => { const on = ((shop.avatar?.wear as string[]) || []).includes(String(i.key));
+              const wear = on ? ((shop.avatar?.wear as string[]) || []).filter(k => k !== i.key) : [...((shop.avatar?.wear as string[]) || []), String(i.key)];
+              return <TouchableOpacity key={i.key} onPress={() => void api<Row>("/hq/avatar", "PUT", { color: shop.avatar?.color || "#00c853", wear }).then(onChanged).catch(e => onError(e instanceof Error ? e.message : "Couldn't change"))}
+                style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, backgroundColor: on ? C.green : C.panel2 }}>
+                <Text style={{ color: on ? C.greenDark : C.text, fontWeight: "800" }}>{`${on ? "✓ " : ""}${String(i.name).replace(" for your robot", "")}`}</Text></TouchableOpacity>; })}</View>}
+          <Kicker>🏢 SHOP</Kicker>
           {(shop.items as Row[]).map(i => <View key={i.key} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 14, backgroundColor: C.panel2 }}>
             <Text style={{ color: C.text, fontWeight: "800", flex: 1 }}>{i.name}</Text>
             {i.owned ? <Text style={{ color: C.green, fontWeight: "900" }}>✓ Yours</Text>
