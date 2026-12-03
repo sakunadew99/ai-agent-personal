@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import { Alert, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 import type { ShieldCtx } from "../ShieldPanel";
 import { clock, errorText, scheduleText, Shield, whenText, type StrictMethod } from "../shield";
@@ -9,11 +9,11 @@ import { s as b } from "./ShieldBlocking";
 const DURATIONS = [30, 60, 120, 240, 480, 1440];
 const label = (m: number) => (m < 60 ? `${m} min` : `${m / 60} h`);
 
-const METHODS: { key: StrictMethod | "approval"; title: string; text: string; icon: string; level: "HARD" | "MEDIUM" | "LATER" }[] = [
+const METHODS: { key: StrictMethod; title: string; text: string; icon: string; level: "HARD" | "MEDIUM" | "LATER" }[] = [
   { key: "timer", title: "Timer", text: "Strict Mode turns off by itself when the time runs out.", icon: "⏱", level: "HARD" },
   { key: "schedule", title: "Follow schedules", text: "Stays on until your next scheduled block has run and ended, and never while a schedule is running.", icon: "🗓", level: "HARD" },
   { key: "charger", title: "Charger", text: "You can turn Strict Mode off only while the phone is on a charger.", icon: "🔌", level: "MEDIUM" },
-  { key: "approval", title: "Approval", text: "A partner approves before Strict Mode can end. Coming in a later version.", icon: "✅", level: "LATER" },
+  { key: "partner", title: "Partner PIN", text: "A trusted person sets a PIN on your phone. Only their PIN ends Strict Mode early; it also ends by itself at the time limit.", icon: "🤝", level: "HARD" },
 ];
 
 /** Strict Mode: lock the blocklists and the shield itself until the chosen unlock method allows it. */
@@ -21,19 +21,25 @@ export function ShieldStrict({ status, lists, setStatus, say }: ShieldCtx) {
   const [method, setMethod] = useState<StrictMethod>("timer");
   const [minutes, setMinutes] = useState(120);
   const [alsoBlock, setAlsoBlock] = useState(true);
+  const [pin, setPin] = useState(""); const [pin2, setPin2] = useState(""); const [unlockPin, setUnlockPin] = useState(""); const [capDays, setCapDays] = useState(1);
   const shield = Shield!;
   const scheduled = lists.filter(l => l.mode === "schedule");
 
   function start() {
     if (!status.accessibility) { say("Turn on “Allow blocking” first (top of this screen)."); return; }
     if (!lists.length) { say("Create a blocklist first."); return; }
-    const how = method === "timer" ? `for ${label(minutes)}` : method === "schedule"
+    if (method === "partner") {
+      if (!shield.startStrictPartner) { say("Update the Sakuna app to use Partner PIN."); return; }
+      if (!/^\d{4,8}$/.test(pin) || pin !== pin2) { say("Ask your partner to type the same 4–8 digit PIN twice."); return; }
+    }
+    const how = method === "partner" ? `until your partner enters their PIN (or ${capDays} day${capDays > 1 ? "s" : ""} pass)` : method === "timer" ? `for ${label(minutes)}` : method === "schedule"
       ? (status.nextBlockEnd ? `at least until ${whenText(status.nextBlockEnd)} (when your next scheduled block ends)` : "until your next scheduled block ends") : "until you turn it off while charging";
     Alert.alert("Turn on Strict Mode?", `Strict Mode stays on ${how}. While it's on you can't remove blocked items, delete lists, stop a quick block, or turn off Sakuna in Settings.`, [
       { text: "Cancel", style: "cancel" },
       { text: "Turn on", style: "destructive", onPress: () => {
         try {
-          let next = shield.startStrict(method, minutes);
+          let next = method === "partner" ? shield.startStrictPartner!(pin, capDays * 1440) : shield.startStrict(method, minutes);
+          setPin(""); setPin2("");
           if (method === "timer" && alsoBlock && !status.sessionActive) next = shield.startSession(Math.min(minutes, 720), []);
           setStatus(next); say("Strict Mode is on.");
         } catch (r) { say(errorText(r)); }
@@ -41,6 +47,7 @@ export function ShieldStrict({ status, lists, setStatus, say }: ShieldCtx) {
     ]);
   }
   function end() { try { setStatus(shield.endStrict()); say("Strict Mode is off."); } catch (r) { say(errorText(r)); } }
+  function endWithPin() { try { if (!shield.endStrictWithPin) return; setStatus(shield.endStrictWithPin(unlockPin)); setUnlockPin(""); say("Strict Mode is off."); } catch (r) { setUnlockPin(""); say(errorText(r)); } }
   function askExit() { try { setStatus(shield.requestStrictExit()); say("The 15-minute wait has started."); } catch (r) { say(errorText(r)); } }
 
   if (status.strict) {
@@ -53,6 +60,11 @@ export function ShieldStrict({ status, lists, setStatus, say }: ShieldCtx) {
         <Text style={s.lockTitle}>Strict Mode is on</Text>
         <Text style={s.method}>{m.icon} Unlock method: {m.title}</Text>
         {status.strictMethod === "timer" && <Text style={s.big}>Ends at {clock(status.strictEndsAt)}</Text>}
+        {status.strictMethod === "partner" && <Text style={s.big}>Ends by itself at {clock(status.strictEndsAt)} on {new Date(status.strictEndsAt).toLocaleDateString([], { day: "numeric", month: "short" })}</Text>}
+        {status.strictMethod === "partner" && <View style={{ alignSelf: "stretch", gap: 8 }}>
+          <TextInput value={unlockPin} onChangeText={t => setUnlockPin(t.replace(/\D/g, "").slice(0, 8))} placeholder="Partner's PIN" placeholderTextColor={C.muted} secureTextEntry keyboardType="number-pad"
+            style={{ color: C.text, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, textAlign: "center", fontSize: 18, letterSpacing: 4 }}/>
+          <TouchableOpacity style={[b.outline, { alignSelf: "stretch" }]} onPress={endWithPin}><Text style={b.outlineText}>🤝 Unlock with partner's PIN</Text></TouchableOpacity></View>}
         {status.strictMethod === "charger" && <Text style={[s.big, { color: status.charging ? C.green : C.amber }]}>{status.charging ? "⚡ Charging: you can turn it off" : "Not charging"}</Text>}
         {status.strictMethod === "schedule" && !!status.strictHoldUntil && status.strictHoldUntil > Date.now() && <Text style={s.big}>Locked until {whenText(status.strictHoldUntil)}</Text>}
         {status.strictMethod === "schedule" && <Text style={b.muted}>{scheduled.map(l => `${l.name}: ${scheduleText(l.schedule)}`).join("\n") || "No scheduled blocklists."}</Text>}
@@ -69,7 +81,7 @@ export function ShieldStrict({ status, lists, setStatus, say }: ShieldCtx) {
     <Text style={s.h1}>Unlock method</Text>
     <Text style={b.muted}>Strict Mode locks your blocklists. Choose what has to happen before you can turn it off.</Text>
     {METHODS.map(x => {
-      const disabled = x.key === "approval";
+      const disabled = x.key === "partner" && !shield.startStrictPartner;
       const on = method === x.key;
       return <TouchableOpacity key={x.key} disabled={disabled} activeOpacity={0.85} style={[b.card, s.methodCard, on && b.cardOn, disabled && { opacity: 0.5 }]}
         onPress={() => setMethod(x.key as StrictMethod)}>
@@ -92,6 +104,16 @@ export function ShieldStrict({ status, lists, setStatus, say }: ShieldCtx) {
         {on && x.key === "schedule" && <Text style={scheduled.length ? b.small : s.reason}>{scheduled.length
           ? scheduled.map(l => `• ${l.name}: ${scheduleText(l.schedule)}`).join("\n") + (status.nextBlockEnd ? `\nLocks until ${whenText(status.nextBlockEnd)} at the earliest.` : "")
           : "No blocklist has a schedule yet. Open a blocklist in the Blocking tab and choose “On a schedule”."}</Text>}
+        {on && x.key === "partner" && <View style={{ gap: 8, marginTop: 4 }}>
+          <Text style={b.small}>Safety limit: Strict Mode ends by itself after</Text>
+          <View style={b.chips}>{[1, 3, 7].map(d => <TouchableOpacity key={d} style={[b.chip, capDays === d && b.chipOn]} onPress={() => setCapDays(d)}>
+            <Text style={[b.chipText, capDays === d && b.chipTextOn]}>{`${d} day${d > 1 ? "s" : ""}`}</Text></TouchableOpacity>)}</View>
+          <Text style={b.small}>Hand the phone to your partner: they type a 4–8 digit PIN twice. Don't watch. The PIN stays on this phone only (as a hash).</Text>
+          <TextInput value={pin} onChangeText={t => setPin(t.replace(/\D/g, "").slice(0, 8))} placeholder="Partner: PIN" placeholderTextColor={C.muted} secureTextEntry keyboardType="number-pad"
+            style={{ color: C.text, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 10 }}/>
+          <TextInput value={pin2} onChangeText={t => setPin2(t.replace(/\D/g, "").slice(0, 8))} placeholder="Partner: same PIN again" placeholderTextColor={C.muted} secureTextEntry keyboardType="number-pad"
+            style={{ color: C.text, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 10 }}/>
+        </View>}
         {on && x.key === "charger" && <Text style={b.small}>{status.charging ? "Your phone is charging now." : "Plug in whenever you want to turn Strict Mode off."} Lists that are Always on or scheduled keep blocking meanwhile.</Text>}
       </TouchableOpacity>;
     })}

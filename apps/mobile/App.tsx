@@ -47,6 +47,7 @@ import { RolePlayScreen } from "./src/screens/RolePlayScreen";
 import { WealthScreen } from "./src/screens/WealthScreen";
 import { RoadmapScreen } from "./src/screens/RoadmapScreen";
 import { HQScreen } from "./src/screens/HQScreen";
+import { VoiceFab } from "./src/VoiceFab";
 import { FitnessGuideScreen } from "./src/screens/FitnessGuide";
 import { ContentScreen, TravelScreen } from "./src/screens/CreateScreens";
 import { ResourceScreen } from "./src/screens/ResourceScreen";
@@ -375,6 +376,7 @@ function App() {
       {tab === "More" && sub === "Profile" && <SettingsScreen api={api} onError={showError} onNotice={showNotice} onOpen={t => openTarget(t)} signOut={() => void signOut()}/>}
     </View>
     <BrowserHost api={api} onNotice={showNotice}/>
+    {keyboard === 0 && !!token && !(tab === "More" && (sub === "Assistant" || sub === "HQ")) && tab !== "Capture" && <VoiceFab api={api} onError={showError}/>}
     {keyboard === 0 && <View style={styles.tabbarWrap}><View style={styles.tabbar}>{(["Home", "Plan", "Capture", "Focus", "More"] as Tab[]).map(item => item === "Capture"
       ? <TouchableOpacity key={item} style={styles.tab} onPress={() => { setTab(item); setSub(null); setNotice(""); setError(""); }} onLongPress={() => setQuick(true)} accessibilityLabel="Capture (hold for quick add)"><View style={[styles.fab, tab === item && styles.fabOn]}><Text style={styles.fabIcon}>＋</Text></View></TouchableOpacity>
       : <TouchableOpacity key={item} style={styles.tab} onPress={() => { setTab(item); setSub(null); setNotice(""); setError(""); }}><View style={[styles.tabPill, tab === item && styles.tabPillOn]}><Text style={[styles.tabIcon, tab === item && styles.tabIconActive]}>{({ Home: "🏠", Plan: "🗓", Capture: "＋", Focus: "🎯", More: "🧭" } as Record<Tab, string>)[item]}</Text></View><Text style={[styles.tabText, tab === item && styles.tabTextActive]}>{({ Home: "Today", Plan: "Plan", Capture: "Add", Focus: "Focus", More: "Hubs" } as Record<Tab, string>)[item]}</Text></TouchableOpacity>)}</View></View>}

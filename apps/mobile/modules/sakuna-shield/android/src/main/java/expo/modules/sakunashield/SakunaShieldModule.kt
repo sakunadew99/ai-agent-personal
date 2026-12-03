@@ -50,6 +50,8 @@ class SakunaShieldModule : Module() {
     Function("startStrict") { method: String, minutes: Int -> fail(ShieldStore.startStrict(ctx, method, minutes)); status() }
     Function("requestStrictExit") { ShieldStore.requestStrictExit(ctx); status() }
     Function("endStrict") { fail(ShieldStore.endStrict(ctx)); status() }
+    Function("startStrictPartner") { pin: String, minutes: Int -> fail(ShieldStore.startStrictPartner(ctx, pin, minutes)); status() }
+    Function("endStrictWithPin") { pin: String -> fail(ShieldStore.endStrictWithPin(ctx, pin)); status() }
 
     Function("getAppMarks") { ShieldStore.appMarks(ctx) }
     Function("setAppMark") { pkg: String, mark: String -> ShieldStore.setAppMark(ctx, pkg, mark); ShieldStore.appMarks(ctx) }

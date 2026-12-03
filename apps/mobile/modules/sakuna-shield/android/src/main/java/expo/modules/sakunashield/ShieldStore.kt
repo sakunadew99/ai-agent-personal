@@ -10,6 +10,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.UUID
 
 /**
@@ -241,7 +243,7 @@ object ShieldStore {
   private fun exitRequestedAt(ctx: Context): Long = prefs(ctx).getLong("exitRequestedAt", 0L)
 
   fun strictActive(ctx: Context, now: Long = System.currentTimeMillis()): Boolean = when (strictMethod(ctx)) {
-    "timer" -> strictEndsAt(ctx) > now
+    "timer", "partner" -> strictEndsAt(ctx) > now          // partner mode also ends by itself at its safety cap
     "schedule", "charger" -> true
     else -> false
   }
@@ -308,6 +310,43 @@ object ShieldStore {
     return null
   }
 
+  // ---------- Partner PIN: only a trusted person's PIN ends Strict Mode early (stored as a salted SHA-256 hash, phone only) ----------
+
+  const val MAX_PARTNER_MINUTES = 7 * 24 * 60
+  private fun sha(salt: String, pin: String): String =
+    MessageDigest.getInstance("SHA-256").digest((salt + ":" + pin).toByteArray()).joinToString("") { "%02x".format(it) }
+
+  fun startStrictPartner(ctx: Context, pin: String, minutes: Int): String? {
+    if (strictActive(ctx)) return "Strict Mode is already on."
+    if (!Regex("\\d{4,8}").matches(pin)) return "The PIN must be 4 to 8 digits."
+    if (minutes < 60 || minutes > MAX_PARTNER_MINUTES) return "Choose between 1 hour and 7 days."
+    val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+    prefs(ctx).edit()
+      .putString("strictMethod", "partner")
+      .putLong("strictEndsAt", System.currentTimeMillis() + minutes * 60_000L)
+      .putLong("strictHoldUntil", 0L)
+      .putString("strictPinSalt", salt).putString("strictPinHash", sha(salt, pin))
+      .putInt("strictPinFails", 0).putLong("strictPinLockUntil", 0L)
+      .putLong("exitRequestedAt", 0L)
+      .apply()
+    return null
+  }
+
+  /** Partner types the PIN: right -> Strict Mode ends; 5 wrong tries -> PIN entry locked for 30 minutes. */
+  fun endStrictWithPin(ctx: Context, pin: String): String? {
+    if (strictMethod(ctx) != "partner" || !strictActive(ctx)) return endStrict(ctx)
+    val p = prefs(ctx); val now = System.currentTimeMillis()
+    if (p.getLong("strictPinLockUntil", 0L) > now) return "Too many wrong PINs. Try again in 30 minutes."
+    if (sha(p.getString("strictPinSalt", "") ?: "", pin) != p.getString("strictPinHash", "")) {
+      val fails = p.getInt("strictPinFails", 0) + 1
+      p.edit().putInt("strictPinFails", fails).putLong("strictPinLockUntil", if (fails >= 5) now + 30 * 60_000L else 0L).apply()
+      return if (fails >= 5) "Too many wrong PINs. Try again in 30 minutes." else "Wrong PIN."
+    }
+    p.edit().putString("strictMethod", "").putLong("strictEndsAt", 0L).putString("strictPinHash", "").putString("strictPinSalt", "")
+      .putInt("strictPinFails", 0).putLong("strictPinLockUntil", 0L).apply()
+    return null
+  }
+
   /** Timer only: starts the 15-minute early-exit wait (only the first request counts). */
   fun requestStrictExit(ctx: Context) {
     if (strictMethod(ctx) == "timer" && strictActive(ctx) && exitRequestedAt(ctx) == 0L) {
@@ -333,6 +372,7 @@ object ShieldStore {
         else -> null
       }
       "charger" -> if (isCharging(ctx)) null else "Put your phone on a charger to turn Strict Mode off."
+      "partner" -> "Your partner's PIN is needed to end it early (it ends by itself at the time limit)."
       else -> null
     }
   }

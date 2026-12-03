@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo-modules-core";
 
 /** Typed wrapper around the native Sakuna Shield module (Android only; null elsewhere, e.g. Expo Go). */
-export type StrictMethod = "timer" | "schedule" | "charger";
+export type StrictMethod = "timer" | "schedule" | "charger" | "partner";
 export type ShieldStatus = {
   accessibility: boolean;
   usageAccess: boolean;
@@ -74,6 +74,8 @@ type NativeShield = {
   startStrict(method: StrictMethod, minutes: number): ShieldStatus;
   requestStrictExit(): ShieldStatus;
   endStrict(): ShieldStatus;
+  startStrictPartner?(pin: string, minutes: number): ShieldStatus;   // older APKs don't have it
+  endStrictWithPin?(pin: string): ShieldStatus;
   getAppMarks(): Record<string, Mark>;
   setAppMark(pkg: string, mark: Mark | ""): Record<string, Mark>;
   getInstalledApps(): Promise<AppInfo[]>;
