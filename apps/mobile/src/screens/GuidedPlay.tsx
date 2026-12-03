@@ -6,6 +6,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AppState, Modal, ScrollView, Text, TouchableOpacity, Vibration, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
+import * as SecureStore from "expo-secure-store";
+import { canSpeak, speak, stopSpeaking } from "../native";
 import { cancelGuidedCues, scheduleGuidedCues } from "../notify";
 import { Btn, C } from "../ui";
 import { HowToSheet } from "./HowToSheet";
@@ -28,6 +30,9 @@ export function GuidedPlay({ api, r, day, stepIds, onTick, onClose, onNotice }: 
   const [finished, setFinished] = useState<number | null>(null);
   const t0 = useRef(Date.now());
   const lastZone = useRef(-1);
+  const [voice, setVoice] = useState(false);                     // 🔊 spoken cues (Android text-to-speech, on the phone only)
+  useEffect(() => { if (canSpeak()) void SecureStore.getItemAsync("sakuna.voiceCues").then(v => setVoice(v !== "off")).catch(() => setVoice(true)); }, []);
+  const toggleVoice = () => { const v = !voice; setVoice(v); if (!v) stopSpeaking(); void SecureStore.setItemAsync("sakuna.voiceCues", v ? "on" : "off").catch(() => undefined); };
   const step = steps[i];
   const total = step ? (Number(step.seconds) || 0) + extra : 0;
   const elapsed = ((paused ?? now) - startedAt) / 1000;
@@ -38,10 +43,13 @@ export function GuidedPlay({ api, r, day, stepIds, onTick, onClose, onNotice }: 
 
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(id); }, []);
   useEffect(() => { if (all.some(s => s.options?.alternate_hand)) api<Row>("/routines/hand-today").then(x => setHand(String(x.hand))).catch(() => undefined); }, [api]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (zi >= 0 && zi !== lastZone.current) { if (lastZone.current >= 0) Vibration.vibrate(350); lastZone.current = zi; } }, [zi]);
+  useEffect(() => { if (zi >= 0 && zi !== lastZone.current) { if (lastZone.current >= 0) { Vibration.vibrate(350); if (voice) speak(String(zones[zi].label)); } lastZone.current = zi; } }, [zi]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (voice && step && finished == null) speak(zones.length ? `${step.title}. ${zones[0].label}` : String(step.title)); }, [i, voice]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (voice && finished != null) speak(`${r.name} done. Well done!`); }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stopSpeaking(), []);
   useEffect(() => {   // timer / sides finished: vibrate, then move on by itself
     if (!step || paused != null || !(step.step_type === "timer" || step.step_type === "sides") || total <= 0) return;
-    if (left <= 0) { Vibration.vibrate([0, 300, 150, 300]); const id = setTimeout(() => void next(true), 1200); return () => clearTimeout(id); }
+    if (left <= 0) { Vibration.vibrate([0, 300, 150, 300]); if (voice) speak("Time's up"); const id = setTimeout(() => void next(true), 1200); return () => clearTimeout(id); }
   }, [left <= 0, i, paused]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {   // background: keep the cues coming as notifications
     const sub = AppState.addEventListener("change", st => {
@@ -76,6 +84,8 @@ export function GuidedPlay({ api, r, day, stepIds, onTick, onClose, onNotice }: 
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16 }}>
         <TouchableOpacity onPress={onClose}><Text style={{ color: "#fff", fontSize: 22 }}>✕</Text></TouchableOpacity>
         <Text style={{ ...big, flex: 1, fontSize: 16 }}>{`${r.icon} ${r.name}`}</Text>
+        {canSpeak() && <TouchableOpacity onPress={toggleVoice} accessibilityLabel={voice ? "Turn spoken cues off" : "Turn spoken cues on"} style={{ paddingHorizontal: 10 }}>
+          <Text style={{ fontSize: 18 }}>{voice ? "🔊" : "🔈"}</Text></TouchableOpacity>}
         <Text style={{ color: "#ffffffaa" }}>{finished == null ? `${Math.min(i + 1, steps.length)}/${steps.length}` : "✓"}</Text>
       </View>
       <View style={{ flexDirection: "row", gap: 3, padding: 16 }}>{steps.map((_, k) => <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k < i || finished != null ? C.green : k === i ? "#fff" : "#ffffff33" }}/>)}</View>

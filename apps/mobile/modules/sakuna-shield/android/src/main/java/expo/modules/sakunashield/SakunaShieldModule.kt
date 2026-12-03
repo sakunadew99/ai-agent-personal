@@ -53,6 +53,12 @@ class SakunaShieldModule : Module() {
     Function("startStrictPartner") { pin: String, minutes: Int -> fail(ShieldStore.startStrictPartner(ctx, pin, minutes)); status() }
     Function("endStrictWithPin") { pin: String -> fail(ShieldStore.endStrictWithPin(ctx, pin)); status() }
 
+    // Home-screen widget, spoken cues and app-icon quick actions
+    Function("setWidgetData") { json: String -> SakunaWidget.save(ctx, json); SakunaWidget.count(ctx) }
+    Function("speak") { text: String, lang: String -> Speaker.speak(ctx, text, lang) }
+    Function("stopSpeaking") { Speaker.stop() }
+    Function("setShortcuts") { json: String -> Shortcuts.set(ctx, json) }
+
     Function("getAppMarks") { ShieldStore.appMarks(ctx) }
     Function("setAppMark") { pkg: String, mark: String -> ShieldStore.setAppMark(ctx, pkg, mark); ShieldStore.appMarks(ctx) }
 

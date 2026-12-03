@@ -74,7 +74,8 @@ import { BrowserHost } from "./src/browser";
 import { LockGate } from "./src/lock";
 import { NudgeBanner, TodayPlanCard } from "./src/screens/SmartCards";
 import { autoSyncHealth } from "./src/health/autosync";
-import { AppState } from "react-native";
+import { AppState, Linking } from "react-native";
+import { quickActionOf, setQuickActions, updateWidget } from "./src/native";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { CHECKIN_ACTIONS } from "./src/notify";
@@ -89,6 +90,7 @@ export default function Root() {
   return <CrashGuard><App/></CrashGuard>;
 }
 
+let quickStartHandled = false;   // the launch link is handled once per app start, not again after a token refresh
 function App() {
   const [booting, setBooting] = useState(true);       // restoring the saved session
   const [bootProblem, setBootProblem] = useState("");
@@ -154,9 +156,26 @@ function App() {
       if (prefsRef.current?.notifications?.approvals?.on !== false) void notifyApprovals(api);
       if (prefsRef.current?.notifications?.water?.on) void scheduleWaterSmart(api);
       void scheduleSmartCheckins(api);
-      if (prefsRef.current?.notifications?.budget?.on !== false) void budgetCheck(api); } });
+      if (prefsRef.current?.notifications?.budget?.on !== false) void budgetCheck(api);
+      void updateWidget(api); } });
     return () => sub.remove();
   }, [token, api]);
+
+  // Home-screen widget buttons and app-icon quick actions arrive as sakuna://quick/<action> links.
+  useEffect(() => {
+    if (!token) return;
+    setQuickActions(); void updateWidget(api);
+    const run = (url: string | null | undefined) => {
+      const a = quickActionOf(url); if (!a) return;
+      if (a === "water") void api<Row>("/water", "POST", { ml: 250 }).then(() => { showNotice("💧 +250 ml logged"); void updateWidget(api, true); }).catch(e => showError(e instanceof Error ? e.message : "Couldn't log water"));
+      else if (a === "spend") { setTab("More"); setSub("Finance"); }
+      else if (a === "ask") { setTab("More"); setSub("Assistant"); }
+      else if (a === "hq") { setTab("More"); setSub("HQ"); }
+    };
+    if (!quickStartHandled) { quickStartHandled = true; void Linking.getInitialURL().then(run).catch(() => undefined); }
+    const s = Linking.addEventListener("url", e => run(e.url));
+    return () => s.remove();
+  }, [token, api, showNotice, showError]);
 
   // Hourly check-in answers (from the notification buttons) and taps on the day report open the Day tracker.
   useEffect(() => {

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Sakuna today" home-screen widget. RemoteViews: only LinearLayout and TextView are used. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sakuna_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/sakuna_widget_bg"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+  <TextView android:id="@+id/sakuna_widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:text="Sakuna today" android:textColor="#39d98a" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+  <TextView android:id="@+id/sakuna_widget_tasks" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:layout_marginTop="4dp" android:textColor="#ffffff" android:textSize="14sp" android:maxLines="2" android:ellipsize="end" />
+  <TextView android:id="@+id/sakuna_widget_water" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textColor="#d6e2ff" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+  <TextView android:id="@+id/sakuna_widget_money" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textColor="#d6e2ff" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+    <TextView android:id="@+id/sakuna_widget_btn_water" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginEnd="6dp" android:background="@drawable/sakuna_widget_btn" android:gravity="center" android:paddingTop="8dp" android:paddingBottom="8dp"
+        android:text="💧 +250" android:textColor="#ffffff" android:textSize="13sp" android:textStyle="bold" />
+    <TextView android:id="@+id/sakuna_widget_btn_spend" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginEnd="6dp" android:background="@drawable/sakuna_widget_btn" android:gravity="center" android:paddingTop="8dp" android:paddingBottom="8dp"
+        android:text="💸 Spend" android:textColor="#ffffff" android:textSize="13sp" android:textStyle="bold" />
+    <TextView android:id="@+id/sakuna_widget_btn_ask" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:background="@drawable/sakuna_widget_btn" android:gravity="center" android:paddingTop="8dp" android:paddingBottom="8dp"
+        android:text="🎙 Ask" android:textColor="#ffffff" android:textSize="13sp" android:textStyle="bold" />
+  </LinearLayout>
+
+  <TextView android:id="@+id/sakuna_widget_updated" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:layout_marginTop="4dp" android:textColor="#8b949e" android:textSize="10sp" android:maxLines="1" />
+</LinearLayout>

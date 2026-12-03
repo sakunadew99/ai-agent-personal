@@ -16,6 +16,10 @@
       <category android:name="android.intent.category.BROWSABLE" />
       <data android:scheme="http" />
     </intent>
+    <!-- Spoken routine cues: find the phone's text-to-speech engine (Android 11+ package visibility). -->
+    <intent>
+      <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
     <!-- Home screens are left out of screen time. -->
     <intent>
       <action android:name="android.intent.action.MAIN" />
@@ -45,5 +49,18 @@
         android:launchMode="singleTask"
         android:taskAffinity="expo.modules.sakunashield.block"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+    <!-- "Sakuna today" home-screen widget: shows numbers the app saved; its buttons open Sakuna. -->
+    <receiver
+        android:name="expo.modules.sakunashield.SakunaWidget"
+        android:exported="false"
+        android:label="@string/sakuna_widget_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/sakuna_widget_info" />
+    </receiver>
   </application>
 </manifest>

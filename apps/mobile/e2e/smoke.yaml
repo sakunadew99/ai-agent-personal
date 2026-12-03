@@ -1,0 +1,14 @@
+# Smoke test on an Android emulator: the release APK starts and shows sign-in without crashing.
+# Run by .github/workflows/android-e2e.yml (Actions -> Android E2E -> Run workflow). No account or server needed.
+appId: com.sakunaai.app
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Email"
+    timeout: 90000
+- assertVisible: "Password"
+- takeScreenshot: 01-sign-in
