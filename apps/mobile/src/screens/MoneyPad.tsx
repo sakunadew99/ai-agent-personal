@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { DateField, isoDate } from "../pickers";
+import { Bars, SplitBar } from "../charts";
 import { Btn, C, Card, Field, Kicker, Muted } from "../ui";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
@@ -84,6 +85,7 @@ export function MoneyPad({ api, onError, onNotice, onSaved }: { api: Api; onErro
   const [picks, setPicks] = useState<Row[]>([]); const [t, setT] = useState<Row | null>(null);
   const [last, setLast] = useState<{ kind: string; id: string; text: string } | null>(null);
   const [calcOpen, setCalcOpen] = useState(false); const [cal, setCal] = useState(false); const [busy, setBusy] = useState(false);
+  const [dashDay, setDashDay] = useState(isoDate(new Date())); const [dashKey, setDashKey] = useState(0);
   const coin = useRef(new Animated.Value(0)).current;
   const load = useCallback(() => {
     api<Row[]>("/finance/quick-picks").then(setPicks).catch(() => undefined);
@@ -103,11 +105,11 @@ export function MoneyPad({ api, onError, onNotice, onSaved }: { api: Api; onErro
         : { amount, currency: cur, source: category, record_kind: "actual", received_at: when(day), ...(text ? { notes: text } : {}) };
       const row = await api<Row>(k === "expense" ? "/finance/expenses" : "/finance/income", "POST", body);
       setLast({ kind: k, id: String(row.id), text: `${k === "expense" ? "−" : "+"}${fmt(amount, cur)}` });
-      setExpr(""); setNote(""); pop(); load(); onSaved();
+      setExpr(""); setNote(""); pop(); load(); onSaved(); setDashKey(k => k + 1);
       setTimeout(() => setLast(l => (l?.id === String(row.id) ? null : l)), 8000);
     } catch (e) { onError(msg(e)); } finally { setBusy(false); }
   }
-  const undo = () => last && void api(`/finance/entries/${last.kind}/${last.id}`, "DELETE").then(() => { onNotice("↩️ Undone"); setLast(null); load(); onSaved(); }).catch(e => onError(msg(e)));
+  const undo = () => last && void api(`/finance/entries/${last.kind}/${last.id}`, "DELETE").then(() => { onNotice("↩️ Undone"); setLast(null); load(); onSaved(); setDashKey(k => k + 1); }).catch(e => onError(msg(e)));
   const allowance = t?.allowance_day != null ? Number(t.allowance_day) : null;
   const spentToday = Number(t?.spent_today || 0);
   const leftPct = allowance ? Math.max(0, Math.min(100, (1 - spentToday / allowance) * 100)) : 0;
@@ -125,7 +127,7 @@ export function MoneyPad({ api, onError, onNotice, onSaved }: { api: Api; onErro
         <View style={{ width: `${leftPct}%`, height: 10, borderRadius: 5, backgroundColor: leftPct > 40 ? C.green : leftPct > 10 ? C.amber : C.red }}/></View>}
       <Muted small>{allowance != null ? `Daily budget ${fmt(allowance, cur)} · spent ${fmt(spentToday, cur)} · this month left ${fmt(Number(t.month_left), cur)}${t.under_budget_streak ? ` · ${t.under_budget_streak} days in a row under budget` : ""}`
         : "Set up your money plan (salary and costs) to get a daily budget."}</Muted>
-      {cal && <SpendCalendar t={t}/>}
+      {cal && <SpendCalendar t={t} onDay={d => { setDashDay(d); setCal(false); }}/>}
     </Card></TouchableOpacity>}
     {/* the pad */}
     <Card style={{ gap: 10, borderColor: accent }}>
@@ -165,11 +167,12 @@ export function MoneyPad({ api, onError, onNotice, onSaved }: { api: Api; onErro
           <Text style={{ color: C.muted, fontSize: 10 }}>{`×${p.count} lately`}</Text></TouchableOpacity>; })}</View></Card>}
     {t && spentToday === 0 && kind === "expense" && <Btn kind="outline" title="✓ No-spend day so far (check in)" onPress={() => void api("/money/checkin", "POST", { spent: 0, income_action: false })
       .then(() => onNotice("🌱 No-spend day noted (+2 pts)")).catch(e => onError(msg(e)))}/>}
+    <DailyDashboard key={`${dashDay}-${dashKey}`} api={api} day={dashDay} onDay={setDashDay} onError={onError}/>
     {calcOpen && <MoneyCalc api={api} cur={cur} onClose={() => setCalcOpen(false)} onUse={v => { setExpr(String(v)); setCalcOpen(false); }}/>}
   </View>;
 }
 
-function SpendCalendar({ t }: { t: Row }) {
+function SpendCalendar({ t, onDay }: { t: Row; onDay?: (d: string) => void }) {
   const days = t.days as Row[]; const a = t.allowance_day != null ? Number(t.allowance_day) : null; const today = String(t.today);
   const pad = (new Date(`${days[0].date}T12:00:00`).getDay() + 6) % 7;
   const color = (d: Row) => { const s = Number(d.spent); if (d.date > today) return C.panel2; if (!s) return "#1b5e20"; if (a == null) return C.blue;
@@ -177,10 +180,10 @@ function SpendCalendar({ t }: { t: Row }) {
   return <View style={{ gap: 4, marginTop: 4 }}>
     <View style={{ flexDirection: "row" }}>{["M", "T", "W", "T", "F", "S", "S"].map((x, i) => <Text key={i} style={{ flex: 1, textAlign: "center", color: C.muted, fontSize: 10 }}>{x}</Text>)}</View>
     <View style={{ flexDirection: "row", flexWrap: "wrap" }}>{[...Array(pad).fill(null), ...days].map((d, i) => <View key={i} style={{ width: `${100 / 7}%`, padding: 2 }}>
-      {d && <View style={{ aspectRatio: 1, borderRadius: 8, backgroundColor: color(d), alignItems: "center", justifyContent: "center", borderWidth: d.date === today ? 2 : 0, borderColor: "#fff" }}>
+      {d && <TouchableOpacity disabled={d.date > today || !onDay} onPress={() => onDay?.(String(d.date))} style={{ aspectRatio: 1, borderRadius: 8, backgroundColor: color(d), alignItems: "center", justifyContent: "center", borderWidth: d.date === today ? 2 : 0, borderColor: "#fff" }}>
         <Text style={{ color: "#fff", fontSize: 10, fontWeight: "800" }}>{Number(String(d.date).slice(8))}</Text>
-        {Number(d.spent) > 0 && <Text style={{ color: "#ffffffcc", fontSize: 8 }}>{Number(d.spent) >= 1000 ? `${Math.round(Number(d.spent) / 1000)}k` : Math.round(Number(d.spent))}</Text>}</View>}</View>)}</View>
-    <Muted small>Dark green: no spending · green: within your daily budget · amber: a bit over · red: well over.</Muted>
+        {Number(d.spent) > 0 && <Text style={{ color: "#ffffffcc", fontSize: 8 }}>{Number(d.spent) >= 1000 ? `${Math.round(Number(d.spent) / 1000)}k` : Math.round(Number(d.spent))}</Text>}</TouchableOpacity>}</View>)}</View>
+    <Muted small>Dark green: no spending · green: within your daily budget · amber: a bit over · red: well over. Tap a day for its dashboard.</Muted>
   </View>;
 }
 
@@ -270,3 +273,57 @@ export function CalcButton({ api, cur = "LKR" }: { api: Api; cur?: string }) {
   </>;
 }
 
+
+
+/** 📊 Daily spending dashboard: one day at a glance (budget, comparisons, categories, needs vs wants, hours, week, timeline, insights). */
+function DailyDashboard({ api, day, onDay, onError }: { api: Api; day: string; onDay: (d: string) => void; onError: (m: string) => void }) {
+  const [v, setV] = useState<Row | null>(null);
+  useEffect(() => { api<Row>(`/finance/day?day=${day}`).then(setV).catch(e => onError(msg(e))); }, [api, day, onError]);
+  const shift = (n: number) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); const k = isoDate(d); if (k <= isoDate(new Date())) onDay(k); };
+  if (!v) return <Card><Muted small>Loading the day…</Muted></Card>;
+  const cur = String(v.currency); const spent = Number(v.spent); const a = v.allowance != null ? Number(v.allowance) : null;
+  const pct = a ? Math.min(100, spent / a * 100) : 0; const over = a != null && spent > a;
+  const cat = (k: string) => SPEND_CATS.find(c => c[0] === k) || INCOME_SRC.find(c => c[0] === k);
+  const diff = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmt(Math.abs(n), cur)}`;
+  const tile = (label: string, value: string, tone: string) => <View key={label} style={{ width: "48%", flexGrow: 1, padding: 10, borderRadius: 14, backgroundColor: C.panel2, gap: 2 }}>
+    <Text style={{ color: C.muted, fontSize: 11, fontWeight: "700" }}>{label}</Text><Text style={{ color: tone, fontWeight: "900", fontSize: 16 }} numberOfLines={1}>{value}</Text></View>;
+  return <Card style={{ gap: 10 }}>
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <TouchableOpacity onPress={() => shift(-1)} style={{ padding: 6 }}><Text style={{ color: C.text, fontSize: 20, fontWeight: "900" }}>‹</Text></TouchableOpacity>
+      <View style={{ flex: 1, alignItems: "center" }}><Kicker>📊 DAILY DASHBOARD</Kicker>
+        <Text style={{ color: C.text, fontWeight: "800" }}>{v.is_today ? "Today" : new Date(`${v.date}T12:00:00`).toLocaleDateString([], { weekday: "long", day: "numeric", month: "short" })}</Text></View>
+      <TouchableOpacity onPress={() => shift(1)} disabled={v.is_today} style={{ padding: 6, opacity: v.is_today ? 0.3 : 1 }}><Text style={{ color: C.text, fontSize: 20, fontWeight: "900" }}>›</Text></TouchableOpacity>
+    </View>
+    {/* hero: spent vs budget */}
+    <View style={{ alignItems: "center", gap: 4 }}>
+      <Text style={{ color: over ? C.red : C.text, fontSize: 30, fontWeight: "900" }}>{fmt(spent, cur)}</Text>
+      <Muted small>{a != null ? `spent of ${fmt(a, cur)} daily budget · ${v.count} item${v.count === 1 ? "" : "s"}` : `spent · ${v.count} item${v.count === 1 ? "" : "s"}`}</Muted>
+      {a != null && <View style={{ alignSelf: "stretch", height: 12, borderRadius: 6, backgroundColor: C.line }}>
+        <View style={{ width: `${Math.max(2, pct)}%`, height: 12, borderRadius: 6, backgroundColor: over ? C.red : pct > 80 ? C.amber : C.green }}/></View>}
+    </View>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {tile("Left", v.left == null ? "—" : fmt(Number(v.left), cur), v.left != null && Number(v.left) < 0 ? C.red : C.green)}
+      {tile("Income", fmt(Number(v.income), cur), Number(v.income) > 0 ? C.green : C.muted)}
+      {tile("vs yesterday", diff(Number(v.vs_yesterday)), Number(v.vs_yesterday) > 0 ? C.amber : C.green)}
+      {tile(`vs usual ${new Date(`${v.date}T12:00:00`).toLocaleDateString([], { weekday: "short" })}`, diff(spent - Number(v.usual_same_weekday)), spent > Number(v.usual_same_weekday) ? C.amber : C.green)}
+    </View>
+    {(v.insights as string[]).map((x, i) => <Text key={i} style={{ color: C.text, lineHeight: 20 }}>{`• ${x}`}</Text>)}
+    {(v.by_category as Row[]).length > 0 && <View style={{ gap: 6 }}>
+      <Kicker>WHERE IT WENT</Kicker>
+      <SplitBar parts={(v.by_category as Row[]).map(c => ({ label: `${cat(String(c.category))?.[1] || ""} ${cat(String(c.category))?.[2] || c.category}`, value: Number(c.amount) }))} format={n => fmt(n, cur)}/>
+      <Muted small>{`Needs ${fmt(Number(v.needs), cur)} · wants ${fmt(Number(v.wants), cur)}`}</Muted>
+    </View>}
+    {spent > 0 && <View style={{ gap: 4 }}><Kicker>BY HOUR</Kicker>
+      <Bars data={(v.by_hour as number[]).map((m, h) => ({ label: h % 6 === 0 ? `${h}` : "", value: Number(m), color: Number(m) > 0 ? C.amber : C.line }))} height={70} format={n => fmt(n, cur)}/></View>}
+    <View style={{ gap: 4 }}><Kicker>LAST 7 DAYS</Kicker>
+      <Bars data={(v.week as Row[]).map(w => ({ label: new Date(`${w.date}T12:00:00`).toLocaleDateString([], { weekday: "narrow" }), value: Number(w.spent),
+        highlight: w.date === v.date, color: a != null && Number(w.spent) > a ? C.red : C.green }))} height={80} goal={a ?? undefined} format={n => fmt(n, cur)}/></View>
+    {(v.entries as Row[]).length > 0 && <View style={{ gap: 4 }}><Kicker>TIMELINE</Kicker>
+      {(v.entries as Row[]).map(e => <View key={e.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 3 }}>
+        <Text style={{ color: C.muted, width: 44, fontVariant: ["tabular-nums"] }}>{e.time}</Text>
+        <Text style={{ fontSize: 16 }}>{cat(String(e.category))?.[1] || "•"}</Text>
+        <Text style={{ color: C.text, flex: 1 }} numberOfLines={1}>{e.note || cat(String(e.category))?.[2] || e.category}</Text>
+        <Text style={{ color: e.kind === "income" ? C.green : C.red, fontWeight: "800" }}>{`${e.kind === "income" ? "+" : "−"}${fmt(Number(e.amount), cur)}`}</Text>
+      </View>)}</View>}
+  </Card>;
+}

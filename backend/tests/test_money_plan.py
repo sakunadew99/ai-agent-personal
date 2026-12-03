@@ -117,3 +117,29 @@ def test_money_pad_quick_picks_and_today_allowance():
         assert len(t["days"]) >= 28 and "income" in t["how"]
         tb = b("GET", "/finance/today").json()
         assert tb["spent_today"] == 0 and tb["allowance_day"] is None
+
+
+def test_daily_spending_dashboard():
+    from datetime import timedelta
+    with TestClient(app) as client:
+        a, b = _user(client), _user(client)
+        a("POST", "/money/setup", {"salary": 100000, "payday": 25, "fixed": {"boarding": 6500}, "food_transport": 30000})
+        now = datetime.now(TZ).replace(hour=13, minute=10, second=0, microsecond=0)
+        if now > datetime.now(TZ):
+            now = datetime.now(TZ) - timedelta(minutes=5)
+        for amt, cat, note in ((650, "food", "Lunch"), (2400, "shopping", "Shirt"), (120, "transport", "Bus")):
+            a("POST", "/finance/expenses", {"amount": str(amt), "currency": "LKR", "category": cat, "notes": note, "spent_at": now.isoformat()})
+        a("POST", "/finance/expenses", {"amount": "900", "currency": "LKR", "category": "food", "notes": "Dinner", "spent_at": (now - timedelta(days=1)).isoformat()})
+        a("POST", "/finance/income", {"amount": "5000", "currency": "LKR", "source": "freelance", "received_at": now.isoformat()})
+        d = a("GET", "/finance/day").json()
+        assert d["is_today"] and d["spent"] == 3170 and d["income"] == 5000 and d["count"] == 3 and d["yesterday"] == 900 and d["vs_yesterday"] == 2270
+        assert d["by_category"][0]["category"] == "shopping" and d["by_category"][0]["pct"] == 76
+        assert d["needs"] == 770 and d["wants"] == 2400 and sum(d["by_hour"]) == 3170 and d["by_hour"][now.hour] == 3170
+        assert len(d["week"]) == 7 and d["week"][-1]["spent"] == 3170 and d["allowance"] > 0 and d["left"] == d["allowance"] - 3170
+        assert [e["kind"] for e in d["entries"]].count("income") == 1 and any("Shirt" in i for i in d["insights"])
+        y = a("GET", f"/finance/day?day={(now - timedelta(days=1)).date().isoformat()}").json()
+        assert y["spent"] == 900 and not y["is_today"]
+        future = a("GET", f"/finance/day?day={(now + timedelta(days=5)).date().isoformat()}").json()
+        assert future["is_today"]                                            # future dates show today
+        e = b("GET", "/finance/day").json()
+        assert e["spent"] == 0 and e["entries"] == [] and "No" in e["insights"][0] or "Nothing" in e["insights"][0]

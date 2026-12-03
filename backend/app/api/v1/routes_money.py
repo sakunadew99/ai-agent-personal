@@ -1,7 +1,7 @@
 """Money plan routes: real numbers, debt, income streams, payday split, sprint, money hour, check-in, idea check, roadmap.
 Everything is your own records; nothing here moves, pays or invests money."""
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -199,3 +199,10 @@ def finance_today(db: Session = Depends(get_db), user: User = Depends(get_curren
     """Spent today vs your daily allowance, money left this month, the month calendar and your under-budget streak."""
     from app.services import money_plan as mp
     return mp.today_spend(db, user.id)
+
+
+@router.get("/finance/day")
+def finance_day(day: date | None = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Daily spending dashboard for one day (default today): vs budget, yesterday and your usual weekday, categories, hours, entries."""
+    from app.services import money_plan as mp
+    return mp.day_dashboard(db, user.id, day)

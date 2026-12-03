@@ -716,3 +716,73 @@ def today_spend(db: Session, user_id) -> dict:
     return {"currency": cur, "today": today.isoformat(), "spent_today": spent.get(today, ZERO), "allowance_day": allowance, "left_today": left,
             "month_left": month_left, "under_budget_streak": streak, "how": how,
             "days": [{"date": (first + timedelta(days=i)).isoformat(), "spent": spent.get(first + timedelta(days=i), ZERO)} for i in range(days_in)]}
+
+
+# ------------------------------------------------------------------ daily spending dashboard (any day)
+
+def day_dashboard(db: Session, user_id, day: date | None = None) -> dict:
+    """One day's money: spent / income vs your daily budget, vs yesterday and your usual for that weekday, categories,
+    needs vs wants, spending by hour, the last 7 days, entries and plain-language insights. Your own records only."""
+    p = _profile(db, user_id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    today = now_utc().astimezone(tz).date()
+    day = min(day or today, today)
+    setup = _setup(p)
+    cur = (setup.get("currency") or p.currency or "LKR").upper()
+    lo = datetime.combine(day - timedelta(days=28), time.min, tz)
+    hi = datetime.combine(day + timedelta(days=1), time.min, tz)
+    exps = db.scalars(select(Expense).where(Expense.user_id == user_id, Expense.currency == cur, Expense.record_kind == "actual",
+                                            Expense.spent_at >= lo, Expense.spent_at < hi)).all()
+    incs = db.scalars(select(Income).where(Income.user_id == user_id, Income.currency == cur, Income.record_kind == "actual",
+                                           Income.received_at >= datetime.combine(day, time.min, tz), Income.received_at < hi)).all()
+
+    def local(dt: datetime) -> datetime:
+        return (dt if dt.tzinfo else dt.replace(tzinfo=zone("UTC"))).astimezone(tz)
+    per_day: dict[date, Decimal] = defaultdict(Decimal)
+    for e in exps:
+        per_day[local(e.spent_at).date()] += Decimal(e.amount)
+    todays = [e for e in exps if local(e.spent_at).date() == day]
+    spent = per_day.get(day, ZERO)
+    income = sum((Decimal(i.amount) for i in incs), ZERO)
+    allowance = today_spend(db, user_id).get("allowance_day")
+    yesterday = per_day.get(day - timedelta(days=1), ZERO)
+    same_wd = [per_day.get(day - timedelta(days=7 * k), ZERO) for k in (1, 2, 3, 4)]
+    usual = (sum(same_wd, ZERO) / len(same_wd)).quantize(Decimal("1"))
+    cats: dict[str, dict] = {}
+    for e in todays:
+        c = cats.setdefault(e.category, {"category": e.category, "amount": ZERO, "count": 0})
+        c["amount"] += Decimal(e.amount)
+        c["count"] += 1
+    by_cat = sorted(cats.values(), key=lambda c: -c["amount"])
+    for c in by_cat:
+        c["pct"] = round(float(c["amount"] / spent * 100)) if spent else 0
+    needs = sum((c["amount"] for c in by_cat if c["category"] in NEEDS), ZERO)
+    hours = [ZERO] * 24
+    for e in todays:
+        hours[local(e.spent_at).hour] += Decimal(e.amount)
+    week = [{"date": (day - timedelta(days=k)).isoformat(), "spent": per_day.get(day - timedelta(days=k), ZERO)} for k in range(6, -1, -1)]
+    entries = sorted([{"id": str(e.id), "kind": "expense", "time": local(e.spent_at).strftime("%H:%M"), "category": e.category,
+                       "amount": Decimal(e.amount), "note": (e.merchant or e.notes or "")[:80]} for e in todays] +
+                     [{"id": str(i.id), "kind": "income", "time": local(i.received_at).strftime("%H:%M"), "category": i.source,
+                       "amount": Decimal(i.amount), "note": (i.notes or "")[:80]} for i in incs], key=lambda x: x["time"])
+    insights: list[str] = []
+    if not todays:
+        insights.append("🌱 No spending recorded: a no-spend day." if day < today else "🌱 Nothing spent yet today.")
+    else:
+        if by_cat and by_cat[0]["pct"] >= 50 and len(todays) > 1:
+            insights.append(f"{by_cat[0]['category'].capitalize()} is {by_cat[0]['pct']}% of the day.")
+        if allowance is not None:
+            diff = Decimal(allowance) - spent
+            insights.append(f"✅ {cur} {diff:,.0f} under your daily budget." if diff >= 0 else f"⚠️ {cur} {-diff:,.0f} over your daily budget.")
+        if usual > 0 and abs(spent - usual) >= max(Decimal("200"), usual * Decimal("0.25")):
+            insights.append(f"{'More' if spent > usual else 'Less'} than your usual {day.strftime('%A')} ({cur} {usual:,.0f}).")
+        peak = max(range(24), key=lambda h: hours[h])
+        if hours[peak] > 0 and len(todays) > 1:
+            insights.append(f"Most spending around {peak:02d}:00.")
+        big = max(todays, key=lambda e: Decimal(e.amount))
+        if spent and Decimal(big.amount) / spent >= Decimal("0.5") and len(todays) > 1:
+            insights.append(f"One item was {round(float(Decimal(big.amount) / spent * 100))}% of the day: {(big.merchant or big.notes or big.category)[:40]}.")
+    return {"date": day.isoformat(), "is_today": day == today, "currency": cur, "spent": spent, "income": income,
+            "allowance": allowance, "left": (Decimal(allowance) - spent) if allowance is not None else None,
+            "vs_yesterday": spent - yesterday, "yesterday": yesterday, "usual_same_weekday": usual, "count": len(todays),
+            "by_category": by_cat, "needs": needs, "wants": spent - needs, "by_hour": hours, "week": week, "entries": entries, "insights": insights}
