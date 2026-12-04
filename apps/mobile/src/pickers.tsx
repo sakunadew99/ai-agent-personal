@@ -115,7 +115,7 @@ function ClockModal({ value, step, onClose, onPick }: { value: string | null; st
 }
 
 const s = StyleSheet.create({
-  label: { color: "#aab8af", fontSize: 12, fontWeight: "700" },
+  label: { color: C.text2, fontSize: 12, fontWeight: "700" },
   field: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: C.field, borderColor: C.line, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11 },
   icon: { fontSize: 15 },
   value: { color: C.text, fontSize: 14, fontWeight: "600", flex: 1 },

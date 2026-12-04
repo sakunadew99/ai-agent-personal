@@ -489,7 +489,7 @@ const s = StyleSheet.create({
   stepRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderBottomColor: C.line, borderBottomWidth: StyleSheet.hairlineWidth },
   stepText: { color: C.text, fontSize: 14, flex: 1 },
   stepTextDone: { color: C.muted, textDecorationLine: "line-through" },
-  check: { width: 26, height: 26, borderRadius: 8, borderColor: "#476051", borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  check: { width: 26, height: 26, borderRadius: 8, borderColor: C.line, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   checkOn: { backgroundColor: C.green, borderColor: C.green },
   checkText: { color: C.greenDark, fontWeight: "900" },
   input: { backgroundColor: C.field, borderColor: C.line, borderWidth: 1, borderRadius: 11, color: C.text, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },

@@ -191,7 +191,7 @@ export function PlanBoard({ api, onError, onNotice }: Props) {
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{LAYERS.map(([k, label, color]) => <TouchableOpacity key={k} style={[chip(on[k], color), !on[k] && { opacity: 0.5 }]} onPress={() => setOn(o => ({ ...o, [k]: !o[k] }))}>
       <Text style={{ color: C.text, fontWeight: "700", fontSize: 12 }}>{label}</Text></TouchableOpacity>)}</View>
     <View style={{ flexDirection: "row", gap: 4 }}>{days.map(d => { const k = isoDate(d); const evs = events.filter(e => e.day === k); const sel = k === day; const today = k === isoDate(new Date());
-      return <TouchableOpacity key={k} onPress={() => setDay(k)} style={{ flex: 1, borderRadius: 16, paddingVertical: 8, alignItems: "center", gap: 4, borderWidth: 1, borderColor: sel ? C.green : today ? "#2a6b4a" : C.line, backgroundColor: sel ? C.greenSoft : C.panel, minHeight: 92 }}>
+      return <TouchableOpacity key={k} onPress={() => setDay(k)} style={{ flex: 1, borderRadius: 16, paddingVertical: 8, alignItems: "center", gap: 4, borderWidth: 1, borderColor: sel ? C.green : today ? C.glassLine : C.line, backgroundColor: sel ? C.greenSoft : C.panel, minHeight: 92 }}>
         <Text style={{ color: C.muted, fontSize: 10, fontWeight: "800" }}>{["MO", "TU", "WE", "TH", "FR", "SA", "SU"][(d.getDay() + 6) % 7]}</Text>
         <Text style={{ color: C.text, fontSize: 17, fontWeight: "900" }}>{d.getDate()}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2, justifyContent: "center", paddingHorizontal: 2 }}>{evs.slice(0, 8).map(e => <View key={e.id} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: e.color }}/>)}</View>

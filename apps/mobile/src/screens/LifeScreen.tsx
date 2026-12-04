@@ -132,7 +132,7 @@ export function LifeScreen({ api, onError, onNotice = () => undefined }: { api: 
         <TouchableOpacity onPress={() => void run(() => api(`/tasks/${t.id}/complete`, "PATCH"))} style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 1, borderColor: C.line }} accessibilityLabel={`Complete ${t.title}`}/>
         <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "600" }}>{t.title}</Text><Muted small>{[t.category, t.due_at && niceDate(t.due_at), t.recurrence && "↻ repeats"].filter(Boolean).join(" · ")}</Muted></View>
         <Badge tone={t.priority === "high" ? "red" : t.priority === "medium" ? "amber" : "green"}>{t.priority}</Badge>
-        <TouchableOpacity onPress={() => confirmDelete(t.title, () => api(`/tasks/${t.id}`, "DELETE"))}><Text style={{ color: "#f18c80" }}>✕</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => confirmDelete(t.title, () => api(`/tasks/${t.id}`, "DELETE"))}><Text style={{ color: C.red }}>✕</Text></TouchableOpacity>
       </Line>) : <Empty>All clear. Add a task above.</Empty>}</Card>}
 
     {tab === "goals" && <Card><Kicker>GOALS</Kicker>

@@ -28,7 +28,7 @@ function ErrorView({ text, onRetry }: { text: string; onRetry: () => void }) {
     <Text style={{ color: C.amber, fontSize: 12, fontWeight: "800", letterSpacing: 1.4 }}>SOMETHING BROKE</Text>
     <Text style={{ color: C.text, fontSize: 22, fontWeight: "900" }}>Sakuna hit an error</Text>
     <Text style={{ color: C.muted }}>Your data is safe. Tap Share and send this text to fix it, then Try again.</Text>
-    <ScrollView style={{ flex: 1, backgroundColor: C.panel, borderRadius: 14, padding: 12 }}><Text selectable style={{ color: "#ffb1a0", fontFamily: "monospace", fontSize: 12 }}>{text}</Text></ScrollView>
+    <ScrollView style={{ flex: 1, backgroundColor: C.panel, borderRadius: 14, padding: 12 }}><Text selectable style={{ color: C.red, fontFamily: "monospace", fontSize: 12 }}>{text}</Text></ScrollView>
     <View style={{ flexDirection: "row", gap: 10 }}>
       <TouchableOpacity onPress={() => void Share.share({ message: text }).catch(() => undefined)} style={{ flex: 1, borderWidth: 1, borderColor: C.green, borderRadius: 12, padding: 14, alignItems: "center" }}><Text style={{ color: C.green, fontWeight: "800" }}>Share / copy</Text></TouchableOpacity>
       <TouchableOpacity onPress={onRetry} style={{ flex: 1, backgroundColor: C.green, borderRadius: 12, padding: 14, alignItems: "center" }}><Text style={{ color: C.greenDark, fontWeight: "900" }}>Try again</Text></TouchableOpacity>

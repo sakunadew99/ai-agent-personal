@@ -1,6 +1,7 @@
 import React, { ReactNode, useState } from "react";
 import { LayoutChangeEvent, StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from "react-native";
-import { C } from "./ui";
+import { C, fx } from "./ui";
+import { tint } from "./theme";
 
 /**
  * Charts and dashboard pieces made only of Views (no native chart library, so they work in every build).
@@ -18,13 +19,15 @@ export function Ring({ value, size = 120, color = C.green, label, sub, dots = 44
   const r = size / 2 - dot;
   const lit = Math.round((v / 100) * dots);
   return <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }} accessibilityLabel={`${Math.round(v)} percent`}>
+    <View style={[{ position: "absolute", width: size - dot * 4, height: size - dot * 4, borderRadius: size, borderWidth: 1, borderColor: C.glassLine },
+      { backgroundImage: `radial-gradient(circle, ${tint(color, C.dark ? 0.3 : 0.22)} 0%, ${C.glass} 70%)` } as ViewStyle]}/>
     {Array.from({ length: dots }, (_, i) => {
       const a = (i / dots) * Math.PI * 2 - Math.PI / 2;
       const on = i < lit;
       return <View key={i} style={{
         position: "absolute", width: dot, height: dot, borderRadius: dot / 2,
         left: size / 2 + r * Math.cos(a) - dot / 2, top: size / 2 + r * Math.sin(a) - dot / 2,
-        backgroundColor: on ? color : C.line, opacity: on ? 0.55 + 0.45 * (i / Math.max(1, lit)) : 1,
+        backgroundColor: on ? color : C.line, opacity: on ? 0.55 + 0.45 * (i / Math.max(1, lit)) : 0.8,
       }}/>;
     })}
     <View style={{ alignItems: "center" }}>
@@ -38,7 +41,7 @@ export function Ring({ value, size = 120, color = C.green, label, sub, dots = 44
 export function Meter({ value, color = C.green, label, right, height = 8 }: { value: number; color?: string; label?: string; right?: string; height?: number }) {
   return <View style={{ gap: 6 }}>
     {(label || right) && <View style={k.between}><Text style={k.meterLabel}>{label}</Text><Text style={[k.meterRight, { color }]}>{right}</Text></View>}
-    <View style={[k.track, { height, borderRadius: height / 2 }]}><View style={{ width: `${clamp(value)}%`, height, borderRadius: height / 2, backgroundColor: color }}/></View>
+    <View style={[k.track, { height, borderRadius: height / 2 }]}><View style={[{ width: `${clamp(value)}%`, height, borderRadius: height / 2, backgroundColor: color }, fx.accent(color)]}/></View>
   </View>;
 }
 
@@ -139,14 +142,14 @@ export function StatTile({ label, value, hint, tone = "plain", icon, onPress, st
 }) {
   const accent = { plain: C.text, green: C.green, blue: C.blue, amber: C.amber, red: C.red, violet: "#b48cff" }[tone];
   const solid = tone === "green";
-  const body = <View style={[k.tile, solid && k.tileSolid, style]}>
+  const body = <View style={[k.tile, fx.shadow(0.6), solid && [k.tileSolid, fx.accent(), fx.glow()], style]}>
     <View style={k.between}>
-      <Text style={[k.tileLabel, solid && { color: "#0b2a19" }]} numberOfLines={1}>{label}</Text>
-      {!!icon && <Text style={k.tileIcon}>{icon}</Text>}
+      <Text style={[k.tileLabel, solid && { color: C.greenDark, opacity: 0.8 }]} numberOfLines={1}>{label}</Text>
+      {!!icon && <View style={[k.tileIconWrap, { backgroundColor: solid ? "rgba(255,255,255,0.22)" : tint(accent === C.text ? C.green : accent, C.dark ? 0.22 : 0.14) }]}><Text style={k.tileIcon}>{icon}</Text></View>}
     </View>
     {typeof value === "string" || typeof value === "number"
       ? <Text style={[k.tileValue, { color: solid ? C.greenDark : accent }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text> : value}
-    {(hint || (trend !== undefined && trend !== null)) && <Text style={[k.tileHint, solid && { color: "#124a2c" }]} numberOfLines={2}>
+    {(hint || (trend !== undefined && trend !== null)) && <Text style={[k.tileHint, solid && { color: C.greenDark, opacity: 0.75 }]} numberOfLines={2}>
       {trend !== undefined && trend !== null ? <Text style={{ color: solid ? C.greenDark : trend >= 0 ? C.green : C.red, fontWeight: "800" }}>{`${trend >= 0 ? "↑" : "↓"} ${Math.abs(Math.round(trend))}%  `}</Text> : null}
       {hint}
     </Text>}
@@ -172,7 +175,7 @@ export function WeekDots({ rows, days = ["M", "T", "W", "T", "F", "S", "S"], tod
 export function Hero({ kicker, title, accent, sub, right, children, color = C.green }: {
   kicker?: string; title: string; accent?: string; sub?: string; right?: ReactNode; children?: ReactNode; color?: string;
 }) {
-  return <View style={k.hero}>
+  return <View style={[k.hero, fx.hero(color), fx.shadow()]}>
     <View style={[k.glow, { backgroundColor: color, top: -70, right: -50 }]}/>
     <View style={[k.glow, { backgroundColor: color, bottom: -90, left: -60, opacity: 0.06 }]}/>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -197,13 +200,13 @@ export function Section({ title, action, onAction }: { title: string; action?: s
 
 /** Segmented control (pill tabs). */
 export function Segments<T extends string>({ options, value, onChange, labels }: { options: readonly T[]; value: T; onChange: (v: T) => void; labels?: Partial<Record<T, string>> }) {
-  return <View style={k.seg}>{options.map(o => <TouchableOpacity key={o} style={[k.segItem, value === o && k.segOn]} onPress={() => onChange(o)}>
+  return <View style={k.seg}>{options.map(o => <TouchableOpacity key={o} style={[k.segItem, value === o && [k.segOn, fx.accent(), fx.glow()]]} onPress={() => onChange(o)}>
     <Text style={[k.segText, value === o && k.segTextOn]} numberOfLines={1}>{labels?.[o] ?? o}</Text></TouchableOpacity>)}</View>;
 }
 
 /** Ring sized to share a row with text, for compact "score" cards. */
 export function ScoreCard({ title, value, sub, color = C.green, children }: { title: string; value: number; sub?: string; color?: string; children?: ReactNode }) {
-  return <View style={[k.tile, { flexDirection: "row", alignItems: "center", gap: 14 }]}>
+  return <View style={[k.tile, fx.shadow(0.6), { flexDirection: "row", alignItems: "center", gap: 14 }]}>
     <Ring value={value} size={84} color={color} label={`${Math.round(value)}`} sub="%"/>
     <View style={{ flex: 1, gap: 4 }}><Text style={k.sectionTitle}>{title}</Text>{!!sub && <Text style={k.tileHint}>{sub}</Text>}{children}</View>
   </View>;
@@ -216,7 +219,7 @@ const k = StyleSheet.create({
   track: { backgroundColor: C.line, overflow: "hidden" },
   meterLabel: { color: C.text, fontSize: 13, fontWeight: "600", flex: 1 },
   meterRight: { fontSize: 12, fontWeight: "800" },
-  goalLine: { position: "absolute", left: 0, right: 0, borderTopWidth: 1, borderStyle: "dashed", borderColor: "#6b7d73" },
+  goalLine: { position: "absolute", left: 0, right: 0, borderTopWidth: 1, borderStyle: "dashed", borderColor: C.muted },
   barValue: { color: C.text, fontSize: 10, fontWeight: "800", marginBottom: 4 },
   axis: { color: C.muted, fontSize: 10, textAlign: "center" },
   grid: { position: "absolute", left: 0, right: 0, height: 1, backgroundColor: C.panel2 },
@@ -225,26 +228,27 @@ const k = StyleSheet.create({
   legendLabel: { color: C.text, fontSize: 13, flex: 1, textTransform: "capitalize" },
   legendPct: { color: C.muted, fontSize: 12, width: 38, textAlign: "right" },
   legendValue: { color: C.text, fontSize: 13, fontWeight: "700", minWidth: 70, textAlign: "right" },
-  tile: { backgroundColor: C.panel, borderColor: C.line, borderWidth: 1, borderRadius: 20, padding: 14, gap: 6, minHeight: 92 },
-  tileSolid: { backgroundColor: C.green, borderColor: C.green },
-  tileLabel: { color: C.muted, fontSize: 10, letterSpacing: 1.2, fontWeight: "800", textTransform: "uppercase", flex: 1 },
+  tile: { backgroundColor: C.glass, borderColor: C.glassLine, borderWidth: 1, borderRadius: 24, padding: 16, gap: 6, minHeight: 104 },
+  tileSolid: { backgroundColor: C.green, borderColor: "rgba(255,255,255,0.18)" },
+  tileLabel: { color: C.muted, fontSize: 10.5, letterSpacing: 1.1, fontWeight: "800", textTransform: "uppercase", flex: 1 },
+  tileIconWrap: { width: 32, height: 32, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   tileIcon: { fontSize: 16 },
-  tileValue: { fontSize: 24, fontWeight: "900", letterSpacing: -0.6 },
+  tileValue: { fontSize: 28, fontWeight: "900", letterSpacing: -0.8 },
   tileHint: { color: C.muted, fontSize: 11, lineHeight: 16 },
   dotRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   dotHead: { width: 24, textAlign: "center", color: C.muted, fontSize: 10, fontWeight: "800" },
   dotLabel: { flex: 1, color: C.text, fontSize: 13 },
-  dot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: C.line },
+  dot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.glass },
   dotOn: { backgroundColor: C.green, borderColor: C.green },
-  hero: { backgroundColor: C.panel, borderColor: "#1f3a2c", borderWidth: 1, borderRadius: 26, padding: 18, gap: 14, overflow: "hidden" },
-  glow: { position: "absolute", width: 220, height: 220, borderRadius: 110, opacity: 0.1 },
-  heroKicker: { color: C.green, fontSize: 10, letterSpacing: 1.6, fontWeight: "800" },
-  heroTitle: { color: C.text, fontSize: 26, fontWeight: "900", letterSpacing: -0.8, lineHeight: 31 },
+  hero: { backgroundColor: C.panel, borderColor: C.glassLine, borderWidth: 1, borderRadius: 30, padding: 20, gap: 14, overflow: "hidden" },
+  glow: { position: "absolute", width: 220, height: 220, borderRadius: 110, opacity: 0.12 },
+  heroKicker: { color: C.green, fontSize: 10.5, letterSpacing: 1.4, fontWeight: "800" },
+  heroTitle: { color: C.text, fontSize: 28, fontWeight: "900", letterSpacing: -0.9, lineHeight: 33 },
   heroSub: { color: C.muted, fontSize: 13, lineHeight: 19 },
-  sectionTitle: { color: C.text, fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
-  sectionAction: { color: C.green, fontSize: 12, fontWeight: "700" },
-  seg: { flexDirection: "row", backgroundColor: C.panel, borderColor: C.line, borderWidth: 1, borderRadius: 99, padding: 4, gap: 4 },
-  segItem: { flex: 1, paddingVertical: 9, borderRadius: 99, alignItems: "center" },
+  sectionTitle: { color: C.text, fontSize: 18, fontWeight: "900", letterSpacing: -0.4 },
+  sectionAction: { color: C.green, fontSize: 12.5, fontWeight: "800" },
+  seg: { flexDirection: "row", backgroundColor: C.glass, borderColor: C.glassLine, borderWidth: 1, borderRadius: 99, padding: 5, gap: 4 },
+  segItem: { flex: 1, paddingVertical: 10, borderRadius: 99, alignItems: "center" },
   segOn: { backgroundColor: C.green },
   segText: { color: C.muted, fontWeight: "700", fontSize: 13, textTransform: "capitalize" },
   segTextOn: { color: C.greenDark },

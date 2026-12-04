@@ -356,7 +356,7 @@ function ShieldPresets({ onNotice, onError }: { onNotice: (m: string) => void; o
 
 const s = StyleSheet.create({
   input: { backgroundColor: C.field, borderColor: C.line, borderWidth: 1, borderRadius: 12, color: C.text, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, minHeight: 44 },
-  label: { color: "#aab8af", fontSize: 12, fontWeight: "700", marginTop: 4 },
+  label: { color: C.text2, fontSize: 12, fontWeight: "700", marginTop: 4 },
   small: { color: C.muted, fontSize: 11 },
   rowText: { color: C.text, fontSize: 14 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -384,7 +384,7 @@ const s = StyleSheet.create({
   rating: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.line },
   ratingOn: { borderColor: C.green, backgroundColor: C.greenSoft },
   breakRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 },
-  check: { width: 24, height: 24, borderRadius: 7, borderColor: "#476051", borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  check: { width: 24, height: 24, borderRadius: 7, borderColor: C.line, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   checkOn: { backgroundColor: C.green, borderColor: C.green },
   checkText: { color: C.greenDark, fontWeight: "900" },
   game: { color: C.text, fontSize: 34, fontWeight: "900", textAlign: "center", marginVertical: 6 },

@@ -109,7 +109,7 @@ const s = StyleSheet.create({
   intro: { color: C.text, fontSize: 15, lineHeight: 22 },
   item: { gap: 4, paddingVertical: 8, borderBottomColor: C.line, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { color: C.text, fontSize: 15, fontWeight: "700", lineHeight: 21 },
-  why: { color: "#a5e3be", fontSize: 13, lineHeight: 19 },
+  why: { color: C.green, fontSize: 13, lineHeight: 19 },
   actions: { flexDirection: "row", gap: 16, marginTop: 2 },
   action: { color: C.green, fontWeight: "700", fontSize: 13 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderBottomColor: C.line, borderBottomWidth: StyleSheet.hairlineWidth },
@@ -120,5 +120,5 @@ const s = StyleSheet.create({
   chipOn: { borderColor: C.green, backgroundColor: C.greenSoft },
   chipText: { color: C.muted, fontWeight: "600", fontSize: 12 },
   input: { backgroundColor: C.field, borderColor: C.line, borderWidth: 1, borderRadius: 12, color: C.text, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
-  label: { color: "#aab8af", fontSize: 12, fontWeight: "700", marginTop: 6 },
+  label: { color: C.text2, fontSize: 12, fontWeight: "700", marginTop: 6 },
 });

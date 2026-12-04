@@ -11,6 +11,8 @@ export type Accent = "green" | "blue" | "purple" | "orange" | "pink" | "teal" | 
 export type Palette = {
   bg: string; panel: string; panel2: string; line: string; text: string; text2: string; muted: string;
   green: string; greenDark: string; greenSoft: string; amber: string; red: string; field: string; blue: string; dark: boolean;
+  /** design system: background gradient top colour, frosted card fill + edge, floating bar fill, shadow colour */
+  bg2: string; glass: string; glassLine: string; bar: string; shadow: string;
 };
 
 export const ACCENTS: Record<Accent, { name: string; dark: string; light: string }> = {
@@ -30,16 +32,20 @@ export const TEXT_SIZES: Record<TextSize, { label: string; scale: number }> = { 
   large: { label: "Large", scale: 1.15 }, xlarge: { label: "Extra large", scale: 1.3 } };
 export const LANGS: Record<Lang, string> = { en: "English", si: "සිංහල" };
 
+// Dark = deep glass (soft gradient, frosted cards); light = airy (pale sky gradient, white cards with soft shadows).
 const BASE = {
-  dark: { bg: "#070b09", panel: "#0f1613", panel2: "#141d19", line: "#1d2a24", text: "#eef6f1", text2: "#d1ddd4", muted: "#8a9b92", field: "#0b110e",
-          amber: "#f5b65b", red: "#ff7a8a", blue: "#5aa8ff" },
-  amoled: { bg: "#000000", panel: "#0b0b0b", panel2: "#141414", line: "#222222", text: "#f2f2f2", text2: "#d6d6d6", muted: "#8f8f8f", field: "#060606",
-            amber: "#f5b65b", red: "#ff7a8a", blue: "#5aa8ff" },
-  light: { bg: "#f3f6f4", panel: "#ffffff", panel2: "#eef3f0", line: "#d9e3dd", text: "#10201a", text2: "#2f4038", muted: "#5d6f66", field: "#ffffff",
-           amber: "#b9770e", red: "#d43d55", blue: "#2f7fe0" },
+  dark: { bg: "#0a100e", panel: "#131c18", panel2: "#1a2520", line: "#25322b", text: "#f1f6f3", text2: "#d0dcd5", muted: "#8e9e96", field: "#18221d",
+          amber: "#f5b65b", red: "#ff7a8a", blue: "#5aa8ff", glass: "rgba(255,255,255,0.055)", glassLine: "rgba(255,255,255,0.09)",
+          bar: "rgba(19,28,24,0.97)", shadow: "rgba(0,0,0,0.38)" },
+  amoled: { bg: "#000000", panel: "#0b0b0b", panel2: "#141414", line: "#222222", text: "#f2f2f2", text2: "#d6d6d6", muted: "#8f8f8f", field: "#0c0c0c",
+            amber: "#f5b65b", red: "#ff7a8a", blue: "#5aa8ff", glass: "rgba(255,255,255,0.06)", glassLine: "rgba(255,255,255,0.10)",
+            bar: "rgba(12,12,12,0.97)", shadow: "rgba(0,0,0,0.6)" },
+  light: { bg: "#eef3f9", panel: "#ffffff", panel2: "#f2f6fb", line: "#e1e8f1", text: "#0f172a", text2: "#334155", muted: "#64748b", field: "#f5f8fc",
+           amber: "#b9770e", red: "#d43d55", blue: "#2f7fe0", glass: "rgba(255,255,255,0.88)", glassLine: "#e6edf5",
+           bar: "rgba(255,255,255,0.97)", shadow: "rgba(30,60,110,0.12)" },
 };
 
-function mix(a: string, b: string, t: number): string {
+export function mix(a: string, b: string, t: number): string {
   const p = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const [x, y] = [p(a), p(b)];
   return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
@@ -55,7 +61,8 @@ export function build(mode: Mode, accent: Accent): Palette {
   const b = BASE[m];
   const light = m === "light";
   const a = light ? ACCENTS[accent].light : ACCENTS[accent].dark;
-  return { ...b, green: a, greenDark: light ? "#ffffff" : mix(a, "#000000", 0.88), greenSoft: mix(b.panel, a, light ? 0.14 : 0.18), dark: !light };
+  return { ...b, green: a, greenDark: light ? "#ffffff" : mix(a, "#000000", 0.88), greenSoft: mix(b.panel, a, light ? 0.14 : 0.18), dark: !light,
+    bg2: mix(b.bg, a, m === "amoled" ? 0.06 : light ? 0.16 : 0.13) };
 }
 
 const KEY = "sakuna.theme";

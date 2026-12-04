@@ -136,7 +136,7 @@ export function MemoryScreen({ api, onError }: { api: Api; onError: (m: string) 
         <Line><Badge>{row.category}</Badge>{row.intent_type && row.intent_type !== "fact" && <Badge tone="amber">{`${row.intent_type}${row.topic ? ` · ${row.topic}` : ""}`}</Badge>}{row.sensitivity === "sensitive" && <Badge tone="amber">sensitive</Badge>}<View style={{ flex: 1 }}/>
           <TouchableOpacity onPress={() => pin(row)} style={{ paddingHorizontal: 6 }}><Text style={{ color: row.pinned ? C.amber : C.muted }}>{row.pinned ? "★" : "☆"}</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => { setEditing(editing === row.id ? null : row.id); setDraft(row.content); }} style={{ paddingHorizontal: 6 }}><Text style={{ color: C.green, fontWeight: "700" }}>✎ Edit</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => remove(row)}><Text style={{ color: "#f18c80" }}>🗑</Text></TouchableOpacity></Line>
+          <TouchableOpacity onPress={() => remove(row)}><Text style={{ color: C.red }}>🗑</Text></TouchableOpacity></Line>
         {editing === row.id ? <View style={{ gap: 6 }}><Field voice value={draft} onChangeText={setDraft} multiline/>
           <Line><Btn title="💾 Save" onPress={() => void saveEdit(row)} disabled={!draft.trim()} style={{ flex: 1 }}/><Btn kind="outline" title="Cancel" onPress={() => setEditing(null)} style={{ flex: 1 }}/></Line></View>
           : <TouchableOpacity onLongPress={() => { setEditing(row.id); setDraft(row.content); }}><Text style={{ color: C.text, lineHeight: 20 }}>{row.content}</Text></TouchableOpacity>}

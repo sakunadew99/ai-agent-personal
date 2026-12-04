@@ -36,7 +36,7 @@ export function MonthAgenda({ api }: { api: Api }) {
       <Text style={{ color: C.text, fontWeight: "800", fontSize: 16 }}>{title}</Text>
       <Btn kind="outline" title="›" onPress={() => setMonth(shift(month, 1))}/>
     </Line>
-    {!!error && <Text style={{ color: "#f18c80" }}>{error}</Text>}
+    {!!error && <Text style={{ color: C.red }}>{error}</Text>}
     {days.length ? days.map(([day, entries]) => <View key={day} style={{ gap: 4, paddingVertical: 6, borderTopColor: C.line, borderTopWidth: 1 }}>
       <Text style={{ color: C.text, fontWeight: "700" }}>{new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</Text>
       {entries.map((e, i) => <Line key={i}>
@@ -65,7 +65,7 @@ export function GoalMilestones({ api, goalId, onError }: { api: Api; goalId: str
       </TouchableOpacity>
       <Text style={{ flex: 1, color: row.done_at ? C.muted : C.text, textDecorationLine: row.done_at ? "line-through" : "none" }}>{row.title}</Text>
       <TouchableOpacity onPress={() => Alert.alert("Delete milestone?", String(row.title), [{ text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: () => run(api(`/milestones/${row.id}`, "DELETE")) }])}><Text style={{ color: "#f18c80" }}>✕</Text></TouchableOpacity>
+        { text: "Delete", style: "destructive", onPress: () => run(api(`/milestones/${row.id}`, "DELETE")) }])}><Text style={{ color: C.red }}>✕</Text></TouchableOpacity>
     </Line>)}
     <Line><View style={{ flex: 1 }}><Field voice value={title} onChangeText={setTitle} placeholder="Add a milestone…" onSubmitEditing={() => { if (title.trim()) { run(api(`/goals/${goalId}/milestones`, "POST", { title: title.trim(), position: rows.length })); setTitle(""); } }}/></View>
       <Btn kind="outline" title="Add" disabled={!title.trim()} onPress={() => { run(api(`/goals/${goalId}/milestones`, "POST", { title: title.trim(), position: rows.length })); setTitle(""); }}/></Line>

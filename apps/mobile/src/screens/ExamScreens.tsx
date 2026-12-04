@@ -48,7 +48,7 @@ export function ExamScreen({ api, onError, onNotice }: Props) {
         <View style={{ flex: 1 }}><Text style={s.days}>{r.overall != null ? fmtScore(r.overall, p.exam) : r.streak}</Text><Muted small>{r.overall != null ? `now → ${fmtScore(r.projected_overall, p.exam)}` : "day streak"}</Muted></View>
       </Line>
       <Muted small>{`Exam ${new Date(`${p.exam_date}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })}${p.date_is_estimate ? " (estimated: set your real date in ⚙)" : ""} · ${r.hours_left} study hours left`}</Muted>
-      <Text style={[s.message, r.status === "behind" && { color: "#ffb1a0" }]}>{r.message}</Text>
+      <Text style={[s.message, r.status === "behind" && { color: C.red }]}>{r.message}</Text>
       <Line><Muted small>{`This week: ${r.week.done}/${r.week.planned} min`}</Muted><View style={{ flex: 1 }}/><Btn kind="link" title="⚙ Plan settings" onPress={() => setModal("settings")}/></Line>
       <Progress value={r.week.planned ? Math.min(100, (r.week.done / r.week.planned) * 100) : 0}/>
     </Card>
@@ -236,7 +236,7 @@ const s = StyleSheet.create({
   close: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.panel2, alignItems: "center", justifyContent: "center" },
   closeText: { color: C.text, fontSize: 18 },
   input: { backgroundColor: C.field, borderColor: C.line, borderWidth: 1, borderRadius: 12, color: C.text, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
-  label: { color: "#aab8af", fontSize: 12, fontWeight: "700" },
+  label: { color: C.text2, fontSize: 12, fontWeight: "700" },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   pill: { borderColor: C.line, borderWidth: 1, borderRadius: 99, paddingHorizontal: 13, paddingVertical: 8 },
   pillOn: { borderColor: C.green, backgroundColor: C.greenSoft },
@@ -251,6 +251,6 @@ const s = StyleSheet.create({
   prompt: { color: C.text, fontSize: 15, lineHeight: 22 },
   est: { color: C.green, fontSize: 44, fontWeight: "900" },
   body: { color: C.text2, fontSize: 14, lineHeight: 20 },
-  wrong: { color: "#ffb1a0", fontSize: 14 },
-  right: { color: "#a5e3be", fontSize: 14, fontWeight: "700" },
+  wrong: { color: C.red, fontSize: 14 },
+  right: { color: C.green, fontSize: 14, fontWeight: "700" },
 });

@@ -96,7 +96,7 @@ const s = StyleSheet.create({
   detail: { backgroundColor: C.field, borderRadius: 14, padding: 12, gap: 8 },
   detailTitle: { color: C.text, fontSize: 15, fontWeight: "800" },
   body: { color: C.text2, fontSize: 13 },
-  tip: { color: "#a5e3be", fontSize: 13, lineHeight: 19 },
+  tip: { color: C.green, fontSize: 13, lineHeight: 19 },
   numbers: { flexDirection: "row", justifyContent: "space-between", backgroundColor: C.field, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 6 },
   num: { flex: 1, alignItems: "center" },
   numValue: { color: C.text, fontSize: 15, fontWeight: "900" },

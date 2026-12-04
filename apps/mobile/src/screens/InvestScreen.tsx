@@ -16,7 +16,7 @@ type Props = { api: Api; upload: Upload; onError: (m: string) => void; onNotice:
 const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const lkr = (v: unknown) => (v == null ? "—" : `Rs ${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
 const signed = (v: unknown, suffix = "") => (v == null ? "—" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })}${suffix}`);
-const tone = (v: unknown) => (v == null ? C.muted : Number(v) >= 0 ? C.green : "#ff9b8c");
+const tone = (v: unknown) => (v == null ? C.muted : Number(v) >= 0 ? C.green : C.red);
 /** "JKH.N0000" -> "JKH"; other share classes keep their letter so they can't be mixed up: "COMB.X0000" -> "COMB.X". */
 const root = (s: string) => { const [r, cls] = String(s).split("."); return cls && cls[0] !== "N" ? `${r}.${cls[0]}` : r; };
 const CLASS_NAME: Record<string, string> = { N: "voting", X: "non-voting", Y: "non-voting", P: "preference", R: "rights", W: "warrant" };
@@ -210,8 +210,8 @@ function SymbolSheet({ api, symbol, watch, holding, onClose, onError, onNotice }
     <Card>
       <Line><Kicker>NEWS AND RESEARCH</Kicker><View style={{ flex: 1 }}/><Btn kind="link" title="✨ Summarise" onPress={() => load(true)}/></Line>
       {d?.research?.ai && <View style={{ gap: 4 }}><Text style={s.body}>{d.research.ai.summary}</Text>
-        {(d.research.ai.positives as string[]).map(x => <Text key={x} style={[s.body, { color: "#a5e3be" }]}>＋ {x}</Text>)}
-        {(d.research.ai.risks as string[]).map(x => <Text key={x} style={[s.body, { color: "#ffb1a0" }]}>− {x}</Text>)}</View>}
+        {(d.research.ai.positives as string[]).map(x => <Text key={x} style={[s.body, { color: C.green }]}>＋ {x}</Text>)}
+        {(d.research.ai.risks as string[]).map(x => <Text key={x} style={[s.body, { color: C.red }]}>− {x}</Text>)}</View>}
       {((d?.research?.news as Row[]) || []).map(n => <TouchableOpacity key={n.url} onPress={() => { if (/^https?:\/\//.test(n.url)) void Linking.openURL(n.url); }}>
         <Text style={s.news}>• {n.title}</Text></TouchableOpacity>)}
       {d && !(d.research.news as Row[]).length && <Muted small>No recent stories about this company in your news feeds.</Muted>}
@@ -233,7 +233,7 @@ const s = StyleSheet.create({
   sym: { color: C.text, fontSize: 15, fontWeight: "800", marginRight: 6 },
   signal: { color: C.amber, fontSize: 12, fontWeight: "700" },
   input: { backgroundColor: C.field, borderColor: C.line, borderWidth: 1, borderRadius: 12, color: C.text, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
-  label: { color: "#aab8af", fontSize: 11, fontWeight: "700" },
+  label: { color: C.text2, fontSize: 11, fontWeight: "700" },
   pills: { flexDirection: "row", gap: 8 },
   pill: { borderColor: C.line, borderWidth: 1, borderRadius: 99, paddingHorizontal: 14, paddingVertical: 8 },
   pillOn: { borderColor: C.green, backgroundColor: C.greenSoft },

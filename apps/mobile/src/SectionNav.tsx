@@ -4,7 +4,7 @@
  */
 import React, { useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
-import { C } from "./ui";
+import { C, fx } from "./ui";
 
 export type Section = { key: string; icon: string; label: string };
 
@@ -20,12 +20,12 @@ export function SectionNav({ items, value, onChange, color = C.green, pad = 16 }
   const cur = items[i];
   if (!cur) return null;
   const go = (d: number) => { setOpen(false); onChange(items[(i + d + items.length) % items.length].key); };
-  const arrow = { width: 40, height: 44, borderRadius: 14, alignItems: "center" as const, justifyContent: "center" as const, backgroundColor: C.panel2 };
+  const arrow = [{ width: 44, height: 44, borderRadius: 22, alignItems: "center" as const, justifyContent: "center" as const, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassLine }, fx.shadow(0.4)];
   return <View style={{ paddingHorizontal: pad, paddingTop: 8, paddingBottom: 4, gap: 8 }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <TouchableOpacity onPress={() => go(-1)} style={arrow} accessibilityLabel="Previous section"><Text style={{ color: C.text, fontSize: 22, fontWeight: "900" }}>‹</Text></TouchableOpacity>
       <TouchableOpacity onPress={() => setOpen(o => !o)} activeOpacity={0.8} accessibilityLabel="All sections"
-        style={{ flex: 1, height: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: 14, backgroundColor: `${color}22`, borderWidth: 1, borderColor: `${color}77` }}>
+        style={[{ flex: 1, height: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: 22, backgroundColor: C.panel, borderWidth: 1, borderColor: `${color}66` }, fx.hero(color), fx.shadow(0.4)]}>
         <Text style={{ fontSize: 18 }}>{cur.icon}</Text>
         <Text style={{ color: C.text, fontWeight: "900", fontSize: 15, flex: 1 }} numberOfLines={1}>{cur.label}</Text>
         {items.length <= 9
@@ -35,10 +35,10 @@ export function SectionNav({ items, value, onChange, color = C.green, pad = 16 }
       </TouchableOpacity>
       <TouchableOpacity onPress={() => go(1)} style={arrow} accessibilityLabel="Next section"><Text style={{ color: C.text, fontSize: 22, fontWeight: "900" }}>›</Text></TouchableOpacity>
     </View>
-    {open && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 8, borderRadius: 18, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line }}>
+    {open && <View style={[{ flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 10, borderRadius: 24, backgroundColor: C.panel, borderWidth: 1, borderColor: C.glassLine }, fx.shadow()]}>
       {items.map(x => { const on = x.key === cur.key;
         return <TouchableOpacity key={x.key} onPress={() => { setOpen(false); if (!on) onChange(x.key); }}
-          style={{ width: "23%", flexGrow: 1, alignItems: "center", gap: 3, paddingVertical: 10, borderRadius: 14, backgroundColor: on ? color : C.panel2 }}>
+          style={[{ width: "23%", flexGrow: 1, alignItems: "center", gap: 3, paddingVertical: 10, borderRadius: 18, backgroundColor: on ? color : C.panel2 }, on && fx.accent(color)]}>
           <Text style={{ fontSize: 20 }}>{x.icon}</Text>
           <Text style={{ color: on ? "#fff" : C.text, fontSize: 11, fontWeight: "800", textAlign: "center" }} numberOfLines={2}>{x.label}</Text>
         </TouchableOpacity>; })}

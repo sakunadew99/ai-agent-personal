@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, FlatList, Linking, Modal, PanResponder, Share, Switch, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { peekToday, todayPath, type ApiRecord as Row } from "../api";
-import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { Btn, C, Card, Empty, fx, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { GapCards } from "./SleepDayScreens";
 import { MicButton } from "../voice";
 import { askAssistant } from "./ChatScreen";
@@ -69,7 +69,7 @@ export function TodayScreen({ api, onError, onNotice, onOpen, extra, pinnedBar, 
   const [story, setStory] = useState(false);
   const savePrefs = (patch: Row) => void api<Row>("/settings/prefs", "PATCH", patch).then(setPrefs).catch(e => onError(msg(e)));
   if (!t) return <Screen><Text style={{ color: C.text, fontSize: 24, fontWeight: "900" }}>{`${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"} 👋`}</Text>
-    {[90, 150, 250, 110].map((h, i) => <View key={i} style={{ height: h, borderRadius: 20, backgroundColor: C.panel, opacity: 1 - i * 0.18 }}/>)}
+    {[90, 150, 250, 110].map((h, i) => <View key={i} style={{ height: h, borderRadius: 26, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassLine, opacity: 1 - i * 0.18 }}/>)}
     <Muted small>Building your day… (the first time can take a few seconds; after that Today opens instantly)</Muted></Screen>;
   const totals = t.totals as Record<string, number>;
   const legend = Object.entries(totals).filter(([k, v]) => v > 0 && k !== "future").sort((a, b) => b[1] - a[1]);
@@ -116,7 +116,8 @@ export function TodayScreen({ api, onError, onNotice, onOpen, extra, pinnedBar, 
         <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line }}><View style={{ width: `${Math.min(100, Number(t.water.percent))}%`, height: 6, borderRadius: 3, backgroundColor: "#4fc3f7" }}/></View>
         <Muted small>{`${t.water.left_ml} ml to go`}</Muted></Card></TouchableOpacity>
     </View>,
-    affirmation: t.affirmation && <TouchableOpacity onPress={() => onOpen("Mindset")}><View style={{ borderRadius: 20, padding: 16, backgroundColor: "#7c4dff" }}>
+    affirmation: t.affirmation && <TouchableOpacity onPress={() => onOpen("Mindset")}><View style={[{ borderRadius: 26, padding: 18, backgroundColor: "#7c4dff" },
+      { backgroundImage: "linear-gradient(135deg, #a98bff 0%, #7c4dff 55%, #5b2fd6 100%)" } as object, fx.glow("#7c4dff")]}>
       <Text style={{ color: "#ffffffcc", fontSize: 11, fontWeight: "800" }}>{t.affirm_read ? "✨ AFFIRMATION · READ TODAY ✓" : "✨ TODAY'S AFFIRMATION · TAP TO READ"}</Text>
       <Text style={{ color: "#fff", fontSize: 17, fontWeight: "900", lineHeight: 24, marginTop: 4 }}>{t.affirmation.text}</Text></View></TouchableOpacity>,
     top_task: <Card style={{ gap: 4 }}><Kicker>🎯 MOST IMPORTANT NOW</Kicker><Text style={{ color: C.text, fontWeight: "800" }}>{t.top_task ? t.top_task.title : "No open tasks"}</Text>
@@ -146,17 +147,19 @@ export function TodayScreen({ api, onError, onNotice, onOpen, extra, pinnedBar, 
       {more && extra}</View> : null,
   };
   return <Screen onRefresh={load}>
-    <Line><Text style={{ color: C.text, fontSize: 24, fontWeight: "900", flex: 1 }}>{`${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"} 👋`}</Text>
-      <TouchableOpacity onPress={() => setEdit(e => !e)}><Text style={{ color: C.green, fontWeight: "800" }}>{edit ? "Done" : "✏️ Customize"}</Text></TouchableOpacity></Line>
+    <Line><Text style={{ color: C.muted, fontSize: 14, fontWeight: "700", flex: 1 }}>{`📅 ${new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}`}</Text>
+      <TouchableOpacity onPress={() => setEdit(e => !e)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassLine }}>
+        <Text style={{ color: C.green, fontWeight: "900", fontSize: 12.5 }}>{edit ? "✓ Done" : "✏️ Customize"}</Text></TouchableOpacity></Line>
     {!!sync && <Muted small>{sync === "updating" ? "↻ Updating…" : "📴 Offline: showing what was saved on this phone"}</Muted>}
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <TouchableOpacity onPress={() => onOpen("Assistant")} activeOpacity={0.85} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 18, backgroundColor: `${C.green}1f`, borderWidth: 1, borderColor: `${C.green}55` }}>
-        <Text style={{ fontSize: 22 }}>✨</Text><View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "900" }}>Tell Sakuna what to do</Text>
+      <TouchableOpacity onPress={() => onOpen("Assistant")} activeOpacity={0.85} style={[{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 26, backgroundColor: C.panel, borderWidth: 1, borderColor: C.glassLine }, fx.hero(), fx.shadow(0.7)]}>
+        <View style={[{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }, fx.accent(), fx.glow()]}><Text style={{ fontSize: 20 }}>✨</Text></View><View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "900" }}>Tell Sakuna what to do</Text>
           <Muted small>“Drank 500 ml water; add milk to my buy list and remind me to call Amma at 6pm”</Muted></View></TouchableOpacity>
       <MicButton size={52} onError={onError} onText={spoken => { if (spoken.trim()) { askAssistant(spoken); onOpen("Assistant"); } }}/>
     </View>
-    <TouchableOpacity onPress={() => onOpen("HQ")} activeOpacity={0.85} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 18, backgroundColor: "#1a237e" }}>
-      <Text style={{ fontSize: 22 }}>🏢</Text><View style={{ flex: 1 }}><Text style={{ color: "#fff", fontWeight: "900" }}>Enter Sakuna HQ</Text>
+    <TouchableOpacity onPress={() => onOpen("HQ")} activeOpacity={0.85} style={[{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 26, backgroundColor: "#1a237e" },
+      { backgroundImage: "linear-gradient(135deg, #5c6bc0 0%, #303f9f 55%, #1a237e 100%)" } as object, fx.glow("#3f51b5")]}>
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 22 }}>🏢</Text></View><View style={{ flex: 1 }}><Text style={{ color: "#fff", fontWeight: "900" }}>Enter Sakuna HQ</Text>
         <Text style={{ color: "#c5cae9", fontSize: 12 }}>Your day, money and goals as a living 3D office</Text></View><Text style={{ color: "#fff", fontWeight: "900" }}>›</Text></TouchableOpacity>
     {pinnedBar}
     {edit ? <Card style={{ gap: 8 }}><Kicker>ARRANGE YOUR TODAY</Kicker>{order.map((k, i) => <Line key={k}>

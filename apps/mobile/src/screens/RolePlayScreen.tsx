@@ -36,7 +36,7 @@ export function RolePlayScreen({ api, onError }: { api: Api; onError: (m: string
           <Muted>{s.scenario.setup}</Muted>
           <Muted small>{`You're scored on: ${(s.rubric as string[]).join(" · ")}`}</Muted></Card>
         {(s.messages as Row[]).map((m, i) => <View key={i} style={{ alignSelf: m.role === "user" ? "flex-end" : "flex-start", maxWidth: "86%",
-          backgroundColor: m.role === "user" ? C.greenSoft : C.panel2, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: m.role === "user" ? "#2a6b4a" : C.line }}>
+          backgroundColor: m.role === "user" ? C.greenSoft : C.panel2, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: m.role === "user" ? C.glassLine : C.line }}>
           <Text style={{ color: C.text, lineHeight: 21 }}>{m.text}</Text></View>)}
         {result && <Card accent>
           <View style={{ alignItems: "center" }}><Ring value={result.score} size={100} color={tone(result.score)} label={`${result.score}`} sub="SCORE"/></View>
