@@ -1,0 +1,4 @@
+# Python packages for the backend Vercel project (api/index.py = the API + the MCP server in one function).
+# Read straight from the services' own lists so this can never fall behind them.
+-r backend/requirements.txt
+-r mcp-service/requirements.txt

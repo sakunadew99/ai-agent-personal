@@ -1,0 +1,54 @@
+name: Migrate database
+
+# Applies Alembic migrations to the production database (Supabase). Needed when the API runs on Vercel, which
+# (unlike the Render/VM images) does not run migrations when it starts.
+# Runs by itself when a new migration is pushed to main, and by hand: Actions -> Migrate database -> Run workflow.
+#
+# Setup once: GitHub -> Settings -> Secrets and variables -> Actions -> New repository secret
+#   MIGRATE_DATABASE_URL = the same DATABASE_URL as the API (Supabase Session pooler, port 5432, or direct).
+# Migrations are expand-only (backend/CLAUDE.md), so running them while the old code is live is safe.
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/alembic/versions/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install
+        run: pip install -q -r backend/requirements.txt
+      - name: alembic upgrade head
+        working-directory: backend
+        env:
+          RAW_URL: ${{ secrets.MIGRATE_DATABASE_URL }}
+          ENVIRONMENT: production
+        run: |
+          if [ -z "$RAW_URL" ]; then
+            echo "::warning::MIGRATE_DATABASE_URL is not set (Settings -> Secrets -> Actions); nothing was migrated."
+            exit 0
+          fi
+          # Supabase shows postgresql://...; the API uses the psycopg 3 driver.
+          case "$RAW_URL" in
+            postgresql+psycopg://*) DATABASE_URL="$RAW_URL" ;;
+            postgres://*) DATABASE_URL="postgresql+psycopg://${RAW_URL#postgres://}" ;;
+            postgresql://*) DATABASE_URL="postgresql+psycopg://${RAW_URL#postgresql://}" ;;
+            *) echo "::error::MIGRATE_DATABASE_URL must start with postgresql://"; exit 1 ;;
+          esac
+          export DATABASE_URL
+          alembic current
+          alembic upgrade head
+          alembic current
