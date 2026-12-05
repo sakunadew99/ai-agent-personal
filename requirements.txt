@@ -1,4 +1,21 @@
-# Python packages for the backend Vercel project (api/index.py = the API + the MCP server in one function).
-# Read straight from the services' own lists so this can never fall behind them.
--r backend/requirements.txt
--r mcp-service/requirements.txt
+# Python packages for the backend Vercel project (index.py at the repo root = the API + the MCP server in one function).
+# Vercel can't read "-r" includes, so this is the union of backend/requirements.txt (minus test tools) and
+# mcp-service/requirements.txt. backend/tests/test_vercel_requirements.py fails if it falls behind them.
+fastapi>=0.115
+uvicorn[standard]>=0.34
+sqlalchemy>=2.0.40
+alembic>=1.14
+psycopg[binary]>=3.2
+pgvector>=0.3.6
+pydantic>=2.10
+pydantic-settings>=2.7
+PyJWT>=2.10
+cryptography>=44.0
+bcrypt>=4.2
+httpx>=0.28
+defusedxml>=0.7.1
+openpyxl>=3.1
+email-validator>=2.2
+python-multipart>=0.0.18
+pypdf>=5.0
+mcp>=2.0.0,<3.0.0

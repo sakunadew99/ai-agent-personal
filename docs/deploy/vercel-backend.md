@@ -1,6 +1,6 @@
 # Backend on Vercel (free, no card), next to Supabase in Mumbai
 
-The API and the MCP server run as one Python function (`api/index.py`) in **Mumbai (`bom1`)**, the same city as the
+The API and the MCP server run as one Python function (`index.py` at the repo root) in **Mumbai (`bom1`)**, the same city as the
 Supabase database. That's much faster than Render's free plan (0.1 CPU, Singapore). The website stays in its own
 Vercel project (Root Directory `apps/web`).
 
@@ -10,13 +10,13 @@ Vercel project (Root Directory `apps/web`).
 - The first request after a few idle minutes takes about 2–5 s.
 - If a month's limit were ever used up, the project pauses until the next month.
 
-Files: `vercel.json` (region, time limit, files to include), `requirements.txt` (reads the backend's and MCP's own
-lists), `api/index.py` (entrypoint), `.github/workflows/db-migrate.yml` (database migrations: Vercel doesn't run them).
+Files: `vercel.json` (region, time limit, files to include), `requirements.txt` (the backend's and MCP's own
+lists, kept in sync by a test), `index.py` at the repo root (entrypoint: Vercel's Python preset finds `app` there and sends every request to it), `.github/workflows/db-migrate.yml` (database migrations: Vercel doesn't run them).
 
 ## 1. Create the project (5 min)
 1. Go to **vercel.com**, sign in with **GitHub**, and choose the free **Hobby** plan.
 2. **Add New → Project → Import** `ai-agent-personal`.
-3. **Project Name:** `sakuna-api`. **Framework Preset:** `Other`. **Root Directory:** leave it as the repository root (`./`). Don't choose `apps/web`; that's the website project.
+3. Vercel lists the apps it found ("Services"). On the **`sakuna-api` · Python · `/`** row click **Import single project**. Then: **Project Name** `sakuna-api`, **Root Directory** `./`, **Application Preset** **Python** (not "Services"). Build Command stays *None*.
 4. Leave the Build settings empty. Don't deploy yet: open **Environment Variables** first (step 2).
 
 ## 2. Environment variables (copy from Render)

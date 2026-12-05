@@ -1,13 +1,13 @@
-"""Vercel entrypoint: the Sakuna API and the MCP server (/mcp) as one Python function.
+"""Vercel entrypoint for the backend project (Application Preset "Python", Root Directory = repository root).
 
-Used only by the *backend* Vercel project (Root Directory = repository root). The web frontend is a
-separate Vercel project with Root Directory = apps/web.
+Vercel finds `app` in this root-level index.py and sends every request to it, with its original path: the Sakuna API,
+plus the MCP server at /mcp. The website is a separate Vercel project (Root Directory = apps/web).
 """
 import os
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "backend"))        # the backend package is named "app"
 sys.path.insert(0, str(ROOT / "infra" / "render"))
 
