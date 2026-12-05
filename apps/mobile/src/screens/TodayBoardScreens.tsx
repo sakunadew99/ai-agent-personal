@@ -37,15 +37,15 @@ function Pop({ show }: { show: number }) {
 }
 
 /** Today (the Home tab): brief, ring, hours to fill, sleep & water, affirmation, top task, habits, stacking, week, more. Cards can be reordered or hidden. */
-export function TodayScreen({ api, onError, onNotice, onOpen, extra, pinnedBar, onMore }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void; onOpen: (t: string) => void;
-  extra?: React.ReactNode; pinnedBar?: React.ReactNode; onMore?: () => void }) {
+export function TodayScreen({ api, onError, onNotice, onOpen, pinnedBar }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void; onOpen: (t: string) => void;
+  pinnedBar?: React.ReactNode }) {
   const hour = new Date().getHours();
   const briefKind = hour < 12 ? "morning" : hour >= 19 ? "night" : null;
   // Starts from the last answer saved on this phone (shown at once), then refreshes with ONE request.
   const saved = useRef(peekToday()).current;
   const [t, setT] = useState<Row | null>(saved?.today ?? null); const [rv, setRv] = useState<Row | null>(saved?.week ?? null); const [cons, setCons] = useState<Row | null>(saved?.consistency ?? null); const [pop, setPop] = useState(0);
   const [prefs, setPrefs] = useState<Row | null>(saved?.prefs ?? null); const [brief, setBrief] = useState<Row | null>(saved?.brief?.kind === briefKind ? saved?.brief : null);
-  const [goals, setGoals] = useState<Row | null>(saved?.goals ?? null); const [money, setMoney] = useState<Row | null>(saved?.money ?? null); const [edit, setEdit] = useState(false); const [more, setMore] = useState(false);
+  const [goals, setGoals] = useState<Row | null>(saved?.goals ?? null); const [money, setMoney] = useState<Row | null>(saved?.money ?? null); const [edit, setEdit] = useState(false);
   const [sync, setSync] = useState<"" | "updating" | "offline">(saved ? "updating" : "");
   const hasData = useRef(!!saved); hasData.current = hasData.current || !!t;
   const load = useCallback(() => {
@@ -73,11 +73,11 @@ export function TodayScreen({ api, onError, onNotice, onOpen, extra, pinnedBar, 
     <Muted small>Building your day… (the first time can take a few seconds; after that Today opens instantly)</Muted></Screen>;
   const totals = t.totals as Record<string, number>;
   const legend = Object.entries(totals).filter(([k, v]) => v > 0 && k !== "future").sort((a, b) => b[1] - a[1]);
-  const order: string[] = prefs?.cards || ["brief", "goals", "money", "tasks", "next_event", "ring", "gaps", "sleep_water", "affirmation", "inbox", "top_task", "habits", "stacking", "week", "more"];
+  const order: string[] = prefs?.cards || ["brief", "goals", "money", "tasks", "next_event", "ring", "gaps", "sleep_water", "affirmation", "inbox", "top_task", "habits", "stacking", "week"];
   const hidden: string[] = prefs?.hidden_cards || [];
   const CARD_NAME: Record<string, string> = { brief: "Morning / night brief", goals: "Daily goals", money: "Money plan", tasks: "Today's tasks", next_event: "Next event (Google Calendar)",
     inbox: "Gmail inbox", ring: "24-hour ring", gaps: "Hours to fill in", sleep_water: "Sleep & water", affirmation: "Affirmation",
-    top_task: "Most important task", habits: "Habits", stacking: "Habit stacking", week: "This week", more: "More for today" };
+    top_task: "Most important task", habits: "Habits", stacking: "Habit stacking", week: "This week" };
   const move = (k: string, d: number) => { const o = [...order]; const i = o.indexOf(k); const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; savePrefs({ cards: o }); };
   const toggle = (k: string) => savePrefs({ hidden_cards: hidden.includes(k) ? hidden.filter(x => x !== k) : [...hidden, k] });
   const cards: Record<string, React.ReactNode> = {
@@ -142,9 +142,6 @@ export function TodayScreen({ api, onError, onNotice, onOpen, extra, pinnedBar, 
       <Text style={{ color: C.text, fontWeight: "800" }}>{`One change for next week: ${rv.one_change}`}</Text>
       <Btn kind="outline" title="▶ Play my week story" onPress={() => setStory(true)}/>
       {story && <WeekStory rv={rv} onClose={() => setStory(false)}/>}</Card>,
-    more: extra ? <View style={{ gap: 10 }}><TouchableOpacity onPress={() => { if (!more) onMore?.(); setMore(m => !m); }}><Card style={{ flexDirection: "row", alignItems: "center" }}>
-      <Text style={{ color: C.text, fontWeight: "900", flex: 1 }}>🧰 More for today: rituals, coach, compass</Text><Text style={{ color: C.muted }}>{more ? "▴" : "▾"}</Text></Card></TouchableOpacity>
-      {more && extra}</View> : null,
   };
   return <Screen onRefresh={load}>
     <Line><Text style={{ color: C.muted, fontSize: 14, fontWeight: "700", flex: 1 }}>{`📅 ${new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}`}</Text>
@@ -211,7 +208,7 @@ export function BoardScreen({ api, onError, onNotice, onOpen, top }: { api: Api;
       <Text style={{ color: h.status === "done" ? C.green : h.status === "todo" ? C.muted : C.amber, fontSize: 13 }}>{h.nudge}</Text></Card>)
       : <Empty>No habits yet. Add them in My life.</Empty>}
       {(cons.tips as string[]).map(x => <Muted key={x} small>{`💡 ${x}`}</Muted>)}</>}
-    {tab === "goals" && prog && <>{(prog.goals as Row[]).length ? (prog.goals as Row[]).map(g => <TouchableOpacity key={g.id} onPress={() => onOpen("Ask")}><Card style={{ gap: 6 }}>
+    {tab === "goals" && prog && <>{(prog.goals as Row[]).length ? (prog.goals as Row[]).map(g => <TouchableOpacity key={g.id} onPress={() => onOpen("Dreams")}><Card style={{ gap: 6 }}>
       <Line><Text style={{ color: C.text, fontWeight: "800", flex: 1 }}>{g.title}</Text><Text style={{ color: C.muted, fontSize: 11 }}>{String(g.priority).toUpperCase()}</Text></Line>
       <View style={{ height: 10, borderRadius: 5, backgroundColor: C.line }}><View style={{ width: `${g.progress_percent ?? 0}%`, height: 10, borderRadius: 5, backgroundColor: g.pace === "behind" ? C.amber : C.green }}/></View>
       <Muted small>{[g.progress_percent != null ? `${g.progress_percent}%` : "no % yet", g.pace ? String(g.pace).replace("_", " ") : null, g.days_left != null ? `${g.days_left} days left` : null, `${g.tasks_open} open tasks`].filter(Boolean).join(" · ")}</Muted>

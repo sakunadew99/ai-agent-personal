@@ -1,15 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { apiRequest as request, apiUpload, loadHome, clearScreenCache, flushQueue, loadQueue, loadScreenCache, loadServerUrl, peek, prefetchScreens, setAccessToken, setRefresher, type ApiRecord as Row } from "./src/api";
+import { KeyboardAvoidingView, Platform, SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { apiRequest as request, apiUpload, clearScreenCache, flushQueue, loadQueue, loadScreenCache, loadServerUrl, peek, peekToday, prefetchScreens, setAccessToken, setRefresher, type ApiRecord as Row } from "./src/api";
 import { clearSession, endSession, hasSession, onSessionExpired, refreshAccess, saveSession, storedUser } from "./src/session";
 import { LoginScreen, SplashScreen } from "./src/screens/LoginScreen";
 import { ChatScreen } from "./src/screens/ChatScreen";
-import { BrainCard } from "./src/screens/BrainCard";
-import { LifeScreen } from "./src/screens/LifeScreen";
 import { ApprovalsScreen, FinanceScreen, MemoryScreen } from "./src/screens/MoneyMemoryScreens";
 import { HealthScreen, ReviewScreen, type MoreTarget } from "./src/screens/HealthReviewScreens";
-import { ExploreScreen, GROUPS, HubTabs, hubOf, PinnedLaunch, QuickLaunch, rememberScreen } from "./src/screens/Explore";
-import { WeeklyHealthCard } from "./src/screens/WeeklyHealthCard";
+import { ExploreScreen, GROUPS, HubTabs, hubOf, PinnedLaunch, rememberScreen } from "./src/screens/Explore";
 import { notifyStockAlerts, syncMedicineReminders } from "./src/notify";
 import { CrashGuard, installCrashRecorder } from "./src/crash";
 import { KbScroll, useKeyboard } from "./src/keyboard";
@@ -20,18 +17,17 @@ import { JobsScreen, LearningScreen } from "./src/screens/LearningScreens";
 import { MoneyListsScreen, TimeCard } from "./src/screens/MoneyListsScreen";
 import { RewardsScreen } from "./src/screens/RewardsScreen";
 import { AiScreen, CommandCard } from "./src/screens/CommandAiScreens";
-import { CoachCardMobile, StudyScreen } from "./src/screens/StudyCoachScreens";
+import { StudyScreen } from "./src/screens/StudyCoachScreens";
 import { BalanceScreen, VaultScreen } from "./src/screens/BalanceVaultScreens";
 import { syncHabitReminders, syncReminders } from "./src/notify";
 import { FocusEngine } from "./src/screens/FocusEngine";
 import { ExamScreen } from "./src/screens/ExamScreens";
-import { AiTeamScreen, TeamTodayCard } from "./src/screens/AiTeamScreens";
+import { AiTeamScreen } from "./src/screens/AiTeamScreens";
 import { AboutYouScreen } from "./src/screens/AboutYouScreen";
 import { NewsScreen } from "./src/screens/NewsScreen";
 import { InvestScreen } from "./src/screens/InvestScreen";
-import { LifeCompass } from "./src/screens/LifeCompass";
 import { JournalScreen } from "./src/screens/JournalScreen";
-import { MonthRoutines, NowRoutineCard, PlanSwitch, TodayRoutines, WeekPlan, type PlanView } from "./src/screens/MyDayScreens";
+import { MonthRoutines, PlanSwitch, TodayRoutines, WeekPlan, type PlanView } from "./src/screens/MyDayScreens";
 import { InboxScreen, JobFinderScreen, PlanBoard, RadarScreen, RewardsGameScreen, SubscriptionsScreen, Switcher } from "./src/screens/LifeOs2Screens";
 import { BrainGymScreen, WatchScreen } from "./src/screens/LifeOs3Screens";
 import { VideosScreen } from "./src/screens/VideosScreen";
@@ -39,10 +35,9 @@ import { ScheduleScreen } from "./src/screens/ScheduleScreen";
 import { SpeakingScreen } from "./src/screens/SpeakingScreen";
 import { MedicinesScreen, SkillsScreen } from "./src/screens/WellbeingScreens";
 import { SkinScreen } from "./src/screens/SkinScreen";
-import { CoachTabs } from "./src/screens/CoachTabs";
-import { QuickAdd, RitualCard } from "./src/screens/Rituals";
+import { QuickAdd } from "./src/screens/Rituals";
 import { DrillScreen } from "./src/screens/DrillScreen";
-import { CompanionCard, DreamsScreen } from "./src/screens/DreamsScreen";
+import { DreamsScreen } from "./src/screens/DreamsScreen";
 import { RolePlayScreen } from "./src/screens/RolePlayScreen";
 import { WealthScreen } from "./src/screens/WealthScreen";
 import { RoadmapScreen } from "./src/screens/RoadmapScreen";
@@ -54,7 +49,6 @@ import { ResourceScreen } from "./src/screens/ResourceScreen";
 import { ReadingScreen } from "./src/screens/ReadingScreen";
 import { KegelScreen, NotesScreen } from "./src/screens/NotesKegel";
 import { DisciplineScreen } from "./src/screens/DisciplineScreen";
-import { AskScreen } from "./src/screens/AskScreen";
 import { EnglishScreen, FreelanceScreen, SportsScreen } from "./src/screens/PathwaysScreens";
 import { BodyScreen } from "./src/screens/BodyScreen";
 import { LearnFeedScreen } from "./src/screens/LearnFeedScreen";
@@ -72,15 +66,12 @@ import { subscribe as onThemeChange } from "./src/theme";
 import { DayTrackerScreen, GymScreen, LanguageScreen, ProgressScreen, uploadUsage } from "./src/screens/LifeOs4Screens";
 import { BrowserHost } from "./src/browser";
 import { LockGate } from "./src/lock";
-import { NudgeBanner, TodayPlanCard } from "./src/screens/SmartCards";
 import { autoSyncHealth } from "./src/health/autosync";
 import { AppState, Linking } from "react-native";
 import { quickActionOf, setQuickActions, updateWidget } from "./src/native";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { CHECKIN_ACTIONS } from "./src/notify";
-import { appendSpeech, MicButton } from "./src/voice";
-import { Hero, Ring, StatTile, TileRow, WeekDots } from "./src/charts";
 import { Avatar, C, fx, RoundBtn } from "./src/ui";
 
 type Tab = "Home" | "Plan" | "Capture" | "Focus" | "More";
@@ -107,14 +98,11 @@ function App() {
   const prefsRef = useRef<Row | null>(null); prefsRef.current = prefs;
   useEffect(() => onThemeChange(() => setThemeV(v => v + 1)), []);
   const [planView, setPlanView] = useState<PlanView>("day");
-  const [dashboard, setDashboard] = useState<Row>(() => peek("/dashboard") || {});
   const [plan, setPlan] = useState<Row>(() => peek("/planner/daily") || {});
-  const [finance, setFinance] = useState<Row>(() => peek("/finance/summary") || {});
-  const [health, setHealth] = useState<Row>(() => peek("/health/summary") || {});
-  const [life, setLife] = useState<Row>(() => peek("/life/overview") || {});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const lastBackground = useRef(0);   // when the background jobs last ran (see the AppState effect)
+  const lastBackground = useRef(0);
+  const [homeKey, setHomeKey] = useState(0);   // ↻ on Today reloads it   // when the background jobs last ran (see the AppState effect)
   const [busy, setBusy] = useState(false);
   const [sub, setSub] = useState<MoreTarget | null>(null);
   const [checkinHour, setCheckinHour] = useState<number | null>(null);
@@ -133,12 +121,7 @@ function App() {
     setError("");
     try {
       if (selected === "Home") {
-        // One request for all of Home (cards read their part from it). Older servers without /home: the four separate calls.
-        const home = await loadHome<Row>(currentToken).catch(() => null);
-        const [dash, money, activity, overview] = home ? [home["/dashboard"], home["/finance/summary"], home["/health/summary"], home["/life/overview"]]
-          : await Promise.all([request<Row>("/dashboard", currentToken), request<Row>("/finance/summary", currentToken), request<Row>("/health/summary", currentToken),
-            request<Row>("/life/overview", currentToken).catch(() => ({}))]);
-        setDashboard(dash || {}); setFinance(money || {}); setHealth(activity || {}); setLife(overview || {});
+        return;   // Today loads itself (one /today/bundle request); the old /home cards were removed
       } else if (selected === "Plan") {
         setPlan(await request<Row>("/planner/daily", currentToken));
       } else if (selected === "More") {
@@ -260,8 +243,8 @@ function App() {
     if (!(await hasSession())) { setBooting(false); return; }
     const saved = await storedUser();
     await loadScreenCache(String(saved.id || ""));
-    setDashboard(peek("/dashboard") || {}); setFinance(peek("/finance/summary") || {}); setHealth(peek("/health/summary") || {}); setPlan(peek("/planner/daily") || {});
-    const quick = !!peek("/dashboard");
+    setPlan(peek("/planner/daily") || {});
+    const quick = !!(peekToday() || peek("/dashboard"));
     if (quick) { setUser(saved); setWarm(true); setBooting(false); }      // show saved screens now; no waiting for a sleeping server
     const access = await refreshAccess();
     if (access) { setUser(saved); setToken(access); setWarm(false); setBooting(false); prefetchScreens(access); return; }
@@ -296,13 +279,12 @@ function App() {
   }
 
 
-  async function completeTask(id: string) {
-    try { await request(`/tasks/${id}/complete`, token, "PATCH"); await loadTab("Home"); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not update the task"); }
-  }
 
   /** Where a worker note or the "About you" change sends you. */
-  function openTarget(target: string) {
+  function openTarget(name: string) {
+    // Removed duplicate screens (Dec 2026) now open the screen that kept their job.
+    const target = ({ Life: "Board", Ask: "Assistant", Goals: "Dreams" } as Record<string, string>)[name] || name;
+    if (target === "Today" || target === "Home") { setTab("Home"); setSub(null); return; }
     if (target === "Plan") { setPlanView("day"); setTab("Plan"); setSub(null); }
     else if (target === "Focus") { setTab("Focus"); setSub(null); }
     else if (target === "Capture") { setTab("Capture"); setSub(null); }
@@ -312,7 +294,7 @@ function App() {
   async function signOut() {
     await endSession();
     clearScreenCache();
-    setToken(""); setWarm(false); setUser({}); setDashboard({}); setSub(null); setTab("Home"); setAuthNote("");
+    setToken(""); setWarm(false); setUser({}); setSub(null); setTab("Home"); setAuthNote("");
   }
 
   const firstName = String(user.full_name || "").split(" ")[0];
@@ -329,22 +311,13 @@ function App() {
         <Text style={styles.topTitle} numberOfLines={1}>{tab === "More" && sub ? SUB_TITLES[sub] : tab === "Home" ? (firstName ? `Hello, ${firstName}` : "Your day") : ({ Plan: "Plan", Capture: "Capture", Focus: "Focus", More: "Explore" } as Record<string, string>)[tab] || tab}</Text>
       </View>
       {!token && <Text style={{ color: C.muted, fontSize: 11 }}>connecting…</Text>}
-      {!(tab === "More" && sub) && <RoundBtn icon="↻" label="Refresh" onPress={() => void (token ? loadTab(tab) : restore())}/>}
+      {!(tab === "More" && sub) && <RoundBtn icon="↻" label="Refresh" onPress={() => { if (!token) void restore(); else if (tab === "Home") setHomeKey(k => k + 1); else void loadTab(tab); }}/>}
       {!(tab === "More" && sub === "Approvals") && <RoundBtn icon="🔔" label="Approvals" onPress={() => openTarget("Approvals")}/>}
     </View>
     {!!error && <Text style={styles.errorBox}>{error}</Text>}{!!notice && <TouchableOpacity onPress={() => setNotice("")}><Text style={styles.notice}>{notice}  ×</Text></TouchableOpacity>}
     <View style={[styles.screen, tab === "More" && sub === "Assistant" && keyboard === 0 && { marginBottom: 84 }]}>
-      {tab === "Home" && <TodayScreen api={api} onError={showError} onNotice={showNotice} onOpen={t => openTarget(t)} onMore={() => void loadTab("Home")}
-        pinnedBar={<PinnedLaunch pinned={(prefs?.pinned as string[]) || []} open={t => openTarget(t)}/>}
-        extra={<HomeScreen name={String(user.full_name || "").split(" ")[0]} life={life} dashboard={dashboard} finance={finance} health={health} onOpen={openTarget} onComplete={completeTask} onOpenPlan={() => setTab("Plan")}
-        quick={<QuickLaunch open={openTarget} onSearch={() => { setTab("More"); setSub(null); }}/>}
-        top={<><RitualCard api={api} onError={showError} onNotice={showNotice}/><CompanionCard api={api} onOpen={openTarget}/><NudgeBanner api={api} onOpen={openTarget}/><TodayPlanCard api={api} onOpen={openTarget}/>
-        <NowRoutineCard api={api} onOpen={() => { setPlanView("day"); setTab("Plan"); }}/><WeeklyHealthCard api={api} onOpen={() => openTarget("Health")}/></>}
-        extra={<CoachTabs tabs={[
-          { key: "team", label: "🤖 AI team", node: <TeamTodayCard api={api} onError={showError} onNotice={showNotice} onOpen={openTarget}/> },
-          { key: "coach", label: "💬 Coach", node: <CoachCardMobile api={api} onError={showError}/> },
-          { key: "compass", label: "🧭 Compass", node: <LifeCompass api={api} onError={showError} onNotice={showNotice} onOpen={openTarget}/> },
-          { key: "brain", label: "🧠 Brain", node: <BrainCard api={api}/> }]}/>}/>}/>}
+      {tab === "Home" && <TodayScreen key={`home-${homeKey}`} api={api} onError={showError} onNotice={showNotice} onOpen={t => openTarget(t)}
+        pinnedBar={<PinnedLaunch pinned={(prefs?.pinned as string[]) || []} open={t => openTarget(t)}/>}/>}
       {tab === "Plan" && planView === "day" && <PlanScreen plan={plan} busy={busy} generate={generatePlan}
         top={<><PlanSwitch value={planView} onChange={setPlanView}/><CalendarDay api={api} onOpen={openTarget}/><TodayRoutines api={api} onError={showError} onNotice={showNotice}/><Text style={styles.sectionTitle}>Time plan</Text></>}
         extra={<TimeCard api={api}/>}/>}
@@ -364,7 +337,6 @@ function App() {
           void api<Row>("/settings/prefs", "PATCH", { pinned: next }).then(r => { setPrefs(r); showNotice(cur.includes(k) ? "Unpinned" : "📌 Pinned to Today"); }).catch(e => showError(e instanceof Error ? e.message : "Could not pin")); }}/>}
       {tab === "More" && sub && sub !== "Reels" && <HubTabs current={sub} open={t => setSub(t)}/>}
       {tab === "More" && sub === "Assistant" && <ChatScreen api={api}/>}
-      {tab === "More" && sub === "Life" && <LifeScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && (sub === "Learning" || sub === "Exams" || sub === "Speak") && <Switcher key={sub} initial={sub === "Exams" ? "exams" : sub === "Speak" ? "speak" : "lang"} options={["lang", "say", "study", "speak", "exams", "radar", "progress"] as const} labels={{ lang: "🗣 Lang", say: "🎯 Say it", study: "🎓 Cards", speak: "🎙 Speak", exams: "📝 Exams", radar: "📡 Radar", progress: "📈 Track" }} render={v => v === "say" ? <DrillScreen api={api} onError={showError}/> : v === "exams" ? <ExamScreen api={api} onError={showError} onNotice={showNotice}/> : v === "speak" ? <SpeakingScreen api={api} upload={(path, file, fields) => apiUpload<Row>(path, token, file, fields)} onError={showError} onNotice={showNotice}/> : v === "radar" ? <RadarScreen api={api} onError={showError} onNotice={showNotice}/> : v === "lang" ? <LanguageScreen api={api} onError={showError} onNotice={showNotice}/> : v === "progress" ? <ProgressScreen api={api} onError={showError} onNotice={showNotice}/> : <LearningScreen api={api} onError={showError} onNotice={showNotice}/>}/>}
       {tab === "More" && sub === "Jobs" && <Switcher options={["find", "track"] as const} labels={{ find: "🔎 Find jobs", track: "📋 My tracker" }} render={v => v === "find" ? <JobFinderScreen api={api} onError={showError} onNotice={showNotice}/> : <JobsScreen api={api} onError={showError} onNotice={showNotice}/>}/>}
       {tab === "More" && sub === "Balance" && <BalanceScreen api={api} onError={showError} onNotice={showNotice}/>}
@@ -389,7 +361,6 @@ function App() {
       {tab === "More" && sub === "Notes" && <NotesScreen api={api} onError={showError}/>}
       {tab === "More" && sub === "Kegel" && <KegelScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Discipline" && <DisciplineScreen api={api} onError={showError} onNotice={showNotice}/>}
-      {tab === "More" && sub === "Ask" && <AskScreen api={api} onError={showError} onNotice={showNotice} onOpenApprovals={() => setSub("Approvals")}/>}
       {tab === "More" && sub === "Sports" && <SportsScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Body" && <BodyScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "LearnFeed" && <LearnFeedScreen api={api} onError={showError} onNotice={showNotice} onOpenReels={() => setSub("Reels")}/>}
@@ -398,8 +369,7 @@ function App() {
       {tab === "More" && sub === "Sleep" && <SleepScreen api={api} onError={showError}/>}
       {tab === "More" && sub === "Water" && <WaterScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Appearance" && <AppearanceScreen/>}
-      {tab === "More" && sub === "Today" && <TodayScreen api={api} onError={showError} onNotice={showNotice} onOpen={t => setSub(t as MoreTarget)}/>}
-      {tab === "More" && sub === "Board" && <BoardScreen api={api} onError={showError} onNotice={showNotice} onOpen={t => setSub(t as MoreTarget)}/>}
+      {tab === "More" && sub === "Board" && <BoardScreen api={api} onError={showError} onNotice={showNotice} onOpen={t => openTarget(t)}/>}
       {tab === "More" && sub === "Mindset" && <MindsetScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "English" && <EnglishScreen api={api} onError={showError}/>}
       {tab === "More" && sub === "Freelance" && <FreelanceScreen api={api} onError={showError} onNotice={showNotice}/>}
@@ -435,40 +405,6 @@ function App() {
     })}</View></View>}
     {quick && <QuickAdd api={api} onClose={() => setQuick(false)} onOpen={openTarget} onNotice={showNotice} onError={showError}/>}
   </KeyboardAvoidingView></SafeAreaView></LockGate>;
-}
-
-function HomeScreen({ name, life, dashboard, finance, health, onComplete, onOpenPlan, onOpen, top, quick, extra }: { name: string; life: Row; dashboard: Row; finance: Row; health: Row; onComplete: (id: string) => void; onOpenPlan: () => void; onOpen: (target: string) => void; top?: React.ReactNode; quick?: React.ReactNode; extra?: React.ReactNode }) {
-  const [more, setMore] = useState(false);
-  const tasks: Row[] = Array.isArray(dashboard.tasks) ? dashboard.tasks : [];
-  const goals: Row[] = Array.isArray(dashboard.goals) ? dashboard.goals : [];
-  const steps = (Array.isArray(health.records) ? health.records : []).find((record: Row) => record.metric === "steps");
-  const habits: Row[] = Array.isArray(life.habits) ? life.habits : [];
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const short = (n: number) => Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : Math.abs(n) >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(Math.round(n));
-  const PRIORITY: Record<string, string> = { high: C.red, medium: C.amber, low: C.green };
-  return <KbScroll contentContainerStyle={[styles.scroll, { gap: 12 }]}>
-    <Hero kicker={new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }).toUpperCase()} title={`${greet},`} accent={name ? `${name}.` : ""}
-      sub={life.tasks ? `${life.tasks.due_today ?? 0} due today · ${life.tasks.done_this_week ?? 0} done this week${life.tasks.overdue ? ` · ${life.tasks.overdue} overdue` : ""}` : "Let's build momentum today."}
-      right={<Ring value={Number(life.score ?? 0)} size={96} label={`${life.score ?? "—"}`} sub="DAY SCORE"/>}/>
-    {quick}
-    <TileRow>
-      <StatTile label="Tasks" icon="☑" tone="green" value={`${tasks.length}`} hint="open today" onPress={onOpenPlan}/>
-      <StatTile label="Goals" icon="🎯" tone="violet" value={`${goals.length}`} hint="active" onPress={() => onOpen("Life")}/>
-    </TileRow>
-    <TileRow>
-      <StatTile label="Net worth" icon="💰" tone="blue" value={short(Number(finance.net_worth || 0))} hint={finance.currency || "USD"} onPress={() => onOpen("Money")}/>
-      <StatTile label="Steps" icon="👟" tone="amber" value={steps ? Number(steps.value).toLocaleString() : "—"} hint="latest sync"/>
-    </TileRow>
-    {top}
-    {habits.length > 0 && <View style={styles.card}><View style={styles.headingRow}><Text style={styles.kicker}>WEEKLY HABITS</Text><TouchableOpacity onPress={() => onOpen("Life")}><Text style={styles.linkSmall}>Open →</Text></TouchableOpacity></View>
-      <WeekDots today={Number(life.weekday ?? 0)} rows={habits.slice(0, 5).map(h => ({ label: h.name, done: h.week as boolean[] }))}/></View>}
-    <View style={styles.headingRow}><Text style={styles.sectionTitle}>Today’s priorities</Text><TouchableOpacity onPress={onOpenPlan}><Text style={styles.linkSmall}>Daily plan →</Text></TouchableOpacity></View>
-    {tasks.length ? tasks.map(task => <View key={task.id} style={styles.task}><TouchableOpacity style={styles.check} onPress={() => onComplete(task.id)}><Text style={styles.checkText}>✓</Text></TouchableOpacity><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{task.title}</Text><Text style={styles.muted}>{task.due_at ? new Date(task.due_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "any time"}</Text></View><View style={[styles.prio, { borderColor: PRIORITY[task.priority] || C.muted }]}><Text style={[styles.prioText, { color: PRIORITY[task.priority] || C.muted }]}>{task.priority}</Text></View></View>) : <Text style={styles.empty}>Nothing on your task list. Add tasks in My life or use Capture.</Text>}
-    {extra && <TouchableOpacity onPress={() => setMore(m => !m)} style={styles.moreToggle}><Text style={styles.moreToggleText}>{more ? "Hide coach ▲" : "✨ Today's coach ▼"}</Text></TouchableOpacity>}
-    {more && extra}
-    <Text style={styles.disclaimer}>Health and finance values show recorded data only. Sakuna does not provide medical or guaranteed financial advice.</Text>
-  </KbScroll>;
 }
 
 function PlanScreen({ plan, busy, generate, extra, top }: { plan: Row; busy: boolean; generate: () => void; extra?: React.ReactNode; top?: React.ReactNode }) {

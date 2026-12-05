@@ -13,16 +13,13 @@ type Group = { name: string; emoji: string; color: string; hint?: string; items:
 
 export const GROUPS: Group[] = [
   { name: "Today & plan", emoji: "🌞", color: "#00c853", hint: "Your day, plan, schedule and reviews", items: [
-    { key: "Today", icon: "⭕", title: "Today", hint: "24-hour ring, sleep, water, habits, top task", words: "today day ring timeline clock schedule hours sleep water habits week review" },
     { key: "Board", icon: "🗂", title: "Life board", hint: "Tasks Now/Next/Later, habit strength, goals", words: "board tasks todo to-do habits goals kanban now next later lists strength" },
     { key: "Day", icon: "⏱", title: "Day tracker", hint: "Hour by hour report", words: "time hours check-in" },
     { key: "Schedule", icon: "⏰", title: "My schedule", hint: "Office, gym, sleep times", words: "office work time gym time wake sleep routine shift hours" },
     { key: "Review", icon: "🗓", title: "Review", hint: "Weekly review & about you", words: "week insights patterns about you reflect" },
-    { key: "Life", icon: "🎯", title: "My life", hint: "Tasks, goals, habits", words: "todo goals habits" },
     { key: "Balance", icon: "☀️", title: "Life balance", hint: "Target vs actual", words: "areas wheel" },
     { key: "HQ", icon: "🏢", title: "Sakuna HQ (3D office)", hint: "Your whole life as a living 3D office + dashboard", words: "hq office 3d world dashboard building rooms game" },
     { key: "Roadmap", icon: "🧭", title: "Life roadmap", hint: "Your plan, checked daily; weekly, monthly, yearly reports", words: "roadmap plan life goals future progress report review monitor month year upgrade" },
-    { key: "Ask", icon: "💬", title: "Ask Sakuna", hint: "Today, top task, week, neglected, next", words: "ask question today important priority focus next week progress neglect plan check overdue what should i do" },
   ] },
   { name: "Body", emoji: "💪", color: C.green, hint: "Health, gym, food, sleep, water and care", items: [
     { key: "Health", icon: "❤️", title: "Health & Mi Band", hint: "Steps, sleep, heart rate", words: "mi fitness steps sleep heart health connect" },
