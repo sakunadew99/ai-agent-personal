@@ -14,7 +14,9 @@ x-app: &app
 
 services:
   db:
-    image: pgvector/pgvector:pg16
+    # Postgres 17 so a copy from Supabase (15, 16 or 17) restores cleanly (infra/scripts/move-from-supabase.sh).
+    # Already running 16 with data? Keep pg16 here: a major version needs a dump/restore, not just a new image.
+    image: pgvector/pgvector:pg17
     restart: unless-stopped
     logging: *logging
     env_file: .env

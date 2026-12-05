@@ -7,7 +7,10 @@ nightly off-box backups, a tested restore, and the APK on your phone.
 fully free (the app falls back to rules), or set a key and a provider spending limit. A domain costs about $10/year; a
 free dynamic-DNS subdomain also works (not verified here, see step 4).
 
-> Free-tier facts were last checked 12–14 Nov 2026 and change often. Recheck the Oracle, GitHub and Expo pricing
+> **Moving from Render + Supabase?** Follow the steps in order. Step 6 copies your existing data before the first deploy.
+> The quick checklist is at the end ("Moving from Render").
+>
+> Free-tier facts were last checked 5 Dec 2026 and change often. Recheck the Oracle, GitHub and Expo pricing
 > pages before you rely on a number. Console menu names below may differ slightly from what you see.
 
 | # | Step | Time | Done when |
@@ -18,7 +21,7 @@ free dynamic-DNS subdomain also works (not verified here, see step 4).
 | 3 | Open ports 80/443 (cloud + VM firewall) | 10 min | Both layers allow 80/443 |
 | 4 | Domain → VM IP | 10 min | `nslookup <domain>` returns your IP |
 | 5 | Bootstrap the server | 10 min | `docker compose version` works for user `deploy` |
-| 6 | Secrets + first manual deploy | 15 min | `https://<domain>/api/v1/health` → `ok` |
+| 6 | Secrets, copy your Supabase data, first manual deploy | 20 min | `https://<domain>/api/v1/health` → `ok` |
 | 7 | GitHub auto-deploy | 15 min | Merging to `main` deploys by itself |
 | 8 | Off-box backups + restore drill | 30 min | A restore into a scratch DB shows your rows |
 | 9 | APK on your phone | 30 min | Phone logs in over HTTPS |
@@ -46,9 +49,12 @@ gh repo create sakuna-ai --private --source . --push      # or create it on gith
 
 ## 1. Oracle account
 
-1. Sign up at oracle.com/cloud/free. A card is needed for verification.
-2. **Home region is permanent.** Pick one close to you that offers Ampere A1 (for Sri Lanka, Singapore or Mumbai are
-   common choices). Capacity varies by region and time.
+1. Sign up at oracle.com/cloud/free. A card is needed for verification (a small hold is reversed). Use your real name
+   and address exactly as on the card: 2026 reports mention sign-ups being rejected, and retrying with mismatched details
+   makes it worse.
+2. **Home region is permanent** and Always Free VMs can only be made there. For Sri Lanka pick **India South (Hyderabad)**
+   or **India West (Mumbai)**: about 30–40 ms away. Your database moves onto the VM, so Supabase's region stops mattering.
+   Capacity varies by region and time.
 3. Billing & Cost Management → **Budgets** → create a budget of **1 USD** with an alert email at 100%.
    You are told immediately if anything starts costing money.
 
@@ -64,6 +70,9 @@ Console → **Compute → Instances → Create instance**
 | Networking | Create new VCN + public subnet (defaults are fine); *Assign a public IPv4 address* |
 | SSH keys | Paste your public key (create one in WSL with `ssh-keygen -t ed25519`, then `cat ~/.ssh/id_ed25519.pub`) |
 | Boot volume | 50–100 GB (stay inside the 200 GB free block-storage total) |
+
+**Slider stuck at 1 OCPU / 6 GB?** A 2026 report says a new Free Tier account's console only offered 1 OCPU / 6 GB.
+Create it at that size; Sakuna runs fine on it. Later use *Edit → Change shape* to go to 2 / 12.
 
 **"Out of capacity"?** Try another availability domain (AD-1/2/3) in the same form, try 1 OCPU / 6 GB and resize later,
 or retry at another time of day for a few days. You cannot change region. The free-only last resort is two
@@ -140,16 +149,53 @@ Fill at least:
 | `CORS_ORIGINS` | `https://sakuna.example.com` |
 | `OPENAI_API_KEY` | empty = free mode; set it only with a provider spending limit |
 
+**Moving from Render?** Copy these from Render → sakuna-api → *Environment* as well:
+
+| Variable | Why |
+|---|---|
+| `OPENAI_API_KEY` | Your assistant model |
+| `TOKEN_ENCRYPTION_KEY` | **Must be the same value**, or the saved Gmail/Drive/Calendar connection can't be read |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Google sign-in for Gmail/Drive/Calendar |
+| `HF_TOKEN` | If you set one |
+| `REGISTRATION_OPEN` | `false` (only you use it) |
+
+`CORS_ORIGINS` also needs your Vercel address if you keep the website there.
+
 ```bash
 chmod 600 .env
 echo '<read-only GHCR token>' | docker login ghcr.io -u <github-user> --password-stdin
+```
+
+**Already using Sakuna? Copy your data from Supabase now, before the first deploy.** The first deploy creates empty
+tables, and the copy refuses to run over existing tables. Supabase is only read, so it stays as your backup.
+
+1. In Supabase, go to **Connect → Session pooler** (port **5432**, not 6543) and copy the URI with your database password filled in.
+2. Run:
+
+```bash
+OLD_DATABASE_URL='postgresql://postgres.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres' \
+  bash scripts/move-from-supabase.sh
+```
+
+What it does:
+1. Starts only the database.
+2. Puts pgvector in the same schema Supabase uses.
+3. Dumps your tables with a Postgres 17 client and restores them.
+4. Prints row counts (Supabase → VM) for users, tasks, expenses, income, habits, journal and notes.
+
+Then delete the dump file it tells you about.
+
+**First deploy:**
+
+```bash
 ./deploy.sh <commit-sha-from-step-0>
 ```
 
 `deploy.sh` backs up the database, pulls the images for that SHA, runs `alembic upgrade head`, starts everything,
 waits for the API health check, records the release in `releases.log`, and checks `https://<domain>/api/v1/health`.
 
-Test in your browser: `https://sakuna.example.com` shows the sign-in page with a valid padlock; register your account.
+Test in your browser: `https://sakuna.example.com` shows the sign-in page with a valid padlock. Sign in with your
+existing account (if you copied your data), or register.
 If TLS fails: `docker compose -f docker-compose.prod.yml logs caddy` (DNS not pointing at the VM, or port 80 closed,
 are the usual causes).
 
@@ -217,12 +263,17 @@ The release build must call `https://<your-domain>` (Android blocks plain HTTP; 
   then `base64 -w0 sakuna.keystore`. **Back up the keystore and passwords outside the repo.** Losing them means
   uninstalling and losing local app data.
 
+**Already have the app?** You don't need a new APK. The app signs you out when the old server's login stops working;
+otherwise use Settings → Sign out. On the sign-in screen, tap **Server · … · Change**, enter `https://<your-domain>` and sign in.
+
 Install: download the APK on the phone (or `adb install app.apk`), allow *Install unknown apps* for that one app,
 choose *Install anyway* if Play Protect warns. Then do the Health Connect checklist in `docs/mobile-health-connect.md`.
 
 ## 10. Keep it alive
 
-**Idle reclaim.** Oracle may reclaim an Always Free VM that stays under ~20% CPU, network and memory for 7 days. A
+**Idle reclaim.** Oracle's docs (checked 5 Dec 2026) count an Always Free VM as idle when its 95th-percentile CPU use
+stays under 20% for 7 days. You get an email about a week before it's stopped. A stopped VM can be started again if
+the shape is still available, and your disk survives. Older wording also mentions network and memory. A
 personal app idles that low. I did **not** find a confirmed fix. Reports say upgrading the account to pay-as-you-go
 (while staying inside free limits, with the 1 USD budget alert in place) avoids reclamation; verify this in Oracle's
 current docs before relying on it. Burning CPU on purpose to look busy is wasteful and may break the terms. Treat
@@ -237,6 +288,17 @@ month (put it in your calendar, or have Sakuna remind you).
 
 **Monthly 15-minute check:** `df -h` (disk under 70%), `docker system df`, `cat /opt/sakuna/releases.log`,
 latest backup present off-box, restore drill (step 8), Oracle login.
+
+## Moving from Render (checklist)
+
+1. Steps 1–5. Then step 6 with the Render values and **the Supabase copy before `deploy.sh`**.
+2. `https://<domain>/api/v1/health` shows `ok`, and signing in on the website or phone shows your own data.
+3. **Phone:** change the server address on the sign-in screen (step 9).
+4. **Website (Vercel):** set `API_INTERNAL_URL` = `https://<domain>`, then redeploy. Or serve the web from the VM
+   (it's in `docker-compose.prod.yml`) and point your domain there.
+5. **GitHub → Actions → Worker tick → ⋯ → Disable workflow.** The VM's `worker` container sends reminders now.
+6. After a few good days: suspend the Render service. Keep Supabase (free) as a backup until you've done one restore
+   drill (step 8), then delete it if you like.
 
 ## If something breaks
 

@@ -53,7 +53,7 @@ if [ -n "$HERE" ] && [ -f "$HERE/../docker-compose.prod.yml" ]; then
   sudo cp "$HERE/../docker-compose.prod.yml" "$APP_DIR/"
   sudo cp "$HERE/../caddy/Caddyfile" "$APP_DIR/Caddyfile"
   sudo cp "$HERE/deploy.sh" "$APP_DIR/deploy.sh"
-  sudo cp "$HERE/backup.sh" "$HERE/restore.sh" "$APP_DIR/scripts/"
+  sudo cp "$HERE/backup.sh" "$HERE/restore.sh" "$HERE/move-from-supabase.sh" "$APP_DIR/scripts/"
   [ -f "$APP_DIR/.env" ] || sudo cp "$HERE/../.env.prod.example" "$APP_DIR/.env"
 elif [ -n "$REPO_RAW" ]; then
   sudo curl -fsSL "$REPO_RAW/infra/docker-compose.prod.yml" -o "$APP_DIR/docker-compose.prod.yml"
@@ -61,6 +61,7 @@ elif [ -n "$REPO_RAW" ]; then
   sudo curl -fsSL "$REPO_RAW/infra/scripts/deploy.sh" -o "$APP_DIR/deploy.sh"
   sudo curl -fsSL "$REPO_RAW/infra/scripts/backup.sh" -o "$APP_DIR/scripts/backup.sh"
   sudo curl -fsSL "$REPO_RAW/infra/scripts/restore.sh" -o "$APP_DIR/scripts/restore.sh"
+  sudo curl -fsSL "$REPO_RAW/infra/scripts/move-from-supabase.sh" -o "$APP_DIR/scripts/move-from-supabase.sh"
   [ -f "$APP_DIR/.env" ] || sudo curl -fsSL "$REPO_RAW/infra/.env.prod.example" -o "$APP_DIR/.env"
 fi
 sudo chmod +x "$APP_DIR/deploy.sh" "$APP_DIR"/scripts/*.sh 2>/dev/null || true
