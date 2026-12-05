@@ -37,7 +37,7 @@ sudo systemctl restart docker
 echo "==> Files in $APP"
 sudo mkdir -p "$APP/dump"
 sudo chown -R "$USER" "$APP"
-cp "$HERE/docker-compose.gce.yml" "$HERE/Caddyfile" "$HERE/move-db.sh" "$APP/"
+cp "$HERE/docker-compose.gce.yml" "$HERE/Caddyfile" "$HERE/move-db.sh" "$HERE/ticker.sh" "$APP/"
 cat > "$APP/compose.env" <<EOF
 GHCR_OWNER=$GHCR_OWNER
 SITE_ADDRESS=$SITE

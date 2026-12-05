@@ -1,0 +1,2 @@
+# False positive (no secret): the ticker command line in 06a3eaa read like a key; it now lives in infra/gce/ticker.sh.
+06a3eaafb14495433dd5b37dc613039231fcf5d6:infra/gce/docker-compose.gce.yml:generic-api-key:53

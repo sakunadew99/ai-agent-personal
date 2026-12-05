@@ -50,7 +50,9 @@ services:
     restart: unless-stopped
     logging: *logging
     env_file: .env
-    entrypoint: ["/bin/sh", "-c", "while true; do sleep 600; curl -fsS -m 120 -o /dev/null -X POST -H \"X-Service-Token: $$SERVICE_TOKEN\" http://api:8000/api/v1/internal/tick || echo tick failed; done"]
+    entrypoint: ["/bin/sh", "/ticker.sh"]
+    volumes:
+      - ./ticker.sh:/ticker.sh:ro
     depends_on:
       api: { condition: service_healthy }
     mem_limit: 32m
