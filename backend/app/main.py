@@ -32,7 +32,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
-app.add_middleware(GZipMiddleware, minimum_size=800)   # JSON shrinks 5-10x: much faster on mobile data
+app.add_middleware(GZipMiddleware, minimum_size=800, compresslevel=5)   # JSON shrinks 5-10x; level 5 ≈ level 9 size for far less CPU on a small server
 app.include_router(router, prefix="/api/v1")
 
 

@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { File, Paths } from "expo-file-system";
 
@@ -55,6 +55,22 @@ const RETRY_SAFE = (method: string, path: string) => method === "GET" || path ==
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 const SERVER_BUSY = "The server is waking up or restarting. Please try again in a few seconds.";
+const SERVER_SLOW = "The server is taking too long to answer (it may be waking up). Please try again.";
+
+/**
+ * Time limits. React Native's fetch never gives up on its own, so a sleeping or overloaded server used to leave screens
+ * spinning forever. Reads: 20 s per try (retried); writes: 30 s; AI answers: 90 s.
+ */
+const AI_PATH = /^\/(chat|ask|assistant|coach|lifecoach|ai|planner\/generate|roadmap\/check|finance\/coach|capture\/ai)/;
+const limitFor = (method: string, path: string) => (AI_PATH.test(path) ? 90_000 : method === "GET" ? 20_000 : 30_000);
+class Timeout extends Error {}
+async function timedFetch(url: string, init: RequestInit, ms: number): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { ...init, signal: ctrl.signal }); }
+  catch (e) { if (ctrl.signal.aborted) throw new Timeout(SERVER_SLOW); throw e; }
+  finally { clearTimeout(timer); }
+}
 
 // ---------- Home in one request: /home returns every card's data; cards then read it here instead of calling the server ----------
 const HOME_CARDS = ["/nudge", "/today/plan", "/routines/today", "/health/trends?days=14"];
@@ -103,11 +119,12 @@ export function peekToday(): ApiRecord | null {
 
 async function rawRequest<T = ApiRecord>(path: string, token = "", method = "GET", body?: unknown): Promise<T> {
   const key = path === "/chat" && method === "POST" ? newKey() : "";
-  const send = (bearer: string) => fetch(`${baseUrl}/api/v1${path}`, {
+  const send = (bearer: string) => timedFetch(`${baseUrl}/api/v1${path}`, {
     method,
     headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...(key ? { "Idempotency-Key": key } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  }, limitFor(method, path));
+  let timedOut = false;
   let response: Response | null = null;
   let payload: ApiRecord = {};
   const retrySafe = RETRY_SAFE(method, path);
@@ -120,11 +137,12 @@ async function rawRequest<T = ApiRecord>(path: string, token = "", method = "GET
         const fresh = await refresher();
         if (fresh) response = await send(fresh);
       }
-    } catch {
-      response = null;
+    } catch (e) {
+      response = null; timedOut = e instanceof Timeout;
       if (retrySafe && attempt < 2) continue;
-      if (token && method !== "GET" && OFFLINE_OK.test(path)) { await enqueue({ path, method, body }); return { queued: true, offline: true } as T; }
-      throw new ApiError(`Can't reach the server at ${baseUrl}. Check your internet connection and the server address.`, 0);
+      // A write that timed out may still have reached the server: don't queue it again (it could be saved twice).
+      if (!timedOut && token && method !== "GET" && OFFLINE_OK.test(path)) { await enqueue({ path, method, body }); return { queued: true, offline: true } as T; }
+      throw new ApiError(timedOut ? SERVER_SLOW : `Can't reach the server at ${baseUrl}. Check your internet connection and the server address.`, 0);
     }
     if (response.status === 204) return null as T;
     payload = await response.json().catch(() => ({}));
@@ -132,7 +150,7 @@ async function rawRequest<T = ApiRecord>(path: string, token = "", method = "GET
     const proxyBusy = [502, 503, 504].includes(response.status) && !payload.detail;
     if (!(proxyBusy && retrySafe && attempt < 2)) break;
   }
-  if (!response) throw new ApiError(`Can't reach the server at ${baseUrl}.`, 0);
+  if (!response) throw new ApiError(timedOut ? SERVER_SLOW : `Can't reach the server at ${baseUrl}.`, 0);
   if (!response.ok) {
     const busy = [502, 503, 504].includes(response.status) && !payload.detail;
     throw new ApiError(busy ? SERVER_BUSY : String(payload.detail || `Request failed (${response.status})`), response.status);
@@ -166,8 +184,8 @@ export async function flushQueue(token: string): Promise<number> {
       const item = queue[0];
       try {
         const bearer = latestAccess || token;
-        const res = await fetch(`${baseUrl}/api/v1${item.path}`, { method: item.method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` },
-          ...(item.body === undefined ? {} : { body: JSON.stringify(item.body) }) });
+        const res = await timedFetch(`${baseUrl}/api/v1${item.path}`, { method: item.method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` },
+          ...(item.body === undefined ? {} : { body: JSON.stringify(item.body) }) }, 30_000);
         if (res.status >= 500 || res.status === 401) break;      // try again later
         queue.shift(); sent++;                                      // done (or refused for good: 4xx)
       } catch { break; }
@@ -192,12 +210,19 @@ export function peek<T = ApiRecord>(path: string): T | null {
 function remember(path: string, data: unknown) {
   memCache.set(path, data);
   if (memCache.size > 60) memCache.delete(memCache.keys().next().value as string);
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    if (!cacheOwner) return;
-    try { void cacheFile().write(JSON.stringify({ owner: cacheOwner, saved: Date.now(), entries: Object.fromEntries(memCache) })); } catch { /* best effort */ }
-  }, 1500);
+  // Writing the cache file means turning every saved screen into one big text on the UI thread, so it is done at most
+  // every 15 s (and when Sakuna goes to the background), not after every answer: that used to freeze scrolling.
+  cacheDirty = true;
+  if (!saveTimer) saveTimer = setTimeout(saveCacheNow, 15_000);
 }
+let cacheDirty = false;
+function saveCacheNow() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  if (!cacheOwner || !cacheDirty) return;
+  cacheDirty = false;
+  try { void cacheFile().write(JSON.stringify({ owner: cacheOwner, saved: Date.now(), entries: Object.fromEntries(memCache) })); } catch { /* best effort */ }
+}
+AppState.addEventListener("change", st => { if (st !== "active") saveCacheNow(); });
 
 /** Load this account's saved screens (call once after sign-in or on start). */
 export async function loadScreenCache(owner: string) {
@@ -212,19 +237,20 @@ export async function loadScreenCache(owner: string) {
 }
 
 export function clearScreenCache() {
-  memCache.clear();
+  memCache.clear(); cacheDirty = false; if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
   cacheOwner = "";
   try { const file = cacheFile(); if (file.exists) file.delete(); } catch { /* already gone */ }
 }
 
 /** Load the main screens together in the background, so every tab opens instantly. */
 export function prefetchScreens(token: string) {
-  const paths = ["/tasks", "/routines/today", "/planner/daily", "/focus/today", "/compass", "/workers/today", "/journal", "/exams", "/you", "/invest", "/news", "/routines/week", "/life/overview", "/finance/trends", "/health/trends?days=14"];
+  // Only the tabs you reach in one tap; other screens open from their saved copy and refresh themselves.
+  // (Asking a tiny free server for 15 screens at start-up made everything, including Today, slow.)
+  const paths = ["/tasks", "/routines/today", "/planner/daily", "/focus/today"];
   void (async () => {
-    // Today first (it's the first screen), then the rest a few at a time so they don't slow Today down on a small server.
     await apiRequest(todayPath(), token).catch(() => undefined);
-    await sleep(2500);
-    for (let i = 0; i < paths.length; i += 3) await Promise.allSettled(paths.slice(i, i + 3).map(path => apiRequest(path, token)));
+    await sleep(6000);
+    for (let i = 0; i < paths.length; i += 2) await Promise.allSettled(paths.slice(i, i + 2).map(path => apiRequest(path, token)));
   })();
 }
 
@@ -240,7 +266,7 @@ export async function apiUpload<T = ApiRecord>(path: string, token: string, file
   for (let attempt = 0; attempt < 2 && !response; attempt++) {     // one retry: the free server may be waking up
     if (attempt) await sleep(4000);
     try {
-      response = await fetch(`${baseUrl}/api/v1${path}`, { method: "POST", headers: bearer ? { Authorization: `Bearer ${bearer}` } : {}, body: form });
+      response = await timedFetch(`${baseUrl}/api/v1${path}`, { method: "POST", headers: bearer ? { Authorization: `Bearer ${bearer}` } : {}, body: form }, 120_000);
       if (response.status === 401 && bearer && refresher) {
         const fresh = await refresher();
         if (fresh) response = await fetch(`${baseUrl}/api/v1${path}`, { method: "POST", headers: { Authorization: `Bearer ${fresh}` }, body: form });

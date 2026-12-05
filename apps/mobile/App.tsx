@@ -114,6 +114,7 @@ function App() {
   const [life, setLife] = useState<Row>(() => peek("/life/overview") || {});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const lastBackground = useRef(0);   // when the background jobs last ran (see the AppState effect)
   const [busy, setBusy] = useState(false);
   const [sub, setSub] = useState<MoreTarget | null>(null);
   const [checkinHour, setCheckinHour] = useState<number | null>(null);
@@ -152,19 +153,30 @@ function App() {
   // Mi Band data every time the app comes back to the screen (at most every 30 minutes), not only on the Health screen.
   useEffect(() => {
     if (!token) return;
-    const sub = AppState.addEventListener("change", st => { if (st === "active") { void autoSyncHealth(api); void notifyStockAlerts(api); void uploadSleep(api);
-      if (prefsRef.current?.notifications?.approvals?.on !== false) void notifyApprovals(api);
-      if (prefsRef.current?.notifications?.water?.on) void scheduleWaterSmart(api);
-      void scheduleSmartCheckins(api);
-      if (prefsRef.current?.notifications?.budget?.on !== false) void budgetCheck(api);
-      void updateWidget(api); } });
-    return () => sub.remove();
+    // Coming back to Sakuna: the background jobs (health sync, reminders, widget…) run at most every 10 minutes and only
+    // 3 s after the screen is back, so the screen you're looking at gets the server first. (Every switch used to send ~10 requests.)
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const sub = AppState.addEventListener("change", st => {
+      if (st !== "active") { if (timer) clearTimeout(timer); timer = null; return; }
+      if (Date.now() - lastBackground.current < 10 * 60_000) return;
+      timer = setTimeout(() => {
+        lastBackground.current = Date.now();
+        void autoSyncHealth(api); void uploadSleep(api);
+        if (prefsRef.current?.notifications?.approvals?.on !== false) void notifyApprovals(api);
+        if (prefsRef.current?.notifications?.water?.on) void scheduleWaterSmart(api);
+        void scheduleSmartCheckins(api);
+        if (prefsRef.current?.notifications?.budget?.on !== false) void budgetCheck(api);
+        void updateWidget(api);
+        setTimeout(() => void notifyStockAlerts(api), 20_000);
+      }, 3000);
+    });
+    return () => { sub.remove(); if (timer) clearTimeout(timer); };
   }, [token, api]);
 
   // Home-screen widget buttons and app-icon quick actions arrive as sakuna://quick/<action> links.
   useEffect(() => {
     if (!token) return;
-    setQuickActions(); void updateWidget(api);
+    setQuickActions(); const w = setTimeout(() => void updateWidget(api), 12_000);
     const run = (url: string | null | undefined) => {
       const a = quickActionOf(url); if (!a) return;
       if (a === "water") void api<Row>("/water", "POST", { ml: 250 }).then(() => { showNotice("💧 +250 ml logged"); void updateWidget(api, true); }).catch(e => showError(e instanceof Error ? e.message : "Couldn't log water"));
@@ -174,7 +186,7 @@ function App() {
     };
     if (!quickStartHandled) { quickStartHandled = true; void Linking.getInitialURL().then(run).catch(() => undefined); }
     const s = Linking.addEventListener("url", e => run(e.url));
-    return () => s.remove();
+    return () => { s.remove(); clearTimeout(w); };
   }, [token, api, showNotice, showError]);
 
   // Hourly check-in answers (from the notification buttons) and taps on the day report open the Day tracker.
@@ -228,15 +240,17 @@ function App() {
   useEffect(() => {
     if (!token) return;
     void loadQueue().then(() => flushQueue(token)).then(n => { if (n) showNotice(`Sent ${n} item${n === 1 ? "" : "s"} saved while offline`); });
-    void autoSyncHealth(api); void notifyStockAlerts(api);
+    lastBackground.current = Date.now();
+    // Start-up: Today loads first; the background jobs follow a few seconds later instead of all at once.
+    const later = [setTimeout(() => void autoSyncHealth(api), 6000), setTimeout(() => void notifyStockAlerts(api), 30_000),
+      setTimeout(() => { void uploadUsage(api); void uploadUsage(api, new Date(Date.now() - 86400000)); void uploadSleep(api); }, 15_000)];
     void api<Row>("/settings").then(r => {
       setPrefs(r.prefs); if (!r.prefs.onboarding_done) setOnboard(true);
       void applyNotificationPrefs(api, r.prefs.notifications);
       void scheduleMoneyCoach(r.prefs.notifications?.money_coach?.on !== false);
       if (r.prefs.notifications?.approvals?.on !== false) void notifyApprovals(api);
     }).catch(() => void savedNotifyPrefs().then(async n => { if (n) await applyNotificationPrefs(api, n); else await Promise.all([syncReminders(api), syncHabitReminders(api), syncMedicineReminders(api)]); }));
-    void uploadUsage(api); void uploadUsage(api, new Date(Date.now() - 86400000));   // phone screen time for today and yesterday's report
-    void uploadSleep(api);                                                            // last night's sleep from phone use
+    return () => later.forEach(clearTimeout);
   }, [token, api, showNotice]);
 
   // Stay signed in: restore the saved session on start; renew the access token whenever it expires.

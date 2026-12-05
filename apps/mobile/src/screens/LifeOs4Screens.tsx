@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, ScrollView, Switch, Text, TextInput, TouchableOpacity, Vibration, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
-import { Bars, Hero, LineChart, Meter, PALETTE, Ring, Segments, SplitBar } from "../charts";
+import { Bars, Hero, LineChart, Meter, PALETTE, Ring, Segments, SplitBar, StatTile, TileRow } from "../charts";
 import { scheduleHourlyCheckins, scheduleSmartCheckins } from "../notify";
 import { Shield, defaultMark, type BlockList, type Mark } from "../shield";
-import { Badge, Btn, C, Card, Empty, Field, H2, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { Badge, Btn, C, Card, Empty, Field, H2, IconBubble, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { WeekInsightsCard } from "./SmartCards";
 import { GapCards } from "./SleepDayScreens";
 
@@ -20,85 +20,152 @@ const chip = (on: boolean, color = C.green) => ({ borderColor: on ? color : C.li
 // GYM
 // =====================================================================================================================
 
-type SetRow = { exercise: string; weight: string; reps: string };
-const gymInput = { width: 74, color: C.text, fontSize: 16, fontWeight: "700" as const, borderColor: C.line, borderWidth: 1, borderRadius: 12, paddingVertical: 8, textAlign: "center" as const, backgroundColor: C.bg };
+type SetRow = { exercise: string; weight: string; reps: string; done?: boolean };
+const GYM_ICON: Record<string, string> = { Push: "🏋️", Pull: "🧗", Legs: "🦵", "Full body": "⚡", Upper: "💪", Lower: "🦵", Chest: "🫁", Back: "🧗", Shoulders: "🤸", Arms: "💪", Core: "🎯", Cardio: "🏃" };
+const num = (v: string) => Number((v || "").replace(",", ".")) || 0;
+const fmtKg = (n: number) => String(Math.round(n * 10) / 10);
+const gymInput = { flex: 1, minWidth: 40, color: C.text, fontSize: 16, fontWeight: "800" as const, borderColor: C.glassLine, borderWidth: 1, borderRadius: 12, paddingVertical: 7, textAlign: "center" as const, backgroundColor: C.field };
+const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, Math.ceil(s)) % 60).padStart(2, "0")}`;
+
+/** Gym: Workout (live session with steppers, ✓ per set and a rest timer) · Progress (week, volume, PRs) · History. */
 export function GymScreen({ api, onError, onNotice }: Props) {
   const [v, setV] = useState<Row | null>(null);
+  const [tab, setTab] = useState<"workout" | "progress" | "history">("workout");
   const [group, setGroup] = useState("Chest");
   const [sets, setSets] = useState<SetRow[]>([]);
   const [title, setTitle] = useState("Gym");
   const [started, setStarted] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
-  const load = useCallback(() => { api<Row>("/gym").then(setV).catch(r => onError(msg(r))); }, [api, onError]);
+  const [rest, setRest] = useState(90);
+  const [restEnd, setRestEnd] = useState<number | null>(null);
   const [custom, setCustom] = useState("");
+  const [saving, setSaving] = useState(false);
+  const load = useCallback(() => { api<Row>("/gym").then(setV).catch(r => onError(msg(r))); }, [api, onError]);
   useEffect(() => { load(); void SecureStore.getItemAsync("sakuna.gymDraft").then(x => { if (x) { const d = JSON.parse(x);
     const fresh = d.started && Date.now() - d.started < 4 * 3600 * 1000;      // an old draft's timer would read hundreds of minutes
-    setSets(fresh ? d.sets || [] : []); setTitle(fresh ? d.title || "Gym" : "Gym"); setStarted(fresh ? d.started : null); } }).catch(() => undefined); }, [load]);
-  useEffect(() => { void SecureStore.setItemAsync("sakuna.gymDraft", JSON.stringify({ sets, title, started })).catch(() => undefined); }, [sets, title, started]);
-  useEffect(() => { if (!started) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [started]);
-  if (!v) return <Screen><Empty>Loading your gym log…</Empty></Screen>;
+    setSets(fresh ? d.sets || [] : []); setTitle(fresh ? d.title || "Gym" : "Gym"); setStarted(fresh ? d.started : null); if (d.rest) setRest(d.rest); } }).catch(() => undefined); }, [load]);
+  useEffect(() => { void SecureStore.setItemAsync("sakuna.gymDraft", JSON.stringify({ sets, title, started, rest })).catch(() => undefined); }, [sets, title, started, rest]);
+  useEffect(() => { if (!started && !restEnd) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [started, restEnd]);
+  useEffect(() => { if (restEnd && now >= restEnd) { setRestEnd(null); Vibration.vibrate([0, 250, 120, 250]); onNotice("⏱ Rest over: next set!"); } }, [now, restEnd, onNotice]);
+  if (!v) return <Screen><View style={{ height: 150, borderRadius: 30, backgroundColor: C.glass }}/><View style={{ height: 220, borderRadius: 26, backgroundColor: C.glass, opacity: 0.7 }}/><Muted small>Loading your gym log…</Muted></Screen>;
+
   const last = (ex: string) => v.last?.[ex] as Row | undefined;
   const addEx = (ex: string) => { const l = last(ex); setSets(s => [...s, { exercise: ex, weight: l?.weight_kg != null ? String(l.weight_kg) : "", reps: l?.reps != null ? String(l.reps) : "" }]); if (!started) setStarted(Date.now()); };
   const template = (name: string) => { setTitle(name); setSets([]); (v.templates[name] as string[]).forEach(ex => { for (let i = 0; i < 3; i++) addEx(ex); }); };
+  const patch = (idx: number, p: Partial<SetRow>) => setSets(x => x.map((y, j) => j === idx ? { ...y, ...p } : y));
+  const tick = (idx: number) => { const on = !sets[idx].done; patch(idx, { done: on }); if (on) { setRestEnd(Date.now() + rest * 1000); setNow(Date.now()); } };
   const elapsed = started ? Math.min(240, Math.round((now - started) / 60000)) : 0;
   const groups: [string, { s: SetRow; i: number }[]][] = [];
   sets.forEach((st, i) => { const g = groups.find(x => x[0] === st.exercise); if (g) g[1].push({ s: st, i }); else groups.push([st.exercise, [{ s: st, i }]]); });
+  const doneSets = sets.filter(s => s.done).length;
+  const volume = sets.filter(s => s.done).reduce((a, s) => a + num(s.weight) * num(s.reps), 0);
   async function finish() {
     const clean = sets.filter(s => s.exercise && (s.reps || s.weight));
     if (!clean.length) { onError("Add at least one set with reps or weight."); return; }
+    setSaving(true);
     try {
       const out = await api<Row>("/gym/workouts", "POST", { title, duration_minutes: Math.max(1, elapsed || clean.length * 3), started_at: started ? new Date(started).toISOString() : undefined,
-        sets: clean.map(s => ({ exercise: s.exercise, weight_kg: s.weight ? Number(s.weight.replace(",", ".")) : null, reps: s.reps ? Number(s.reps) : null })) });
-      setV(out); setSets([]); setStarted(null); onNotice(`💪 ${title} saved · ${clean.length} sets · ${Math.max(1, elapsed)} min`);
-    } catch (e) { onError(msg(e)); }
+        sets: clean.map(s => ({ exercise: s.exercise, weight_kg: s.weight ? num(s.weight) : null, reps: s.reps ? Number(s.reps) : null })) });
+      if (out?.queued) onNotice(`📴 ${title} saved on this phone; it uploads when you're online`); else { setV(out); onNotice(`💪 ${title} saved · ${clean.length} sets · ${Math.max(1, elapsed)} min`); }
+      setSets([]); setStarted(null); setRestEnd(null); setTab("progress");
+    } catch (e) { onError(msg(e)); } finally { setSaving(false); }
   }
   const tw: Row = v.this_week || {};
   const muscles = Object.entries((v.sets_by_muscle_30d || {}) as Record<string, number>);
+  const restLeft = restEnd ? (restEnd - now) / 1000 : 0;
+  const step = (idx: number, key: "weight" | "reps", d: number) => { const cur = num(sets[idx][key]); patch(idx, { [key]: fmtKg(Math.max(0, cur + d)) } as Partial<SetRow>); };
+  const box = { width: 34, height: 34, borderRadius: 17, alignItems: "center" as const, justifyContent: "center" as const, backgroundColor: C.panel2 };
+
   return <Screen onRefresh={load}>
-    <Hero kicker="GYM" title={started ? `${elapsed} min` : "Let's train"} accent={started ? "in progress" : "💪"} sub={`This week: ${tw.sessions ?? 0} sessions · ${tw.minutes ?? 0} min · ${(tw.volume_kg ?? 0).toLocaleString()} kg lifted`}
+    {/* hero: live session or start */}
+    <Hero kicker={started ? "WORKOUT IN PROGRESS" : "GYM"} title={started ? `${elapsed} min` : "Let's train"} accent={started ? `· ${doneSets} sets` : "💪"}
+      sub={started ? `${title} · ${Math.round(volume).toLocaleString()} kg lifted so far` : `This week: ${tw.sessions ?? 0} sessions · ${tw.minutes ?? 0} min · ${(tw.volume_kg ?? 0).toLocaleString()} kg`}
       right={<Ring value={Math.min(100, ((tw.sessions ?? 0) / 4) * 100)} size={92} label={`${tw.sessions ?? 0}/4`} sub="THIS WEEK"/>}>
-      <Line>{started ? <Btn kind="outline" title="⏹ Reset timer" onPress={() => setStarted(Date.now())}/> : <Btn title="▶ Start workout" onPress={() => setStarted(Date.now())}/>}
+      <Line>{started ? <Btn kind="outline" title="⏹ Reset timer" onPress={() => setStarted(Date.now())}/> : <Btn title="▶ Start workout" onPress={() => { setStarted(Date.now()); setTab("workout"); }}/>}
         {v.trained_today && <Badge>✓ trained today</Badge>}</Line>
     </Hero>
-    <Card><Kicker>QUICK START</Kicker><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{Object.keys(v.templates).map(t => <TouchableOpacity key={t} style={chip(title === t)} onPress={() => template(t)}><Text style={{ color: C.text, fontWeight: "700" }}>{t}</Text></TouchableOpacity>)}</View></Card>
-    <Card><Kicker>ADD AN EXERCISE</Kicker>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{Object.keys(v.exercises).map(g => <TouchableOpacity key={g} style={chip(group === g)} onPress={() => setGroup(g)}><Text style={{ color: C.text }}>{g}</Text></TouchableOpacity>)}</View>
-      <Line><View style={{ flex: 1 }}><Field value={custom} onChangeText={setCustom} placeholder="Your own exercise, e.g. Cable row (narrow grip)"/></View>
-        <Btn title="Add" disabled={!custom.trim()} onPress={() => { addEx(custom.trim()); setCustom(""); }}/></Line>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{(v.exercises[group] as string[]).map(ex => <TouchableOpacity key={ex} style={chip(false, PALETTE[1])} onPress={() => addEx(ex)}>
-        <Text style={{ color: C.text, fontSize: 13 }}>{`＋ ${ex}`}</Text>{last(ex) && <Text style={{ color: C.muted, fontSize: 10 }}>{`last ${last(ex)!.weight_kg ?? "-"}kg × ${last(ex)!.reps ?? "-"}`}</Text>}</TouchableOpacity>)}</View>
-    </Card>
-    {sets.length > 0 && <Card accent>
-      <Line><Kicker>{`TODAY · ${sets.length} SETS · ${groups.length} EXERCISES`}</Kicker><View style={{ flex: 1 }}/>
-        <Btn kind="link" title="Clear all" onPress={() => Alert.alert("Clear today's sets?", "", [{ text: "Keep", style: "cancel" }, { text: "Clear", style: "destructive", onPress: () => { setSets([]); setStarted(null); } }])}/></Line>
-      {groups.map(([ex, rows], gi) => <View key={ex} style={{ borderRadius: 18, padding: 12, gap: 8, backgroundColor: C.panel2, borderLeftWidth: 4, borderLeftColor: PALETTE[gi % PALETTE.length] }}>
-        <Line><Text style={{ color: C.text, fontSize: 17, fontWeight: "900", flex: 1 }}>{ex}</Text>
-          {last(ex) && <Text style={{ color: C.muted, fontSize: 12 }}>{`last ${last(ex)!.weight_kg ?? "-"} kg × ${last(ex)!.reps ?? "-"}`}</Text>}</Line>
-        {rows.map(({ s: st, i: idx }, n) => <Line key={idx}>
-          <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: C.bg }}><Text style={{ color: C.text, fontWeight: "800" }}>{n + 1}</Text></View>
-          <TextInput style={gymInput} keyboardType="decimal-pad" value={st.weight} placeholder="kg" placeholderTextColor={C.muted} onChangeText={w => setSets(x => x.map((y, j2) => j2 === idx ? { ...y, weight: w } : y))}/>
-          <Text style={{ color: C.muted, fontSize: 16 }}>×</Text>
-          <TextInput style={gymInput} keyboardType="number-pad" value={st.reps} placeholder="reps" placeholderTextColor={C.muted} onChangeText={r => setSets(x => x.map((y, j2) => j2 === idx ? { ...y, reps: r } : y))}/>
-          <View style={{ flex: 1 }}/>
-          <TouchableOpacity onPress={() => setSets(x => x.filter((_, j2) => j2 !== idx))} hitSlop={10}><Text style={{ color: C.muted, fontSize: 16 }}>✕</Text></TouchableOpacity>
-        </Line>)}
-        <TouchableOpacity onPress={() => { const lastRow = rows[rows.length - 1].s; setSets(x => [...x, { ...lastRow }]); }} style={{ alignSelf: "flex-start", borderWidth: 1, borderColor: C.green, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 6 }}>
-          <Text style={{ color: C.green, fontWeight: "800" }}>＋ Add set</Text></TouchableOpacity>
-      </View>)}
-      <Field value={title} onChangeText={setTitle} placeholder="Workout name (e.g. Pull day)"/>
-      <Btn title={`✓ Finish & save · ${Math.max(1, elapsed)} min`} onPress={() => void finish()}/>
-      <Muted small>Your last weight and reps are filled in. “＋ Add set” copies the previous set.</Muted>
-    </Card>}
-    <Card><Kicker>MINUTES PER WEEK</Kicker><Bars data={(v.weeks as Row[]).map((w, i, a) => ({ label: w.label.split(" ")[0], value: w.minutes, highlight: i === a.length - 1 }))} height={100} format={n => `${n}m`}/></Card>
-    <Card><Kicker>VOLUME PER WEEK (KG)</Kicker><LineChart series={[{ values: (v.weeks as Row[]).map(w => w.volume_kg), color: C.amber }]} labels={(v.weeks as Row[]).map(w => w.label)} height={100}/></Card>
-    {(v.prs as Row[]).length > 0 && <Card><Kicker>🏆 PERSONAL RECORDS</Kicker>{(v.prs as Row[]).slice(0, 8).map(p => <Line key={p.exercise}>
-      <Text style={{ color: C.text, flex: 1 }}>{p.exercise}</Text><Text style={{ color: C.amber, fontWeight: "800" }}>{`${p.weight_kg} kg × ${p.reps ?? "-"}`}</Text>{p.e1rm && <Muted small>{`1RM≈${p.e1rm}`}</Muted>}</Line>)}</Card>}
-    {muscles.length > 0 && <Card><Kicker>SETS BY MUSCLE · 30 DAYS</Kicker><SplitBar parts={muscles.map(([k, n]) => ({ label: k, value: n }))} format={n => `${n} sets`}/></Card>}
-    <Card><Kicker>RECENT WORKOUTS</Kicker>{(v.recent as Row[]).length ? (v.recent as Row[]).map(w => <View key={w.id} style={{ paddingVertical: 6, borderTopColor: C.line, borderTopWidth: 1, gap: 2 }}>
-      <Line><Text style={{ color: C.text, fontWeight: "800", flex: 1 }}>{`${w.title} · ${w.date}`}</Text><Muted small>{`${w.minutes} min · ${w.volume_kg} kg`}</Muted>
-        <TouchableOpacity onPress={() => Alert.alert("Delete workout?", w.title, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => void api(`/gym/workouts/${w.id}`, "DELETE").then(load).catch(e => onError(msg(e))) }])}><Text style={{ color: C.muted }}>✕</Text></TouchableOpacity></Line>
-      <Muted small>{(w.exercises as Row[]).map(e => `${e.exercise} ${(e.sets as Row[]).map(s => s.reps != null ? `${s.weight_kg ?? 0}×${s.reps}` : `${s.seconds}s`).join(", ")}`).join(" · ")}</Muted>
-    </View>) : <Muted>No workouts yet.</Muted>}</Card>
+    <Segments options={["workout", "progress", "history"] as const} value={tab} onChange={setTab} labels={{ workout: "🏋️ Workout", progress: "📈 Progress", history: "🗂 History" }}/>
+
+    {tab === "workout" && <>
+      {restEnd && <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, borderColor: C.green }}>
+        <Text style={{ fontSize: 26 }}>⏱</Text>
+        <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "900", fontSize: 26, fontVariant: ["tabular-nums"] }}>{mmss(restLeft)}</Text><Muted small>Rest, then the next set</Muted></View>
+        <Btn kind="outline" title="+30 s" onPress={() => setRestEnd(e => (e || Date.now()) + 30_000)}/><Btn kind="link" title="Skip" onPress={() => setRestEnd(null)}/>
+      </Card>}
+
+      {sets.length > 0 && <Card>
+        <Line><H2>{title}</H2><View style={{ flex: 1 }}/><Badge>{`${doneSets}/${sets.length} sets`}</Badge></Line>
+        {groups.map(([ex, rows]) => <View key={ex} style={{ borderRadius: 22, padding: 12, gap: 8, backgroundColor: C.panel2 }}>
+          <Line><Text style={{ color: C.text, fontSize: 16, fontWeight: "900", flex: 1 }} numberOfLines={1}>{ex}</Text>
+            {last(ex) && <Muted small>{`last ${last(ex)!.weight_kg ?? "-"} kg × ${last(ex)!.reps ?? "-"}`}</Muted>}</Line>
+          <Line style={{ paddingHorizontal: 2 }}><Text style={{ color: C.muted, fontSize: 11, width: 26 }}>SET</Text><Text style={{ color: C.muted, fontSize: 11, flex: 1, textAlign: "center" }}>KG</Text>
+            <Text style={{ color: C.muted, fontSize: 11, flex: 1, textAlign: "center" }}>REPS</Text><Text style={{ color: C.muted, fontSize: 11, width: 40, textAlign: "center" }}>DONE</Text></Line>
+          {rows.map(({ s: st, i: idx }, n) => <View key={idx} style={{ flexDirection: "row", alignItems: "center", gap: 6, padding: 4, borderRadius: 16, backgroundColor: st.done ? C.greenSoft : "transparent" }}>
+            <TouchableOpacity onLongPress={() => setSets(x => x.filter((_, j) => j !== idx))} style={{ width: 26, alignItems: "center" }} accessibilityLabel={`Set ${n + 1} (hold to delete)`}>
+              <Text style={{ color: C.text, fontWeight: "900" }}>{n + 1}</Text></TouchableOpacity>
+            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <TouchableOpacity style={box} onPress={() => step(idx, "weight", -2.5)} accessibilityLabel="Less weight"><Text style={{ color: C.text, fontWeight: "900" }}>−</Text></TouchableOpacity>
+              <TextInput style={gymInput} keyboardType="decimal-pad" value={st.weight} placeholder="kg" placeholderTextColor={C.muted} onChangeText={w => patch(idx, { weight: w })}/>
+              <TouchableOpacity style={box} onPress={() => step(idx, "weight", 2.5)} accessibilityLabel="More weight"><Text style={{ color: C.text, fontWeight: "900" }}>＋</Text></TouchableOpacity>
+            </View>
+            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <TouchableOpacity style={box} onPress={() => step(idx, "reps", -1)} accessibilityLabel="Fewer reps"><Text style={{ color: C.text, fontWeight: "900" }}>−</Text></TouchableOpacity>
+              <TextInput style={gymInput} keyboardType="number-pad" value={st.reps} placeholder="reps" placeholderTextColor={C.muted} onChangeText={r => patch(idx, { reps: r })}/>
+              <TouchableOpacity style={box} onPress={() => step(idx, "reps", 1)} accessibilityLabel="More reps"><Text style={{ color: C.text, fontWeight: "900" }}>＋</Text></TouchableOpacity>
+            </View>
+            <TouchableOpacity onPress={() => tick(idx)} accessibilityLabel={st.done ? "Set done" : "Mark set done"}
+              style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: st.done ? C.green : C.glass, borderWidth: 1, borderColor: st.done ? C.green : C.line }}>
+              <Text style={{ color: st.done ? C.greenDark : C.muted, fontWeight: "900", fontSize: 16 }}>✓</Text></TouchableOpacity>
+          </View>)}
+          <TouchableOpacity onPress={() => { const lastRow = rows[rows.length - 1].s; setSets(x => [...x, { ...lastRow, done: false }]); }} style={{ alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassLine }}>
+            <Text style={{ color: C.green, fontWeight: "900" }}>＋ Add set</Text></TouchableOpacity>
+        </View>)}
+        <Line><Muted small>Rest after ✓</Muted><View style={{ flex: 1 }}/>{[60, 90, 120, 180].map(r => <TouchableOpacity key={r} onPress={() => setRest(r)} style={chip(rest === r)}>
+          <Text style={{ color: rest === r ? C.green : C.text2, fontWeight: "800", fontSize: 12 }}>{r < 120 ? `${r}s` : `${r / 60}m`}</Text></TouchableOpacity>)}</Line>
+        <Field value={title} onChangeText={setTitle} placeholder="Workout name (e.g. Pull day)"/>
+        <Btn title={`✓ Finish & save · ${Math.max(1, elapsed)} min`} busy={saving} onPress={() => void finish()}/>
+        <Btn kind="link" title="Clear this workout" onPress={() => Alert.alert("Clear today's sets?", "", [{ text: "Keep", style: "cancel" }, { text: "Clear", style: "destructive", onPress: () => { setSets([]); setStarted(null); setRestEnd(null); } }])}/>
+        <Muted small>Your last weight and reps are filled in. ＋ Add set copies the previous set. Hold a set number to delete it.</Muted>
+      </Card>}
+
+      <Card><Kicker>QUICK START</Kicker>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{Object.keys(v.templates).map(t => <TouchableOpacity key={t} onPress={() => template(t)} activeOpacity={0.85}
+          style={{ width: "47%", flexGrow: 1, padding: 14, borderRadius: 22, gap: 6, backgroundColor: title === t && sets.length ? C.greenSoft : C.panel2, borderWidth: 1, borderColor: title === t && sets.length ? C.green : C.glassLine }}>
+          <IconBubble icon={GYM_ICON[t] || "🏋️"} size={40}/>
+          <Text style={{ color: C.text, fontWeight: "900", fontSize: 15 }}>{t}</Text>
+          <Muted small>{`${(v.templates[t] as string[]).length} exercises · 3 sets each`}</Muted></TouchableOpacity>)}</View>
+      </Card>
+
+      <Card><Kicker>ADD AN EXERCISE</Kicker>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{Object.keys(v.exercises).map(g => <TouchableOpacity key={g} style={chip(group === g)} onPress={() => setGroup(g)}>
+          <Text style={{ color: group === g ? C.green : C.text2, fontWeight: "800" }}>{`${GYM_ICON[g] || ""} ${g}`.trim()}</Text></TouchableOpacity>)}</View>
+        {((v.exercises[group] as string[]) || []).map(ex => { const l = last(ex);
+          return <TouchableOpacity key={ex} onPress={() => addEx(ex)} activeOpacity={0.8} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line }}>
+            <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "800" }}>{ex}</Text>{l && <Muted small>{`last ${l.weight_kg ?? "-"} kg × ${l.reps ?? "-"}`}</Muted>}</View>
+            <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: C.greenSoft }}><Text style={{ color: C.green, fontWeight: "900", fontSize: 18 }}>＋</Text></View>
+          </TouchableOpacity>; })}
+        <Line><View style={{ flex: 1 }}><Field value={custom} onChangeText={setCustom} placeholder="Your own exercise, e.g. Cable row"/></View>
+          <Btn title="Add" disabled={!custom.trim()} onPress={() => { addEx(custom.trim()); setCustom(""); }}/></Line>
+      </Card>
+    </>}
+
+    {tab === "progress" && <>
+      <TileRow>
+        <StatTile label="Sessions" icon="🔥" tone="green" value={`${tw.sessions ?? 0}`} hint="this week · goal 4"/>
+        <StatTile label="Volume" icon="🏋️" tone="amber" value={`${Math.round(Number(tw.volume_kg ?? 0) / 100) / 10}t`} hint={`${tw.minutes ?? 0} min this week`}/>
+      </TileRow>
+      <Card><Kicker>MINUTES PER WEEK</Kicker><Bars data={(v.weeks as Row[]).map((w, i, a) => ({ label: w.label.split(" ")[0], value: w.minutes, highlight: i === a.length - 1 }))} height={110} format={n => `${n}m`}/></Card>
+      <Card><Kicker>VOLUME PER WEEK (KG)</Kicker><LineChart series={[{ values: (v.weeks as Row[]).map(w => w.volume_kg), color: C.amber }]} labels={(v.weeks as Row[]).map(w => w.label)} height={110}/></Card>
+      {(v.prs as Row[]).length > 0 && <Card><Kicker>🏆 PERSONAL RECORDS</Kicker>{(v.prs as Row[]).slice(0, 10).map(p => <Line key={p.exercise} style={{ paddingVertical: 4 }}>
+        <Text style={{ color: C.text, flex: 1, fontWeight: "700" }}>{p.exercise}</Text><Text style={{ color: C.amber, fontWeight: "900" }}>{`${p.weight_kg} kg × ${p.reps ?? "-"}`}</Text>{p.e1rm && <Muted small>{`1RM≈${p.e1rm}`}</Muted>}</Line>)}</Card>}
+      {muscles.length > 0 && <Card><Kicker>SETS BY MUSCLE · 30 DAYS</Kicker><SplitBar parts={muscles.map(([k, n]) => ({ label: k, value: n }))} format={n => `${n} sets`}/></Card>}
+    </>}
+
+    {tab === "history" && ((v.recent as Row[]).length ? (v.recent as Row[]).map(w => <Card key={w.id} style={{ gap: 6 }}>
+      <Line><IconBubble icon={GYM_ICON[w.title] || "🏋️"} size={40}/><View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "900", fontSize: 15 }}>{w.title}</Text><Muted small>{`${w.date} · ${w.minutes} min · ${w.volume_kg} kg`}</Muted></View>
+        <TouchableOpacity hitSlop={10} onPress={() => Alert.alert("Delete workout?", w.title, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => void api(`/gym/workouts/${w.id}`, "DELETE").then(load).catch(e => onError(msg(e))) }])}><Text style={{ color: C.muted, fontSize: 16 }}>✕</Text></TouchableOpacity></Line>
+      {(w.exercises as Row[]).map(e => <Text key={e.exercise} style={{ color: C.text2, fontSize: 13 }}>{`• ${e.exercise}: ${(e.sets as Row[]).map(s => s.reps != null ? `${s.weight_kg ?? 0}×${s.reps}` : `${s.seconds}s`).join("  ")}`}</Text>)}
+    </Card>) : <Empty>No workouts yet. Start one from the Workout tab.</Empty>)}
   </Screen>;
 }
 
