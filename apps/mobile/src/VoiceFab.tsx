@@ -10,7 +10,7 @@ import { MicButton } from "./voice";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const ICON: Record<string, string> = { create_task: "✅", add_to_buy_list: "🛒", add_to_wishlist: "✨", log_water: "💧", log_habit: "🔁", complete_task: "☑️",
-  create_expense: "💸", save_memory: "🧠", create_note: "📝", edit_task: "📆", routine_add_template: "🪥", undo: "↩️", approval: "🛡" };
+  create_expense: "💸", log_income: "💰", save_memory: "🧠", create_note: "📝", edit_task: "📆", routine_add_template: "🪥", undo: "↩️", approval: "🛡" };
 
 export function VoiceFab({ api, onError }: { api: Api; onError: (m: string) => void }) {
   const [said, setSaid] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [ans, setAns] = useState<Row | null>(null);

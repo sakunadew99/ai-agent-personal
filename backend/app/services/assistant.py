@@ -17,16 +17,46 @@ from app.services.insights import insight_facts
 from app.services.memory import search_memories
 
 
+# "add task X", "new task X", "remind me ...", "todo: X" (these create a task with Undo in the chat)
+TASK_LIKE = re.compile(r"\b(i need to|add (?:a |new |an )?(?:task|todo|to-do|reminder)|create (?:a |new )?(?:task|reminder)|new task|remind me|"
+                       r"set (?:a )?reminder)\b|^(?:todo|to-do|task)\s*:", re.I)
+NOTE_LIKE = re.compile(r"^(?:note|idea)\s*[:\-]|^(?:take|save|make|write|add)\s+(?:a\s+)?note\b|^write (?:this )?down\b", re.I)
+INCOME_LIKE = re.compile(r"\b(got|received|recieved|earned|log(?:ged)? (?:my )?income|income of|salary (?:of|came|credited|received|is in)|"
+                         r"my salary|got paid|client paid|was paid)\b", re.I)
+FOCUS_LIKE = re.compile(r"\b(what should i do|what (?:do|can) i do now|what now|what next|what to do( now| next)?|where do i start)\b", re.I)
+
+
+def user_currency(db: Session, user_id) -> str:
+    """The currency you log money in: your money plan's currency, else your profile's."""
+    from app.models.entities import UserProfile
+    p = db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
+    money = ((p.app_prefs or {}).get("money") or {}) if p else {}
+    return str(money.get("currency") or (p.currency if p else None) or "USD").upper()[:3]
+
+
+def _money_currency(text: str, fallback: str) -> str:
+    t = text.lower()
+    if re.search(r"\b(lkr|rs\.?|rupees?)(?=\s|\d|$)|රු", t):
+        return "LKR"
+    if re.search(r"\busd\b|\$|\bdollars?\b", t):
+        return "USD"
+    return fallback
+
+
 def classify_intent(text: str) -> str:
     lowered = text.lower().strip()
     if lowered.startswith("remember"):
         return "remember"
+    if NOTE_LIKE.search(lowered):
+        return "note"
+    if INCOME_LIKE.search(lowered) and re.search(r"\d", lowered) and not re.search(r"\b(spent|paid for|bought)\b", lowered):
+        return "income"
     from app.services.commands import parse_list_command
     if parse_list_command(text):
         return "list_add"
     from app.services.exams import _exam_of, parse_exam_command
     from datetime import date as _date
-    task_like = re.search(r"\b(i need to|add a task|create a task|remind me to)\b", lowered)
+    task_like = TASK_LIKE.search(lowered)
     exam_cmd = None if task_like else parse_exam_command(text, _date.today())
     if exam_cmd and exam_cmd["action"] != "status":
         return "exam_update"
@@ -53,8 +83,10 @@ def classify_intent(text: str) -> str:
         return "finance"
     if any(word in lowered for word in ("productiv", "habit")):
         return "productivity"
-    if re.search(r"\b(i need to|add a task|create a task|remind me to)\b", lowered):
+    if TASK_LIKE.search(lowered):
         return "capture"
+    if FOCUS_LIKE.search(lowered):
+        return "focus"
     if any(word in lowered for word in ("learn next", "what should i learn", "study next")):
         return "learning"
     if "goal" in lowered or "progress" in lowered:
@@ -75,7 +107,12 @@ def converse(db: Session, user: User, message: str, conversation_id):
     facts = _facts(db, user, intent, memories)
     if not (proposed or completed or refused):
         from app.services import agent
-        quick = agent.quick_answer(db, user, work)          # "when did I last go to the gym?", "how much did I spend on food?"
+        quick = None
+        if FOCUS_LIKE.search(work):                          # "what should I do now?" -> your most important open task, by rules
+            from app.services import ask
+            from app.services.actions import _today
+            quick = (ask.answer(db, user, "important", _today(db, user.id)) or {}).get("answer")
+        quick = quick or agent.quick_answer(db, user, work)  # "when did I last go to the gym?", "how much did I spend on food?"
         if quick:
             intent, facts = "quick", f"Answer from the user's own records (exact, calculated by Sakuna): {quick}\n{facts}"
     draft = _draft(facts, proposed, completed, refused)
@@ -109,7 +146,7 @@ def converse(db: Session, user: User, message: str, conversation_id):
     }
 
 
-ACTION_INTENTS = {"remember", "capture", "list_add", "life_log", "exam_update", "expense", "plan"}
+ACTION_INTENTS = {"remember", "capture", "list_add", "life_log", "exam_update", "expense", "plan", "note", "income"}
 
 
 def _act_one(db: Session, user: User, text: str):
@@ -125,7 +162,8 @@ def _act_one(db: Session, user: User, text: str):
             r.append(ActionRef(tool=tool, status="refused", summary=f"{summary}: {exc.detail}"))
         return "capture", (p, c, r)
     intent = classify_intent(text)
-    return intent, _act(db, user, intent, text)
+    res = _act(db, user, intent, text)
+    return ("capture" if intent in ("note", "income") and any(res) else intent), res
 
 
 def _act_all(db: Session, user: User, message: str, conversation_id=None):
@@ -184,11 +222,24 @@ def _act(db: Session, user: User, intent: str, message: str):
     elif intent == "capture":
         from app.services.actions import _today
 
-        parsed = parse_capture(message, _today(db, user.id))
+        today_ = _today(db, user.id)
+        parsed = parse_capture(message, today_)
         from app.services.commands import parse as _parse_cmd
-        clean = (_parse_cmd(message, _today(db, user.id))["title"] or "").strip(" :,-")
+        cmd = _parse_cmd(message, today_)
+        clean = (cmd["title"] or "").strip(" :,-")
         if clean and len(clean) >= 3:
             parsed["title"] = clean[:200]          # "remind me to call the bank tomorrow at 10am" -> "Call the bank"
+        if not parsed.get("date") and (cmd.get("date") or cmd.get("time")):
+            # "remind me to call Amma at 6pm": a time with no day means today (or tomorrow if that time has passed)
+            from app.services.agent import _tz
+            day_ = cmd.get("date")
+            if not day_:
+                now_l = now_utc().astimezone(_tz(db, user.id))
+                hh, mm = (int(x) for x in str(cmd["time"]).split(":")[:2])
+                day_ = (today_ if (hh, mm) > (now_l.hour, now_l.minute) else today_ + timedelta(days=1)).isoformat()
+            parsed["date"], parsed["ambiguous"] = day_, False
+            if cmd.get("time"):
+                parsed["suggested_time"] = cmd["time"]
         if parsed["classified_type"] == "note":
             outcome = queue_or_run(db, user, "save_memory", {"content": message, "category": "note"}, "Save note")
         elif parsed["ambiguous"]:
@@ -260,7 +311,7 @@ def _act(db: Session, user: User, intent: str, message: str):
         else:
             body = {
                 "amount": parsed["amount"],
-                "currency": (parsed["currency"] or "USD").upper(),
+                "currency": _money_currency(message, user_currency(db, user.id)),
                 "category": parsed["category"] if parsed["category"] in {
                     "food", "transport", "housing", "subscriptions", "shopping", "health", "education", "business", "savings", "other"
                 } else "other",
@@ -268,6 +319,23 @@ def _act(db: Session, user: User, intent: str, message: str):
                 "notes": message,
             }
             outcome = queue_or_run(db, user, "create_expense", body, f"Record {body['currency']} {body['amount']} {body['category']} expense")
+            _collect(outcome, proposed, completed, refused)
+    elif intent == "note":
+        text = NOTE_LIKE.sub("", message.strip(), count=1).strip(" :-") or message.strip()
+        title = text.split("\n")[0][:60]
+        outcome = queue_or_run(db, user, "create_note", {"title": title, "body": text}, f"Save note '{title[:40]}'")
+        _collect(outcome, proposed, completed, refused)
+    elif intent == "income":
+        m = re.search(r"(\d[\d,]*(?:\.\d{1,2})?)\s*(k|lakh|lakhs)?\b", message.lower())
+        if not m:
+            refused.append(ActionRef(tool="log_income", status="refused", summary="No amount was found, so nothing was recorded"))
+        else:
+            amount = float(m.group(1).replace(",", "")) * {"k": 1000, "lakh": 100000, "lakhs": 100000}.get(m.group(2) or "", 1)
+            low = message.lower()
+            source = "salary" if "salary" in low else "freelance" if re.search(r"fiverr|upwork|freelanc|client|gig", low) else \
+                "business" if re.search(r"business|sale|sales|shop", low) else "other"
+            body = {"amount": round(amount, 2), "currency": _money_currency(message, user_currency(db, user.id)), "source": source, "notes": message[:500]}
+            outcome = queue_or_run(db, user, "log_income", body, f"Record {body['currency']} {body['amount']:,.0f} {source} income")
             _collect(outcome, proposed, completed, refused)
     elif intent == "plan":
         from app.services.actions import _today

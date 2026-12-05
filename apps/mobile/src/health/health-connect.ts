@@ -63,7 +63,10 @@ export async function readTodayHealth(): Promise<TodayHealth> {
 
   let heartRate: TodayHealth["heartRate"] = null;
   if (granted.has("HeartRate")) {
-    const result = await readRecords("HeartRate", { timeRangeFilter: { operator: "between", startTime: dayStart.toISOString(), endTime: now.toISOString() }, ascendingOrder: false, pageSize: 1000 });
+    // Only the last 3 hours, newest first: a Mi Band writes heart rate all day, and reading every sample since midnight
+    // through the JS bridge made syncing slow (and could freeze the app).
+    const recent = new Date(Math.max(dayStart.getTime(), now.getTime() - 3 * 3600_000));
+    const result = await readRecords("HeartRate", { timeRangeFilter: { operator: "between", startTime: recent.toISOString(), endTime: now.toISOString() }, ascendingOrder: false, pageSize: 20 });
     const samples = result.records.flatMap(record => record.samples).filter(sample => new Date(sample.time).getTime() <= now.getTime()).sort((a, b) => b.time.localeCompare(a.time));
     if (samples[0]) heartRate = { value: Math.round(samples[0].beatsPerMinute), recordedAt: samples[0].time };
   }
@@ -111,9 +114,10 @@ export async function readRecentHealth(days = 7): Promise<RecentHealth> {
     } catch { /* keep going with other days */ }
     try {
       if (granted.has("HeartRate")) {
-        const r = await readRecords("HeartRate", { timeRangeFilter: range, pageSize: 5000 });
-        const bpm = r.records.flatMap(x => x.samples).map(s => s.beatsPerMinute).filter(v => v > 25 && v < 230);
-        if (bpm.length) hr = Math.round(bpm.reduce((a, b) => a + b, 0) / bpm.length);
+        // Health Connect works out the day's average itself (was: download up to 5,000 records a day and average here).
+        const agg = await aggregateRecord({ recordType: "HeartRate", timeRangeFilter: range }) as { BPM_AVG?: number };
+        const avg = Number(agg?.BPM_AVG ?? 0);
+        if (avg > 25 && avg < 230) hr = Math.round(avg);
       }
     } catch { /* optional */ }
     out.days.push({ day: localDay(start), steps, heart_rate_avg: hr });

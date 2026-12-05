@@ -24,9 +24,11 @@ def test_yes_approves_then_move_it_and_make_it_high():
     with TestClient(app) as client:
         a = _user(client)
         r = a("POST", "/chat", {"message": "remind me to call the bank tomorrow at 10am"}).json()
-        assert r["actions_proposed"] and r["actions_proposed"][0]["tool"] == "create_task"     # tasks still ask first
-        cid = r["conversation_id"]
-        r = a("POST", "/chat", {"message": "yes", "conversation_id": cid}).json()
+        assert r["actions_completed"][0]["tool"] == "create_task" and r["actions_completed"][0]["undoable"]   # your own task: at once, with Undo
+        # "yes" approves what the last answer proposed (saving a memory still asks first)
+        r = a("POST", "/chat", {"message": "remember that my bank branch is Kandy"}).json()
+        assert r["actions_proposed"] and r["actions_proposed"][0]["tool"] == "save_memory", r
+        r = a("POST", "/chat", {"message": "yes", "conversation_id": r["conversation_id"]}).json()
         assert r["actions_completed"][0]["tool"] == "approval" and "Approved" in r["actions_completed"][0]["summary"]
         task = next(t for t in a("GET", "/tasks").json() if "bank" in t["title"].lower())
         assert task["title"] == "Call the bank"

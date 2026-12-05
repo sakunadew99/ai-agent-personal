@@ -423,6 +423,7 @@ def plan(db: Session, user, usd_lkr: float | None = None) -> dict:
 def setup(db: Session, user, data: dict) -> dict:
     p = _profile(db, user.id)
     cur = (data.get("currency") or p.currency or "LKR").upper()[:3]
+    p.currency = cur        # the profile currency follows the plan (Finance summary, lists and dashboards use it)
     money = {"currency": cur, "salary": str(Decimal(str(data["salary"]))), "payday": int(data.get("payday") or 25),
              "fixed": {str(k)[:40]: str(Decimal(str(v))) for k, v in (data.get("fixed") or {}).items() if Decimal(str(v)) > 0},
              "food_transport": str(Decimal(str(data.get("food_transport") or 0))), "updated": now_utc().date().isoformat()}

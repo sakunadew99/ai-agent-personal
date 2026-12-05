@@ -81,7 +81,8 @@ def test_ai_router_only_runs_validated_tools(monkeypatch):
         r = a("POST", "/chat", {"message": "set up the dentist thing for 5 and put a kindle on my wishes"}).json()
         everything = {x["tool"] for x in r["actions_completed"] + r["actions_proposed"]}
         assert everything == {"create_task", "add_to_wishlist"}, r
-        assert any(x["tool"] == "create_task" for x in r["actions_proposed"])          # tasks still need your approval by default
+        task = next(x for x in r["actions_completed"] if x["tool"] == "create_task")   # your own task: done at once, with Undo
+        assert task["undoable"]
 
 
 def test_today_bundle_one_request():
@@ -130,3 +131,37 @@ def test_checkin_plan_skips_known_hours(monkeypatch):
         assert 15 not in plan["ask"] and plan["skip"]["15"] == "calendar"
         assert 18 not in plan["ask"] and 9 in plan["ask"]
         assert 10 in b("GET", "/day/checkin-plan").json()[today.isoformat()]["ask"]       # someone else's log doesn't count
+
+
+def test_own_records_run_with_undo_but_consequential_tools_still_ask():
+    from app.core.database import SessionLocal
+    from app.services.permissions import mode_for
+    with TestClient(app) as client:
+        a = _user(client)
+        uid = uuid.UUID(a("GET", "/me").json()["user"]["id"])
+        with SessionLocal() as db:
+            assert mode_for(db, uid, "create_task") == "allow" and mode_for(db, uid, "create_expense") == "allow"
+            for tool in ("create_goal", "delete_task", "save_memory", "create_daily_plan", "roadmap_update"):
+                assert mode_for(db, uid, tool) == "approval", tool
+
+
+def test_money_tasks_notes_by_chat_use_your_currency():
+    with TestClient(app) as client:
+        a, b = _user(client), _user(client)
+        assert a("POST", "/money/setup", {"currency": "LKR", "salary": 100000, "payday": 25}).status_code == 200
+        r = a("POST", "/chat", {"message": "spent 650 on lunch"}).json()
+        done = r["actions_completed"][0]
+        assert done["tool"] == "create_expense" and "LKR 650" in done["summary"] and done["undoable"], r
+        r = a("POST", "/chat", {"message": "got 100000 salary"}).json()
+        inc = r["actions_completed"][0]
+        assert inc["tool"] == "log_income" and "LKR 100,000 salary" in inc["summary"] and r["reply"].startswith("Done"), r
+        assert a("POST", "/chat/undo", {"tool": "log_income", "ids": inc["resource_ids"]}).json()["undone"] == 1
+        assert b("POST", "/chat/undo", {"tool": "create_expense", "ids": done["resource_ids"]}).status_code == 404   # not B's
+        r = a("POST", "/chat", {"message": "add task finish report tomorrow 9am"}).json()
+        assert r["actions_completed"][0]["tool"] == "create_task", r
+        t = next(x for x in a("GET", "/tasks").json() if x["title"] == "Finish report")
+        assert t["due_at"] and b("GET", "/tasks").json() == []
+        r = a("POST", "/chat", {"message": "note: idea for a budgeting video"}).json()
+        assert r["actions_completed"][0]["tool"] == "create_note", r
+        r = a("POST", "/chat", {"message": "what should I do now?"}).json()
+        assert "Finish report" in r["reply"], r

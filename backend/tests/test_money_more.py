@@ -83,3 +83,12 @@ def test_export_json_for_phone():
         r = a("GET", f"/finance/export?start={d}&end={d}").json()
         assert r["csv"].startswith("date,time,type") and r["filename"].endswith(".csv")
         assert a("GET", f"/finance/export?start={d}&end={d - timedelta(days=2)}").status_code == 422
+
+
+def test_money_plan_currency_becomes_profile_currency_so_finance_summary_counts_it():
+    with TestClient(app) as client:
+        a = _user(client)
+        a("POST", "/money/setup", {"currency": "LKR", "salary": 100000, "payday": 25})
+        a("POST", "/finance/expenses", {"amount": 650, "currency": "LKR", "category": "food", "scope": "personal", "record_kind": "actual"})
+        s = a("GET", "/finance/summary").json()
+        assert s["currency"] == "LKR" and float(s["total_expenses"]) == 650, s

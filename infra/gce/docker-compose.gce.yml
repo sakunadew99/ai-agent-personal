@@ -1,0 +1,91 @@
+# Sakuna on a Google Cloud e2-micro (Always Free: 2 shared vCPU, 1 GB RAM, 30 GB disk, US regions only).
+# Lives on the VM as /opt/sakuna/docker-compose.gce.yml next to .env and Caddyfile (setup.sh puts them there).
+# Slim on purpose for 1 GB RAM: database + API + HTTPS + a 10-minute timer. The website stays on Vercel.
+# Images are the ones the Release workflow already publishes to GHCR on every push (amd64 + arm64).
+# Only Caddy publishes ports; the database is never exposed.
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "5m", max-file: "2" }
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env
+    # Small-memory settings (the defaults assume a bigger machine)
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "effective_cache_size=256MB", "-c", "work_mem=4MB",
+              "-c", "maintenance_work_mem=32MB", "-c", "max_connections=30", "-c", "wal_buffers=4MB"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./dump:/dump
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 320m
+
+  api:
+    image: ghcr.io/${GHCR_OWNER}/sakuna-api:${TAG:-main}
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    mem_limit: 480m
+
+  # Reminders / check-ins: one worker round every 10 minutes (replaces the GitHub "Worker tick" schedule, which runs late).
+  ticker:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env
+    entrypoint: ["/bin/sh", "-c", "while true; do sleep 600; curl -fsS -m 120 -o /dev/null -X POST -H \"X-Service-Token: $$SERVICE_TOKEN\" http://api:8000/api/v1/internal/tick || echo tick failed; done"]
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 32m
+
+  # Optional: the MCP server (Claude connector at /mcp). Start with:  docker compose --profile mcp up -d
+  mcp:
+    image: ghcr.io/${GHCR_OWNER}/sakuna-mcp:${TAG:-main}
+    profiles: ["mcp"]
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env
+    environment:
+      BACKEND_URL: http://api:8000
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 160m
+
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    mem_limit: 64m
+
+volumes:
+  pgdata: {}
+  caddy_data: {}
+  caddy_config: {}

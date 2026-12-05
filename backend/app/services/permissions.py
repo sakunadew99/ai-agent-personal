@@ -8,18 +8,19 @@ READ_TOOLS = [
     "get_daily_plan",
 ]
 WRITE_TOOLS = [
-    "create_task",
     "update_task",
     "create_goal",
     "save_memory",
     "create_daily_plan",
-    "create_expense",
     "delete_task",      # deleting asks first (assistant: "delete the dentist task")
     "roadmap_update",   # the roadmap monitor's suggested changes wait for your OK
 ]
 # Adding to your OWN buy list / wish list buys nothing and is easy to undo, so it runs when you ask (level A).
 # Change a tool to "approval" in your permissions to be asked first.
 LIST_TOOLS = [
+    "create_task",      # "add task call the bank tomorrow 10am" / "remind me ..." (your own task; Undo in the chat deletes it)
+    "create_expense",   # "spent 650 on lunch" (a record of money already spent, not a payment; Undo deletes it)
+    "log_income",       # "got 100000 salary" (your own income record; Undo deletes it)
     "add_to_buy_list",
     "add_to_wishlist",
     "exam_update",      # log study minutes / a score, or change your own exam plan

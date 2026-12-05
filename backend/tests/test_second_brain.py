@@ -83,11 +83,10 @@ def test_api_types_duplicates_and_resurfacing(monkeypatch):
 
         other = client.post("/api/v1/memories", json={"content": "I love bouldering"}, headers=h).json()
         planned = client.post(f"/api/v1/memories/{other['id']}/resurface", json={"action": "plan"}, headers=h).json()
-        assert planned["outcome"]["status"] == "proposed" and planned["memory"]["planned_at"]
+        # you tapped "plan it", so the task is created at once (your own task; tasks no longer wait for approval)
+        assert planned["outcome"]["status"] == "completed" and planned["memory"]["planned_at"]
         tasks = client.get("/api/v1/tasks", headers=h).json()
-        assert not any("bouldering" in t["title"] for t in tasks)  # nothing created until approved
-        approvals = client.get("/api/v1/approvals", headers=h).json()
-        assert any(a["status"] == "pending" and "bouldering" in str(a["payload"]) for a in approvals)
+        assert any("bouldering" in t["title"].lower() for t in tasks)
 
         gone = client.post(f"/api/v1/memories/{other['id']}/resurface", json={"action": "dismiss"}, headers=h).json()
         assert gone["memory"]["dismissed_at"]

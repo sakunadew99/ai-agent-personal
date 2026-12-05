@@ -30,7 +30,7 @@ OPEN = ("inbox", "todo", "in_progress")
 _SPLIT_VERB = r"(?:add|put|remind|log|create|drank|drink|spent|paid|remember|mark|finished|completed)"
 _DONE = r"(?:did|done|finished|completed|complete|finish|mark(?:ed)?|tick(?:ed)?(?: off)?|log(?:ged)?)"
 _NUM = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
-UNDOABLE = {"create_task", "add_to_buy_list", "add_to_wishlist", "log_water", "log_habit", "complete_task", "save_memory", "create_note", "create_expense"}
+UNDOABLE = {"create_task", "add_to_buy_list", "add_to_wishlist", "log_water", "log_habit", "complete_task", "save_memory", "create_note", "create_expense", "log_income"}
 
 
 def _tz(db: Session, user_id):
@@ -169,12 +169,12 @@ def execute(db: Session, user: User, action: str, body: dict) -> dict:
 def undo(db: Session, user: User, tool: str, ids: list[uuid.UUID]) -> int:
     """Undo something the assistant just did. Only your own rows; anything else is 'not found'."""
     from app.core.deps import owned
-    from app.models.entities import BuyListItem, Expense, Memory, Note, WaterLog, WishlistItem
+    from app.models.entities import BuyListItem, Expense, Income, Memory, Note, WaterLog, WishlistItem
     from app.services.audit import audit
     if tool not in UNDOABLE:
         raise HTTPException(400, "This action can't be undone from the chat")
     model = {"create_task": Task, "log_water": WaterLog, "log_habit": HabitLog, "complete_task": Task, "save_memory": Memory,
-             "create_note": Note, "create_expense": Expense}.get(tool)
+             "create_note": Note, "create_expense": Expense, "log_income": Income}.get(tool)
     n = 0
     for rid in ids[:20]:
         if tool in ("add_to_buy_list", "add_to_wishlist"):

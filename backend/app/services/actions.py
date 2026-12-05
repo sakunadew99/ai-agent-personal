@@ -270,6 +270,10 @@ def execute_action(db: Session, user: User, action: str, body: dict) -> dict:
     if action == "create_expense":
         row = create_expense(db, user.id, ExpenseIn.model_validate(body))
         return {"id": str(row.id), "amount": str(row.amount), "category": row.category}
+    if action == "log_income":      # "got 100000 salary" (your own record; Undo in the chat removes it)
+        row = create_income(db, user.id, IncomeIn.model_validate({"amount": body.get("amount"), "currency": body.get("currency") or "USD",
+                                                                  "source": body.get("source") or "other", "notes": body.get("notes")}))
+        return {"id": str(row.id), "amount": str(row.amount), "source": row.source}
     if action == "log_life_area":
         from app.services import compass
         row = compass.log(db, user.id, str(body.get("area")), note=str(body.get("note") or "")[:200] or None)
