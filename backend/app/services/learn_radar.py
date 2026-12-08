@@ -110,6 +110,11 @@ TRACKS = [
         ("NeetCode 150 (interview problems)", "https://neetcode.io/practice"),
         ("Operating Systems: Three Easy Pieces", "https://pages.cs.wisc.edu/~remzi/OSTEP/")]},
     {"key": "ai", "title": "AI and data", "icon": "🤖", "items": [
+        ("ML for Beginners: 12 weeks, scikit-learn (Microsoft)", "https://github.com/microsoft/ML-For-Beginners"),
+        ("Machine-Learning-Roadmap: zero to data scientist", "https://github.com/mrdbourke/machine-learning-roadmap"),
+        ("Neural Networks: Zero to Hero (Karpathy, builds GPT)", "https://karpathy.ai/zero-to-hero.html"),
+        ("AI Agents for Beginners (Microsoft)", "https://github.com/microsoft/ai-agents-for-beginners"),
+        ("free-programming-books (free books list)", "https://github.com/EbookFoundation/free-programming-books"),
         ("fast.ai Practical Deep Learning", "https://course.fast.ai/"),
         ("Hugging Face LLM course", "https://huggingface.co/learn/llm-course"),
         ("Google ML crash course", "https://developers.google.com/machine-learning/crash-course"),
