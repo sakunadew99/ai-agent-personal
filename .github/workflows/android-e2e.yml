@@ -60,7 +60,25 @@ jobs:
         run: |
           echo >> gradle.properties
           echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" >> gradle.properties
-          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --console=plain
+          set +e
+          build() { ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --console=plain "$@" 2>&1 | tee gradle.log; return "${PIPESTATUS[0]}"; }
+          build; code=$?
+          if [ "$code" -ne 0 ] && grep -qE "was not found in any of the following sources|Could not resolve|Could not GET|Could not install Gradle|Read timed out|SocketTimeoutException|UnknownHostException|Connection reset|502 Bad Gateway|503 Service" gradle.log; then
+            # Gradle and plugin/dependency servers sometimes have short outages: wait and try once more.
+            echo "::warning::Download problem during the Gradle build; retrying once in 60 s."
+            sleep 60
+            build --refresh-dependencies; code=$?
+          fi
+          if [ "$code" -ne 0 ]; then
+            # Show the real error on the run page (logs need sign-in; annotations don't).
+            { echo "### Gradle failed (exit $code)"; echo '```'
+              awk '/What went wrong/{p=1} p&&/^\* Try:/{exit} p' gradle.log | head -60
+              grep -E "error:|FAILED|Could not|Exception" gradle.log | grep -v "^\s*at " | head -30
+              echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            awk '/What went wrong/{p=1} p&&/^\* Try:/{exit} p' gradle.log | head -25 | tr '\n' ' ' | sed 's/^/::error title=Gradle::/'; echo
+            grep -E "error:|FAILED|Exception" gradle.log | grep -v "^\s*at " | head -8 | while read -r line; do echo "::error title=Gradle detail::${line:0:900}"; done
+          fi
+          exit "$code"
       - name: Enable KVM (hardware acceleration for the emulator)
         working-directory: .
         run: |
