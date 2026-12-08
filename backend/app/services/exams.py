@@ -484,9 +484,28 @@ def _save_mistakes(db: Session, plan: ExamPlan, corrections: list[dict]) -> int:
     return added
 
 
-def feedback(db: Session, plan: ExamPlan, mode: str, prompt: str, answer: str, task: str = "task2", seconds: int = 0) -> dict:
+def grammar_opinion(exam: str, text: str) -> dict:
+    """Second opinion on grammar from LanguageTool (open source): evidence for the grammar criterion, not a band."""
+    from app.services import english
+    r = english.check(text, deep=True, lang="de-DE" if exam == "goethe" else "en-GB")
+    words = max(1, r["words"])
+    rate = round(r["count"] / words * 100, 1)
+    examples = [{"text": i["text"], "suggestion": i.get("suggestion"), "message": i["message"][:160]} for i in r["issues"][:6]]
+    tip = None
+    if r["count"] and rate >= 2:
+        tip = (f"Grammar: {r['count']} issues ({rate} per 100 words, LanguageTool). "
+               + ("Band 7+ needs most sentences error-free: fix these first." if exam == "ielts" else "Fix these first; accuracy counts for Schreiben."))
+    return {"count": r["count"], "per_100_words": rate, "examples": examples, "source": "LanguageTool", "note": r.get("note"), "tip": tip}
+
+
+def feedback(db: Session, plan: ExamPlan, mode: str, prompt: str, answer: str, task: str = "task2", seconds: int = 0, grammar: bool = False) -> dict:
     exam = plan.exam
     metrics = writing_metrics(exam, answer, task) if mode == "writing" else speaking_metrics(exam, answer, seconds)
+    if mode == "writing" and grammar:
+        g = grammar_opinion(exam, answer)
+        metrics["grammar"] = g
+        if g["tip"]:
+            metrics["tips"] = [*metrics["tips"], g["tip"]]
     ai = _ai_feedback(db, plan.user_id, exam, plan, mode, prompt, answer, metrics)
     skill = {"ielts": {"writing": "writing", "speaking": "speaking"}, "goethe": {"writing": "schreiben", "speaking": "sprechen"}}[exam][mode]
     minutes = max(1, math.ceil(seconds / 60)) if mode == "speaking" else max(5, round(metrics["words"] / 12))

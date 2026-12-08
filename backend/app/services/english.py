@@ -108,16 +108,20 @@ def apply(text: str, issues: list[dict]) -> str:
 
 
 def check(text: str, deep: bool = False, lang: str = "en-GB") -> dict:
-    issues = offline(text)
+    german = lang.startswith("de")
+    issues = [] if german else offline(text)                # the built-in rules are for English
+    deep = deep or german                                    # German is checked by LanguageTool only
     note = None
     if deep:
         try:
             seen = {(i["offset"], i["length"]) for i in issues}
             issues += [i for i in online(text, lang) if (i["offset"], i["length"]) not in seen]
         except Exception:                                    # offline or rate-limited: rules still work
-            note = "The deeper check (LanguageTool) isn't reachable right now; showing the built-in checks."
+            note = ("German is checked by LanguageTool, which isn't reachable right now. Try again in a minute." if german
+                    else "The deeper check (LanguageTool) isn't reachable right now; showing the built-in checks.")
     issues.sort(key=lambda i: i["offset"])
     words = len(text.split())
     score = max(0, 100 - round(len(issues) / max(words, 1) * 100 * 3))
     return {"issues": issues, "corrected": apply(text, issues), "count": len(issues), "words": words, "score": score, "deep": deep, "note": note,
-            "privacy": "Built-in checks run on the server only. The deeper check sends just this text to LanguageTool (api.languagetool.org)."}
+            "lang": lang,
+            "privacy": "German and the deeper check send just this text to LanguageTool (api.languagetool.org). Built-in English checks run on the server only."}

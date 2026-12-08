@@ -1527,6 +1527,8 @@ class ExamFeedbackIn(BaseModel):
     answer: str = Field(min_length=10, max_length=12000)
     task: Literal["task1", "task2"] = "task2"
     seconds: int = Field(default=0, ge=0, le=900)
+    # Writing only: a second opinion on grammar from LanguageTool (sends the answer text to api.languagetool.org)
+    grammar_check: bool = False
 
 
 # ---------- Life OS Phase 4: AI workers ----------
@@ -2148,7 +2150,7 @@ class DisciplineEventUpdate(BaseModel):
 class EnglishCheckIn(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
     deep: bool = False
-    lang: Literal["en-GB", "en-US"] = "en-GB"
+    lang: Literal["en-GB", "en-US", "de-DE"] = "en-GB"
 
 
 class FreelanceEstimateIn(BaseModel):

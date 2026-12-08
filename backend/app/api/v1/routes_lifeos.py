@@ -200,7 +200,7 @@ def exams_score_delete(plan_id: uuid.UUID, score_id: uuid.UUID, db: Session = De
 @router.post("/exams/{plan_id}/feedback", status_code=201)
 def exams_feedback(plan_id: uuid.UUID, data: dto.ExamFeedbackIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     plan = exam_svc.owned_plan(db, user.id, plan_id)
-    out = exam_svc.feedback(db, plan, data.mode, data.prompt, data.answer, data.task, data.seconds); db.commit(); return out
+    out = exam_svc.feedback(db, plan, data.mode, data.prompt, data.answer, data.task, data.seconds, data.grammar_check); db.commit(); return out
 
 
 @router.get("/exams/{plan_id}/practice")

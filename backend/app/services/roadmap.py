@@ -480,3 +480,30 @@ def weekly_due(db: Session, now: datetime | None = None) -> int:
             db.add(Notification(user_id=uid, kind="reminder", dedupe_key=key, title=f"🧭 Your {kind} roadmap report", body=body[:500]))
             n += 1
     return n
+
+
+LEARNING_PATH = [   # phase, title, metric, target
+    ("now", "Every day: 10 min IELTS & German cards + English check", "learning_hours_week", 3),
+    ("now", "Sundays: one recorded speaking answer (Speaking coach)", "manual", None),
+    ("m1_3", "CS50 (Harvard), then ML for Beginners (Microsoft)", "manual", None),
+    ("m3_6", "Neural Networks: Zero to Hero (Karpathy), once Python is solid", "manual", None),
+]
+
+
+def add_learning_path(db: Session, user) -> dict:
+    """The suggested learning order as roadmap steps (area "learn"). Steps you already have (same title) are skipped."""
+    have = {r.title for r in db.scalars(select(RoadmapItem).where(RoadmapItem.user_id == user.id)).all()}
+    today = now_utc().date()
+    days = {k: d for k, _n, d in PHASES}
+    added = 0
+    for i, (phase, title, metric, target) in enumerate(LEARNING_PATH):
+        if title in have:
+            continue
+        db.add(RoadmapItem(user_id=user.id, phase=phase, area="learn", title=title, metric=metric,
+                           target_value=Decimal(str(target)) if target is not None else None, target_date=today + timedelta(days=days[phase]),
+                           status="todo", source="user", position=600 + i))
+        added += 1
+    db.flush()
+    out = refresh(db, user)
+    out["added"] = added
+    return out

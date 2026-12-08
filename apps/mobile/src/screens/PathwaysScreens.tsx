@@ -55,13 +55,19 @@ export function SportsScreen({ api, onError, onNotice }: { api: Api; onError: (m
 
 export function EnglishScreen({ api, onError }: { api: Api; onError: (m: string) => void }) {
   const [text, setText] = useState<string>(""); const [r, setR] = useState<Row | null>(null); const [busy, setBusy] = useState(false);
+  const [lang, setLang] = useState<"en-GB" | "de-DE">("en-GB");
+  const german = lang === "de-DE";
   const check = (deep: boolean) => { if (!text.trim()) return; setBusy(true);
-    void api<Row>("/english/check", "POST", { text, deep }).then(setR).catch(e => onError(msg(e))).finally(() => setBusy(false)); };
+    void api<Row>("/english/check", "POST", { text, deep, lang }).then(setR).catch(e => onError(msg(e))).finally(() => setBusy(false)); };
   return <Screen>
     <Card style={{ gap: 8 }}><Kicker>WRITE OR SAY WHAT YOU WANT TO SAY</Kicker>
-      <Field voice value={text} onChangeText={setText} multiline placeholder="e.g. Yesterday I didn't went to office because i was sick." style={{ minHeight: 120 }}/>
-      <Line><Btn title="✓ Check" busy={busy} onPress={() => check(false)} style={{ flex: 1 }}/><Btn kind="outline" title="🔎 Deeper check" onPress={() => check(true)} style={{ flex: 1 }}/></Line>
-      <Muted small>Check uses built-in rules. Deeper check also sends just this text to LanguageTool for more suggestions.</Muted></Card>
+      <Line>{([["en-GB", "🇬🇧 English"], ["de-DE", "🇩🇪 Deutsch"]] as const).map(([k, l]) => <TouchableOpacity key={k} onPress={() => { setLang(k); setR(null); }}
+        style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, backgroundColor: lang === k ? C.green : C.glass, borderWidth: 1, borderColor: C.glassLine }}>
+        <Text style={{ color: lang === k ? C.greenDark : C.text2, fontWeight: "800" }}>{l}</Text></TouchableOpacity>)}</Line>
+      <Field voice value={text} onChangeText={setText} multiline placeholder={german ? "z. B. Gestern ich bin nach Hause gegangen." : "e.g. Yesterday I didn't went to office because i was sick."} style={{ minHeight: 120 }}/>
+      {german ? <Btn title="✓ Prüfen (Check)" busy={busy} onPress={() => check(true)}/>
+        : <Line><Btn title="✓ Check" busy={busy} onPress={() => check(false)} style={{ flex: 1 }}/><Btn kind="outline" title="🔎 Deeper check" onPress={() => check(true)} style={{ flex: 1 }}/></Line>}
+      <Muted small>{german ? "German is checked by LanguageTool: just this text is sent to api.languagetool.org." : "Check uses built-in rules. Deeper check also sends just this text to LanguageTool for more suggestions."}</Muted></Card>
     {r && <>
       <Card style={{ gap: 6, borderColor: r.count ? C.amber : C.green }}>
         <Kicker>{r.count ? `${r.count} SUGGESTION${r.count === 1 ? "" : "S"} · SCORE ${r.score}` : "LOOKS GOOD ✓"}</Kicker>

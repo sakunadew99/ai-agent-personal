@@ -170,10 +170,11 @@ function PracticeModal({ p, mode, api, onClose, onError }: { p: Row; mode: "writ
   const [seconds, setSeconds] = useState(0);
   const [result, setResult] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
+  const [grammar, setGrammar] = useState(false);
   useEffect(() => { if (startedAt == null) return; const id = setInterval(() => setSeconds(Math.round((Date.now() - startedAt) / 1000)), 500); return () => clearInterval(id); }, [startedAt]);
   async function submit() {
     setBusy(true);
-    try { setResult(await api<Row>(`/exams/${p.id}/feedback`, "POST", { mode, prompt: prompts[i], answer, task, seconds })); setStartedAt(null); }
+    try { setResult(await api<Row>(`/exams/${p.id}/feedback`, "POST", { mode, prompt: prompts[i], answer, task, seconds, grammar_check: mode === "writing" && grammar })); setStartedAt(null); }
     catch (e) { onError(msg(e)); } finally { setBusy(false); }
   }
   const words = answer.trim() ? answer.trim().split(/\s+/).length : 0;
@@ -189,6 +190,9 @@ function PracticeModal({ p, mode, api, onClose, onError }: { p: Row; mode: "writ
     <TextInput style={[s.input, { minHeight: mode === "writing" ? 220 : 120, textAlignVertical: "top" }]} multiline value={answer} onChangeText={setAnswer}
       placeholder={mode === "writing" ? "Write your answer here…" : "Your spoken answer appears here…"} placeholderTextColor={C.muted}/>
     <Muted small>{`${words} words${mode === "speaking" && seconds ? ` · ${seconds}s` : ""}`}</Muted>
+    {mode === "writing" && <Line><View style={{ flex: 1 }}><Text style={s.skill}>🔎 Grammar second opinion</Text>
+      <Muted small>LanguageTool (open source) counts grammar errors, evidence for the grammar criterion. Sends just this essay to api.languagetool.org.</Muted></View>
+      <Switch value={grammar} onValueChange={setGrammar} trackColor={{ true: C.green, false: C.line }} thumbColor={C.text}/></Line>}
     <Btn title="Get feedback" busy={busy} disabled={words < 3} onPress={() => void submit()}/>
     {result && <Feedback r={result} exam={p.exam}/>}
   </Sheet>;
@@ -203,6 +207,11 @@ function Feedback({ r, exam }: { r: Row; exam: string }) {
     {ai && (ai.corrections as Row[]).length > 0 && <Card><Kicker>CORRECTIONS</Kicker>{(ai.corrections as Row[]).map((c, i) => <View key={i} style={{ gap: 2, marginBottom: 6 }}>
       <Text style={s.wrong}>✗ {c.wrong}</Text><Text style={s.right}>✓ {c.right}</Text>{!!c.why && <Muted small>{c.why}</Muted>}</View>)}
       {r.mistakes_saved > 0 && <Muted small>{`${r.mistakes_saved} added to your mistake notebook for revision.`}</Muted>}</Card>}
+    {m.grammar && <Card style={{ borderColor: m.grammar.count ? C.amber : C.green }}>
+      <Kicker>{`🔎 GRAMMAR · LANGUAGETOOL · ${m.grammar.count} ISSUE${m.grammar.count === 1 ? "" : "S"} (${m.grammar.per_100_words} PER 100 WORDS)`}</Kicker>
+      {(m.grammar.examples as Row[]).map((x, k) => <Text key={k} style={s.body}><Text style={s.wrong}>{x.text || "∅"}</Text>{x.suggestion != null ? <Text style={s.right}>{`  →  ${x.suggestion || "(remove)"}`}</Text> : null}{`  · ${x.message}`}</Text>)}
+      {!!m.grammar.note && <Muted small>{m.grammar.note}</Muted>}
+      <Muted small>A second opinion on grammar only, not a band score.</Muted></Card>}
     <Card><Kicker>CHECKS</Kicker>
       <Text style={s.body}>{m.words_per_minute != null ? `${m.words} words · ${m.words_per_minute} words/min · ${m.fillers} filler words` : `${m.words}/${m.min_words} words · ${m.paragraphs} paragraphs · linking words: ${(m.linking_words || []).join(", ") || "none"}`}</Text>
       {[...(m.tips || []), ...((ai?.tips as string[]) || [])].map((x: string, i: number) => <Text key={i} style={s.body}>•  {x}</Text>)}

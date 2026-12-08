@@ -149,6 +149,13 @@ def roadmap_generate(data: dto.RoadmapGenerateIn, db: Session = Depends(get_db),
     out = roadmap.generate(db, user, data.replace); db.commit(); return out
 
 
+@router.post("/roadmap/learning-path")
+def roadmap_learning_path(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Add the learning order (cards + English check daily, Sunday speaking, CS50 -> ML for Beginners, Karpathy) as steps."""
+    from app.services import roadmap
+    out = roadmap.add_learning_path(db, user); db.commit(); return out
+
+
 @router.post("/roadmap/items", status_code=201)
 def roadmap_add(data: dto.RoadmapItemIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     from app.services import roadmap

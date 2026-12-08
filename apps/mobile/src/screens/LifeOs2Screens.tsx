@@ -342,6 +342,11 @@ export function RadarScreen({ api, onError, onNotice }: Props) {
       <Line><Btn kind="link" title="📚 Learn later" onPress={() => void api("/tasks", "POST", { title: `Learn: ${i.title}`.slice(0, 200), category: "learning", priority: "medium", duration_minutes: 30, notes: i.url }).then(() => onNotice("Added as a learning task")).catch(e => onError(msg(e)))}/>
         <Btn kind="link" title="🧠 Save" onPress={() => void api("/memories", "POST", { content: `${i.title} — ${i.url}`.slice(0, 2000), category: "note" }).then(() => onNotice("Saved to memory")).catch(e => onError(msg(e)))}/></Line>
     </Card>)}
+    {res && <Card style={{ gap: 6 }}><Kicker>📍 SUGGESTED ORDER</Kicker>
+      <Text style={{ color: C.text, lineHeight: 21 }}>{"1. Every day: IELTS & German cards + English check\n2. Sundays: one recorded speaking answer\n3. CS50, then ML for Beginners\n4. Karpathy's Zero to Hero once Python is solid"}</Text>
+      <Btn kind="outline" title="＋ Add this learning path to my roadmap" onPress={() => void api<Row>("/roadmap/learning-path", "POST")
+        .then(r => onNotice(r.added ? `🧭 Added ${r.added} learning step${r.added === 1 ? "" : "s"} to your roadmap` : "These steps are already on your roadmap"))
+        .catch(e => onError(msg(e)))}/></Card>}
     {res && (res.tracks as Row[]).map((t, k) => <Card key={t.key} style={{ borderLeftWidth: 4, borderLeftColor: PALETTE[k % PALETTE.length] }}><Kicker>{`${t.icon} FREE TRACK · ${String(t.title).toUpperCase()}`}</Kicker>
       {(t.items as Row[]).map((x, n) => <TouchableOpacity key={x.url} onPress={() => open(x.url)}><Text style={{ color: C.text, lineHeight: 22 }}>{`${n + 1}. ${x.title} ↗`}</Text></TouchableOpacity>)}</Card>)}
   </Screen>;
