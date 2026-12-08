@@ -11,6 +11,8 @@ android {
   defaultConfig {
     versionCode 1
     versionName '0.1.0'
+    // Keep rules the app's release (R8) build needs for this module's libraries
+    consumerProguardFiles 'proguard-rules.pro'
   }
 }
 
@@ -26,4 +28,7 @@ dependencies {
   implementation "com.google.mlkit:barcode-scanning:17.3.0"
   implementation "com.google.mlkit:image-labeling:17.0.9"
   implementation "com.google.mlkit:pose-detection:18.0.0-beta5"
+  // Pose detection pulls in WorkManager 2.7.0 (2021, via com.google.mlkit:acceleration); use a release made for
+  // current Android instead. Its database still needs the keep rules in proguard-rules.pro.
+  implementation "androidx.work:work-runtime:2.10.5"
 }

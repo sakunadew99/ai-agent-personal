@@ -1,11 +1,22 @@
 name: Android E2E
 
-# Device smoke test on an Android emulator (run it by hand: Actions -> Android E2E -> Run workflow).
+# Device smoke test on an Android emulator (run it by hand: Actions -> Android E2E -> Run workflow;
+# it also runs on pushes to main that change native code, see "push" below).
 # Builds the release APK for x86_64 (debug-signed: for testing only, never install it over your real app),
 # starts an API 34 emulator, runs the Maestro flow in apps/mobile/e2e/ and checks the app never crashed.
 # Screenshots, the JUnit report and logcat are uploaded as the "e2e" artifact.
 
 on:
+  # Also runs by itself when native code or native packages change: those can crash the app at launch
+  # (no JS error to show), so catch it here before an APK goes to the phone.
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/modules/**"
+      - "apps/mobile/package.json"
+      - "apps/mobile/package-lock.json"
+      - "apps/mobile/app.json"
+      - ".github/workflows/android-e2e.yml"
   workflow_dispatch:
     inputs:
       api_url:
@@ -26,7 +37,7 @@ jobs:
     timeout-minutes: 90
     defaults: { run: { working-directory: apps/mobile } }
     env:
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://sakuna.example.com' }}
       EXPO_NO_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v4
