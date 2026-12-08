@@ -16,6 +16,7 @@ on:
       - "apps/mobile/package.json"
       - "apps/mobile/package-lock.json"
       - "apps/mobile/app.json"
+      - "apps/mobile/e2e/**"
       - ".github/workflows/android-e2e.yml"
   workflow_dispatch:
     inputs:

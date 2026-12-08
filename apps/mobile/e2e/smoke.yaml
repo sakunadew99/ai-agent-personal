@@ -7,8 +7,14 @@ appId: com.sakunaai.app
 - tapOn:
     text: "Allow"
     optional: true
+# The sign-in screen opens with the brand header; the form is below it and can be off-screen on small displays.
 - extendedWaitUntil:
-    visible: "Email"
+    visible: "Plan, money, health and learning.*"
     timeout: 90000
-- assertVisible: "Password"
-- takeScreenshot: 01-sign-in
+- takeScreenshot: 01-start
+- scrollUntilVisible:
+    element: "Password"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "Email"
+- takeScreenshot: 02-sign-in
