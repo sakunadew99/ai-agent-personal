@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     hf_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     hf_multilingual_model: str = "intfloat/multilingual-e5-small"      # Sinhala + 100 languages, for Sinhala searches
     hf_zero_shot_model: str = "MoritzLaurer/deberta-v3-large-zeroshot-v2.0"   # falls back to facebook/bart-large-mnli
+    hf_tts_si_model: str = "facebook/mms-tts-sin"                   # Sinhala voice for the wake-up message (best effort)
     hf_translate_model: str = "facebook/nllb-200-distilled-600M"     # Sinhala <-> English when no AI key is set
     ai_transcription: bool = True
     openai_model_small: str = "gpt-4o-mini"

@@ -76,6 +76,7 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
     <Hero kicker="⏰ SMART ALARM" title={st?.nextAt ? untilText(st.nextAt).split(" · ")[0] : "No alarm set"} accent={st?.nextAt ? "" : "⏰"}
       sub={st?.nextAt ? `Next alarm ${untilText(st.nextAt).split(" · ")[1]}. Rings offline, with the phone locked.` : "Add one below. It rings even offline and with the phone locked."}
       right={<Ring value={Math.min(100, stats.streak * 10)} size={92} label={`${stats.streak}`} sub="DAY STREAK"/>}>
+      {!!st?.nextAt && <Muted small>{`🛏 For 7½ hours of sleep, be in bed by ${new Date(st.nextAt - (450 + 15) * 60000).toTimeString().slice(0, 5)}.`}</Muted>}
       <Btn title="＋ New alarm" onPress={() => setEdit(newAlarm())}/>
     </Hero>
 

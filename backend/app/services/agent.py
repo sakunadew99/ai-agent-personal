@@ -567,3 +567,44 @@ def detect_template(db: Session, user_id, text: str) -> tuple[str, dict, str] | 
             return None
         return "routine_add_template", {"key": key, "routine_id": str(r.id)}, f"Add guided {TEMPLATES[key]['name'].lower()} steps to '{r.name}'"
     return "routine_add_template", {"key": key}, f"Create the guided '{TEMPLATES[key]['name']}' routine"
+
+
+# ------------------------------------------------------------------ smart alarm by chat ("wake me at 6:30 with 10 squats")
+
+_ALARM_TRIGGER = re.compile(r"(?i)\b(wake me(?: up)?|set (?:an? |my )?alarm|alarm (?:for|at))\b")
+_ALARM_TIME = re.compile(r"(?i)\b(?:at|for|by)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?")
+_ALARM_STEPS = [("bath", r"bath|shower"), ("squats", r"squats?"), ("pushups", r"push[- ]?ups?"), ("walk", r"walk|steps"),
+                ("qr", r"\bqr\b|\bcode\b|barcode"), ("photo", r"photo|picture"), ("voice", r"tongue twister|voice|say"),
+                ("shake", r"shake"), ("math", r"math|maths|sums?|puzzle"), ("random", r"random")]
+
+
+def detect_alarm(text: str) -> dict | None:
+    """A wake-up alarm request -> the alarm for the phone to set (after you tap "Set alarm"). Plain rules, no AI."""
+    if not _ALARM_TRIGGER.search(text or ""):
+        return None
+    m = _ALARM_TIME.search(text)
+    if not m:
+        return None
+    h, mi, ap = int(m.group(1)), int(m.group(2) or 0), (m.group(3) or "").lower().replace(".", "")
+    if ap == "pm" and h < 12:
+        h += 12
+    if ap == "am" and h == 12:
+        h = 0
+    if h > 23 or mi > 59:
+        return None
+    low = text.lower()
+    steps = [k for k, pat in _ALARM_STEPS if re.search(pat, low)]
+    if "random" in steps:
+        steps = ["random"]
+    steps = steps[:3] or ["math"]
+    days = [1, 2, 3, 4, 5, 6, 7] if re.search(r"every ?day|daily", low) else [1, 2, 3, 4, 5] if "weekday" in low \
+        else [6, 7] if "weekend" in low else []
+    def num(word: str, default: int) -> int:
+        n = re.search(rf"(\d{{1,3}})\s*(?:x\s*)?(?:{word})", low)
+        return int(n.group(1)) if n else default
+    alarm = {"hour": h, "minute": mi, "days": days, "steps": steps,
+             "wake": "sunrise" if "sunrise" in low else "gentle" if "gentle" in low else "standard",
+             "reps": max(3, min(40, num(r"(?:squats?|push[- ]?ups?|reps?)", 10))), "walkSteps": max(10, min(300, num(r"steps?", 30))),
+             "bathMinutes": max(3, min(40, num(r"min(?:ute)?s?\s+(?:bath|shower)", 10))),
+             "mathCount": max(1, min(10, num(r"(?:sums?|problems?|puzzles?)", 3)))}
+    return alarm

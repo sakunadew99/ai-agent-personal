@@ -7,6 +7,7 @@ import { ActivityIndicator, Modal, Text, TouchableOpacity, View } from "react-na
 import type { ApiRecord as Row } from "./api";
 import { C } from "./ui";
 import { MicButton } from "./voice";
+import { AlarmCard } from "./AlarmCard";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const ICON: Record<string, string> = { create_task: "✅", add_to_buy_list: "🛒", add_to_wishlist: "✨", log_water: "💧", log_habit: "🔁", complete_task: "☑️",
@@ -45,6 +46,7 @@ export function VoiceFab({ api, onError }: { api: Api; onError: (m: string) => v
                 {!d && a.st === "proposed" && a.approval_id && <TouchableOpacity onPress={() => act(k, a)}><Text style={{ color: C.green, fontWeight: "900" }}>Approve</Text></TouchableOpacity>}
                 {!!d && <Text style={{ color: C.muted }}>{d === "undone" ? "undone" : d === "approved" ? "done ✓" : d}</Text>}
               </View>; })}
+            {((ans.device_actions as Row[]) || []).map((d, i) => <AlarmCard key={`d${i}`} action={d}/>)}
           </>}
           <TouchableOpacity onPress={() => setSaid(null)}><Text style={{ color: C.muted, textAlign: "center", padding: 6 }}>Close</Text></TouchableOpacity>
         </View>

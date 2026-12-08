@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Scr
 import type { ApiRecord as Row } from "../api";
 import { Btn, C, H2, Muted, soft } from "../ui";
 import { appendSpeech, MicButton } from "../voice";
+import { AlarmCard } from "../AlarmCard";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Msg = { id: string; role: "user" | "assistant"; content: string; error?: boolean; meta?: Row };
@@ -123,7 +124,7 @@ export function ChatScreen({ api }: { api: Api }) {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{POWERS.map(([icon, label, example]) =>
           <TouchableOpacity key={label} onPress={() => setText(example)} style={m.power}>
             <Text style={{ fontSize: 20 }}>{icon}</Text><Text style={[m.p, { fontWeight: "800", fontSize: 12, textAlign: "center" }]} numberOfLines={1}>{label}</Text></TouchableOpacity>)}</View>
-        <Muted small>New tasks, deletes and expenses wait for your OK: tap Approve, or just reply “yes”. Reply “undo that”, “move it to tomorrow 5pm” or “make it high priority” to change what I just did.</Muted>
+        <Muted small>New tasks, spends and notes are done at once with an Undo button; deleting, goals and memories wait for your OK (tap Approve, or reply “yes”). “Wake me at 6:30 with 10 squats” shows a Set alarm card. Reply “undo that”, “move it to tomorrow 5pm” or “make it high priority” to change what I just did.</Muted>
         <Text style={[m.p, { fontWeight: "800", marginTop: 6 }]}>Or ask me something</Text>
         {STARTERS.map(s => <TouchableOpacity key={s} style={m.starter} onPress={() => void send(s)}><Text style={m.p}>{s}</Text></TouchableOpacity>)}
       </View>}
@@ -140,6 +141,7 @@ export function ChatScreen({ api }: { api: Api }) {
               <TouchableOpacity onPress={() => void decide(k, a, true)}><Text style={[m.link, { fontWeight: "900" }]}>Approve</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => void decide(k, a, false)}><Text style={{ color: C.muted, fontWeight: "700" }}>Reject</Text></TouchableOpacity></View>}
           </View>; })}
+        {((msg.meta?.device_actions as Row[]) || []).map((d, i) => <AlarmCard key={`${msg.id}-d${i}`} action={d}/>)}
         {msg.error && <Btn kind="link" title="Retry" onPress={() => void send()}/>}
       </View>)}
       {sending && <View style={[m.msg, m.bot]}><ActivityIndicator color={C.green}/></View>}

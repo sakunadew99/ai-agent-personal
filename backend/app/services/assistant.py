@@ -102,7 +102,16 @@ def converse(db: Session, user: User, message: str, conversation_id):
     from app.services import hf as _hf
     sinhala = _hf.has_sinhala(message)
     work = (_agent.to_english(db, user, message) if sinhala else None) or message     # Sinhala in, same tools, Sinhala out
-    intent, (proposed, completed, refused) = _act_all(db, user, work, conversation_id)
+    device: list[dict] = []
+    alarm = _agent.detect_alarm(work)                      # "wake me at 6:30 with 10 squats": the phone sets it after your tap
+    if alarm:
+        intent, (proposed, completed, refused) = "alarm", ([], [], [])
+        what = ", ".join(alarm["steps"]).replace("random", "a random challenge")
+        when = {7: "every day", 5: "on weekdays", 2: "at weekends"}.get(len(alarm["days"]), "once")
+        summary = f"Alarm {alarm['hour']:02d}:{alarm['minute']:02d} {when}, to stop it: {what}"
+        device.append({"type": "alarm", "alarm": alarm, "summary": summary})
+    else:
+        intent, (proposed, completed, refused) = _act_all(db, user, work, conversation_id)
     memories = _relevant_memories(db, user, work)
     facts = _facts(db, user, intent, memories)
     if not (proposed or completed or refused):
@@ -118,7 +127,8 @@ def converse(db: Session, user: User, message: str, conversation_id):
     draft = _draft(facts, proposed, completed, refused)
     if sinhala and ai_enabled():
         draft += "\n\nThe user wrote in Sinhala: reply in clear, simple Sinhala (සිංහල)."
-    reply = _phrase(db, user, conversation, message, draft, intent)
+    reply = (f"⏰ {device[0]['summary']}. Tap “Set alarm” to put it on this phone." if device
+             else _phrase(db, user, conversation, message, draft, intent))
     if sinhala and not _hf.has_sinhala(reply):
         reply = _agent.to_sinhala(db, user, reply) or reply
     db.add(Message(conversation_id=conversation.id, user_id=user.id, role="user", content=message, actions={}))
@@ -143,6 +153,7 @@ def converse(db: Session, user: User, message: str, conversation_id):
         "actions_proposed": proposed,
         "actions_completed": completed,
         "relevant_memories": [f"{item.category}: {item.content}" for item in memories],
+        "device_actions": device,
     }
 
 

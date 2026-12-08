@@ -539,6 +539,29 @@ class ChatOut(BaseModel):
     actions_proposed: list[ActionRef]
     actions_completed: list[ActionRef]
     relevant_memories: list[str] = Field(default_factory=list)
+    # Things only the phone can do (e.g. set an alarm): shown as a card; nothing happens until you tap it.
+    device_actions: list[dict] = Field(default_factory=list)
+
+
+class WakeEventIn(BaseModel):
+    type: Literal["wake", "backup", "guard"]
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    set: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    late_min: int | None = Field(default=None, ge=0, le=1440)
+    snoozes: int = Field(default=0, ge=0, le=10)
+    gave_up: bool = False
+    passed: bool | None = None
+    steps: list[str] = Field(default_factory=list, max_length=3)
+    at: int = Field(ge=0)
+
+    @field_validator("steps")
+    @classmethod
+    def _short(cls, v: list[str]) -> list[str]:
+        return [s[:12] for s in v]
+
+
+class WakeEventsIn(BaseModel):
+    events: list[WakeEventIn] = Field(max_length=60)
 
 
 class ConversationOut(ORMModel):
