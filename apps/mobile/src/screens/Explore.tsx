@@ -18,6 +18,7 @@ export const GROUPS: Group[] = [
     { key: "Schedule", icon: "⏰", title: "My schedule", hint: "Office, gym, sleep times", words: "office work time gym time wake sleep routine shift hours" },
     { key: "Review", icon: "🗓", title: "Review", hint: "Weekly review & about you", words: "week insights patterns about you reflect" },
     { key: "Balance", icon: "☀️", title: "Life balance", hint: "Target vs actual", words: "areas wheel" },
+    { key: "Alarm", icon: "⏰", title: "Smart alarm", hint: "Wake-up challenges, sunrise, stay-awake guard", words: "alarm wake up morning clock snooze sleep sunrise squats bath challenge get up early" },
     { key: "HQ", icon: "🏢", title: "Sakuna HQ (3D office)", hint: "Your whole life as a living 3D office + dashboard", words: "hq office 3d world dashboard building rooms game" },
     { key: "Roadmap", icon: "🧭", title: "Life roadmap", hint: "Your plan, checked daily; weekly, monthly, yearly reports", words: "roadmap plan life goals future progress report review monitor month year upgrade" },
   ] },

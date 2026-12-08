@@ -1,3 +1,4 @@
+import { AlarmNative, untilText, wakeStats } from "../alarm";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, FlatList, Linking, Modal, PanResponder, Share, Switch, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { peekToday, todayPath, type ApiRecord as Row } from "../api";
@@ -47,6 +48,7 @@ export function TodayScreen({ api, onError, onNotice, onOpen, pinnedBar }: { api
   const [prefs, setPrefs] = useState<Row | null>(saved?.prefs ?? null); const [brief, setBrief] = useState<Row | null>(saved?.brief?.kind === briefKind ? saved?.brief : null);
   const [goals, setGoals] = useState<Row | null>(saved?.goals ?? null); const [money, setMoney] = useState<Row | null>(saved?.money ?? null); const [edit, setEdit] = useState(false);
   const [sync, setSync] = useState<"" | "updating" | "offline">(saved ? "updating" : "");
+  const [nextAlarm] = useState(() => { try { return AlarmNative?.getStatus().nextAt || 0; } catch { return 0; } });
   const hasData = useRef(!!saved); hasData.current = hasData.current || !!t;
   const load = useCallback(() => {
     setSync(s => (hasData.current ? "updating" : s));
@@ -154,6 +156,9 @@ export function TodayScreen({ api, onError, onNotice, onOpen, pinnedBar }: { api
           <Muted small>“Drank 500 ml water; add milk to my buy list and remind me to call Amma at 6pm”</Muted></View></TouchableOpacity>
       <MicButton size={52} onError={onError} onText={spoken => { if (spoken.trim()) { askAssistant(spoken); onOpen("Assistant"); } }}/>
     </View>
+    {nextAlarm > 0 && <TouchableOpacity onPress={() => onOpen("Alarm")} activeOpacity={0.85} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 22, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassLine }}>
+      <Text style={{ fontSize: 22 }}>⏰</Text><View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "900" }}>{`Next alarm ${untilText(nextAlarm)}`}</Text>
+        <Muted small>{wakeStats().streak ? `🔥 ${wakeStats().streak}-day wake streak` : "Wake-up challenges + stay-awake guard"}</Muted></View><Text style={{ color: C.green, fontWeight: "900" }}>›</Text></TouchableOpacity>}
     <TouchableOpacity onPress={() => onOpen("HQ")} activeOpacity={0.85} style={[{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 26, backgroundColor: "#1a237e" },
       { backgroundImage: "linear-gradient(135deg, #5c6bc0 0%, #303f9f 55%, #1a237e 100%)" } as object, fx.glow("#3f51b5")]}>
       <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 22 }}>🏢</Text></View><View style={{ flex: 1 }}><Text style={{ color: "#fff", fontWeight: "900" }}>Enter Sakuna HQ</Text>

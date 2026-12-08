@@ -43,7 +43,7 @@ export async function updateWidget(api: Api, force = false): Promise<void> {
 }
 
 /** "sakuna://quick/water" → "water" (only our own known actions). */
-export function quickActionOf(url: string | null | undefined): "water" | "spend" | "ask" | "hq" | "open" | null {
+export function quickActionOf(url: string | null | undefined): "water" | "spend" | "ask" | "hq" | "alarm" | "open" | null {
   const m = /^sakuna:\/\/quick\/([a-z_]+)/.exec(url || "");
-  return m && ["water", "spend", "ask", "hq", "open"].includes(m[1]) ? m[1] as "water" | "spend" | "ask" | "hq" | "open" : null;
+  return m && ["water", "spend", "ask", "hq", "alarm", "open"].includes(m[1]) ? m[1] as "water" | "spend" | "ask" | "hq" | "alarm" | "open" : null;
 }

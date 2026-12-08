@@ -1,0 +1,6 @@
+{
+  "name": "sakuna-alarm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Smart wake alarm for Sakuna: exact alarms, native ringing screen with challenges, stay-awake guard (Android)."
+}

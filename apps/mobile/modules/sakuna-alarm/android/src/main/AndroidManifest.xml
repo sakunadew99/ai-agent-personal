@@ -1,0 +1,82 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+  <!-- Exact alarms: SCHEDULE_EXACT_ALARM up to Android 12L, USE_EXACT_ALARM (alarm clock apps) from Android 13 -->
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- ColorOS often only shows a ringing screen over other apps with "Display over other apps" allowed -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-feature android:name="android.hardware.sensor.stepdetector" android:required="false" />
+
+  <queries>
+    <!-- Voice challenge: the phone's speech recogniser -->
+    <intent>
+      <action android:name="android.speech.RecognitionService" />
+    </intent>
+  </queries>
+
+  <application>
+    <receiver android:name="expo.modules.sakunaalarm.AlarmReceiver" android:exported="false" />
+
+    <receiver android:name="expo.modules.sakunaalarm.BootReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
+
+    <service
+        android:name="expo.modules.sakunaalarm.AlarmService"
+        android:exported="false"
+        android:foregroundServiceType="mediaPlayback" />
+
+    <service
+        android:name="expo.modules.sakunaalarm.GuardService"
+        android:exported="false"
+        android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="Stay-awake check for a few minutes after the user's own wake-up alarm" />
+    </service>
+
+    <service
+        android:name="expo.modules.sakunaalarm.WindowService"
+        android:exported="false"
+        android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="Smart wake window: notices movement shortly before the user's alarm" />
+    </service>
+
+    <activity
+        android:name="expo.modules.sakunaalarm.AlarmActivity"
+        android:exported="false"
+        android:excludeFromRecents="true"
+        android:launchMode="singleTask"
+        android:taskAffinity="expo.modules.sakunaalarm.ring"
+        android:showWhenLocked="true"
+        android:turnScreenOn="true"
+        android:screenOrientation="portrait"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+    <activity
+        android:name="expo.modules.sakunaalarm.AlarmSetupActivity"
+        android:exported="false"
+        android:screenOrientation="portrait"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+  </application>
+</manifest>
