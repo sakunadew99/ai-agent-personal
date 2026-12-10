@@ -86,6 +86,20 @@ and AI features sold on unverified adherence numbers.
 Each step: plain code first, tests (including the user-B ownership test for new routes), phone type-check, CI, and the
 Android emulator test when native code changes.
 
+### Status (11 December 2026): all built
+
+| Item | Where | Commit |
+|---|---|---|
+| Q1-Q5, L2 | Focus set (sighing), Life board > Habits (if-then plan, migration 0047), Today "Exercise snacks", Review "Share my week" + partner, Sleep steadiness | 6d334c0 |
+| M1, M2, M5 | Review > 📈 Progress (`/progress/all`), mood patterns (`/mood/patterns`) on Progress and Journal, Feed hub > Saved > Quiz me | 861cc01 |
+| M3, M6, L1 | Money plan "Save more on payday", Feed hub > සිංහල text news (4 checked feeds), weekly experiment on Review and Progress | 5a7484a |
+| M4 | Shield list option "Pause instead of block" (PauseActivity) | ec283a9 |
+| L3, L4 | Feed hub > 🎧 Podcasts (7 checked shows, play in the in-app browser, no offline), website: Feed hub, My progress, money tools, delete lists | 0c006a8 |
+
+Still to check on the phone: the pause screen over a real app (needs the accessibility service on), podcast playback in
+the in-app browser, and the payday reminder with the save-more amount. Podcasts are not offline: that would need a
+native audio package (not added).
+
 ## Sources
 
 - Lally P. et al. (2010). How are habits formed. *Eur J Soc Psychol* 40(6). Summaries: [UCL news](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit), [UCL blog](https://blogs.ucl.ac.uk/bsh/2012/06/29/busting-the-21-days-habit-formation-myth/)
