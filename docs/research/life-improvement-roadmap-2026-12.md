@@ -1,0 +1,105 @@
+# Life-improvement research and roadmap (December 2026)
+
+Step 4 of the app brief: global best practice, the evidence behind it, what Sakuna already has, and what to build next.
+Each claim below was checked against the study itself (or its abstract) on 11 Dec 2026. Sources are at the end.
+
+## 1. Summary
+
+- Sakuna already has every section on the brief's list (habits and streaks, journal and mood, goals, sleep, fitness,
+  water, breathing, money, learning paths, news, an AI coach, dashboards). The gaps are not missing sections. They are:
+  **four overlapping dashboards**, **data that isn't connected** (mood is logged but never related to sleep, steps or
+  screen time), and **a few evidence-backed techniques that are cheap to add** (if-then plans, cyclic sighing,
+  exercise snacks, sleep regularity, screen-time friction, "save more on payday").
+- Two current defaults already match the evidence: the **8,000-step goal** (Paluch 2022) and the **"never miss twice"
+  / streak-freeze** design (Lally 2010: one missed day doesn't break habit formation).
+- The 2026 app trend is AI coaching. Its benefit claims (for example "3x adherence") come from vendor blogs with no
+  study behind them, so Sakuna keeps plain-code facts first and AI wording as an optional layer.
+
+## 2. What Sakuna already has
+
+| Area (brief) | Already in Sakuna | Evidence fit |
+|---|---|---|
+| Habits and streaks | Life board habits with strength, tiny versions, never-miss-twice, streak freeze, habit stacking, 66-day journey (Mindset) | Matches Lally 2010 (66 days median, missed days OK) |
+| Journal and mood | Journal with mood calendar, gratitude, WOOP, scripting; coach check-ins (energy, mood) | Gratitude/expressive writing help a little (small effects) |
+| Goals and planning | Dreams (goals + milestones + forecast), Life roadmap, Plan (day/week), Focus engine | WOOP = mental contrasting + implementation intentions |
+| Health | Sleep (phone + Mi Band), gym, body, water, medicines, smart alarm with morning proof | Step goal 8,000 matches Paluch 2022 |
+| Breathing / meditation | 1-minute breathing as a tiny habit; hook-ups in Brain gym | No exhale-focused (cyclic sighing) practice yet |
+| Money | Money hub, money plan, savings jars, bills, CSE investing, "Can I afford it?" | No commitment-to-save-more device yet |
+| Learning | Pathways, learning radar, IELTS/German exam coach, FSRS flashcards, Brain gym | FSRS + retrieval practice already used for cards |
+| News | News digest; Feed hub with BBC News සිංහල | Sinhala text news not yet |
+| AI coach | Assistant, AI team, Life coach, weekly review | Facts in plain code, AI optional (good) |
+| Dashboard | Today, Life Compass (7 areas), Life balance, Weekly review, Sakuna HQ, About you | **Four overlapping views** |
+
+## 3. Evidence that shapes the proposals
+
+| Finding | Study | Strength |
+|---|---|---|
+| New habits took a median 66 days to become automatic (range 18 to 254); missing one day didn't matter, inconsistency did | Lally et al. 2010, *Eur J Soc Psychol* (n = 82 completers) | Small field study, widely replicated idea |
+| "When X happens, I will do Y" plans raise goal attainment, d = 0.65 | Gollwitzer & Sheeran 2006 meta-analysis (94 studies, ~8,000 people) | Strong; later reviews smaller (g ≈ 0.3) |
+| WOOP / mental contrasting with implementation intentions, g = 0.34 | Wang, Wang & Gai 2021 meta-analysis (21 studies, 15,907 people) | Moderate, possible publication bias |
+| Monitoring progress raises goal attainment, d = 0.40; bigger when written down or shared | Harkin et al. 2016, *Psychol Bull* (138 RCTs, 19,951 people) | Strong |
+| More daily steps → lower mortality, levelling off at 6-8k (60+) and 8-10k (under 60) | Paluch et al. 2022, *Lancet Public Health* (15 cohorts, 47,471 adults) | Strong (observational) |
+| Three 1-2 minute bursts of vigorous everyday activity linked to 38-40% lower all-cause mortality in non-exercisers | Stamatakis et al. 2022, *Nature Medicine* (25,241 people, UK Biobank) | Observational |
+| 5 minutes a day of cyclic sighing (long exhales) improved mood more than mindfulness meditation | Balban et al. 2023, *Cell Reports Medicine* (RCT, 111 people, 1 month) | One RCT |
+| Sleep regularity predicted mortality better than sleep duration (20-48% lower risk in more regular sleepers) | Windred et al. 2024, *Sleep* (~61,000 people, accelerometers) | Observational |
+| A short pause before opening an app cut openings by 57% over 6 weeks | Grüning et al. 2023, *PNAS* (n = 280 field + 500 online) | Good, one field study |
+| Committing future raises to savings: saving rate 3.5% → 13.6% over 40 months | Thaler & Benartzi 2004, *J Political Economy* | Famous; causal evidence rated low (self-selection) |
+| Testing yourself beats re-reading for retention after days | Roediger & Karpicke 2006, *Psychol Science* | Strong, long research line |
+| Gratitude practice: small effects (wellbeing g = 0.22; depression/anxiety g ≈ −0.29) | Kirca et al. 2023; Cregg & Cheavens 2021 | Small but consistent |
+| Expressive writing: small average effect (r = .075) | Frattaroli 2006, *Psychol Bull* (146 studies) | Small |
+
+## 4. Proposals
+
+Effort: S = a day or less, M = a few days, L = a week or more. All plain code first; AI only rewords or explains.
+
+| # | Idea | Why it helps | Evidence | Effort | Connects to |
+|---|---|---|---|---|---|
+| Q1 | **Cyclic sighing, 5 minutes** (guided, two inhales + long exhale, timer) | Fastest proven mood lift in the list; good before study, an exam or sleep | Balban 2023 RCT | S | Focus timer, Mindset, Brain gym body set, alarm morning screen |
+| Q2 | **If-then plans on habits** ("When I ___, I will ___"), shown as the reminder text | Medium-large effect on doing the habit | Gollwitzer & Sheeran 2006 | S | Life board habits, habit stacking, never-miss-twice |
+| Q3 | **Exercise snacks**: 3 × 1-minute bursts (stairs, fast walk, squats) as a daily card with a counter | Big health link for people who don't exercise; fits a busy day | Stamatakis 2022 | S | Today card, Gym, Brain gym cardio, alarm squats, points |
+| Q4 | **Share my week** (one tap: a summary text to a partner you choose; never automatic) | Progress that is recorded or shared works better | Harkin 2016 | S | Weekly review, alarm accountability share |
+| Q5 | **Sleep regularity score** (how steady bed and wake times are, 0-100) with a "steady bedtime" tip | Regularity mattered more than hours in the largest study | Windred 2024 | S-M | Sleep screen, smart alarm bedtime suggestion, Compass health |
+| M1 | **One "My progress" page**: Compass's 7 areas with weekly trends, Life balance targets, the weekly review's wins/fixes and HQ numbers in one place (the others link here) | Removes 4 overlapping dashboards; one place to monitor = more monitoring | Harkin 2016 | M | Compass, Balance, Review, HQ, About you |
+| M2 | **Mood patterns** (Daylio-style, plain statistics): mood vs sleep, steps, screen time, focus minutes, journaling, with "what lifts your mood" | Turns logged moods into something you can act on | Self-monitoring (Harkin 2016) | M | Journal mood, coach check-ins, Health, Day tracker, Shield usage |
+| M3 | **Save more on payday**: commit a % of each future raise or bonus to savings; payday reminder shows the amount (you move the money yourself) | Pre-commitment beats willpower | Thaler & Benartzi 2004 (caveat: self-selection) | S-M | Money plan payday, savings jars; never auto-transfers |
+| M4 | **Pause before opening** (Shield option): a 5-second breathe screen with "open anyway / not now" instead of a hard block | Cut app openings by 57% in a field study; softer than blocking | Grüning 2023 | M (native, emulator test) | Shield, in-app nudges, Focus |
+| M5 | **Quiz me on what I saved**: 3 questions from a saved Feed article or note, then into the FSRS card queue | Testing yourself is what makes reading stick | Roediger & Karpicke 2006; FSRS | M | Feed hub Saved, Notes, Learning cards (FSRS) |
+| M6 | **Sinhala text news** in the digest (verified Sinhala RSS feeds, same checks as the channels) | Sri Lanka news in Sinhala, not only BBC clips | — | M | News digest, Feed hub News and සිංහල tabs |
+| L1 | **Weekly experiment coach**: from the week's numbers, one small experiment ("bed by 22:30 on 5 nights"), tracked and reviewed next week | Turns the review into one concrete change; AI optional | Monitoring + implementation intentions | L | Weekly review, Life coach, AI team, approvals |
+| L2 | **One accountability partner** (opt-in, sees only the weekly summary you send) | Public commitment strengthens monitoring | Harkin 2016 (public reporting) | L | Share my week, Rewards |
+| L3 | **Podcasts in the Feed hub** (Sinhala + English, offline) | Learning while walking or commuting | — | L (new native audio package) | Feed hub |
+| L4 | **Website parity** for Feed hub, delete lists, money tools | Same features on the computer | — | M | apps/web |
+
+Not recommended: a "21 days to a habit" message (no evidence; Lally found a median of 66), a 10,000-step-only goal
+(benefits level off earlier; Sakuna's 8,000 is right), punishing a broken streak (people quit the app; keep the freeze),
+and AI features sold on unverified adherence numbers.
+
+## 5. Roadmap
+
+1. **Quick wins (about a week together):** Q1 cyclic sighing → Q2 if-then habits → Q3 exercise snacks → Q4 share my
+   week → Q5 sleep regularity.
+2. **Major features:** M1 one progress page (also removes duplication) → M2 mood patterns → M3 save more on payday →
+   M5 quiz me on what I saved → M6 Sinhala text news → M4 pause before opening (native, last because it needs an
+   emulator-tested APK).
+3. **Long term:** L1 weekly experiment coach → L2 accountability partner → L4 website parity → L3 podcasts.
+
+Each step: plain code first, tests (including the user-B ownership test for new routes), phone type-check, CI, and the
+Android emulator test when native code changes.
+
+## Sources
+
+- Lally P. et al. (2010). How are habits formed. *Eur J Soc Psychol* 40(6). Summaries: [UCL news](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit), [UCL blog](https://blogs.ucl.ac.uk/bsh/2012/06/29/busting-the-21-days-habit-formation-myth/)
+- Gollwitzer P. & Sheeran P. (2006). Implementation intentions and goal achievement. *Adv Exp Soc Psychol* 38: [NCI summary](https://cancercontrol.cancer.gov/brp/research/constructs/implementation-intentions)
+- Wang G., Wang Y., Gai X. (2021). MCII meta-analysis. *Front Psychol*: [PMC8149892](https://pmc.ncbi.nlm.nih.gov/articles/PMC8149892)
+- Harkin B. et al. (2016). Does monitoring goal progress promote goal attainment? *Psychol Bull* 142(2): [White Rose eprint](https://eprints.whiterose.ac.uk/87431/), [APA press release](https://www.apa.org/news/press/releases/2015/10/progress-goals)
+- Paluch A. et al. (2022). Daily steps and all-cause mortality. *Lancet Public Health* 7(3): [PubMed 35247352](https://pubmed.ncbi.nlm.nih.gov/35247352/)
+- Stamatakis E. et al. (2022). VILPA and mortality. *Nature Medicine* 28: [PMC9800274](https://pmc.ncbi.nlm.nih.gov/articles/PMC9800274)
+- Balban M. et al. (2023). Brief structured respiration practices. *Cell Rep Med* 4(1): [PubMed 36630953](https://pubmed.ncbi.nlm.nih.gov/36630953/), [Stanford Medicine](https://med.stanford.edu/news/insights/2023/02/cyclic-sighing-can-help-breathe-away-anxiety.html)
+- Windred D. et al. (2024). Sleep regularity and mortality. *Sleep* 47(1): [PMC10782501](https://pmc.ncbi.nlm.nih.gov/articles/PMC10782501), [UK Biobank](https://www.ukbiobank.ac.uk/publications/sleep-regularity-is-a-stronger-predictor-of-mortality-risk-than-sleep-duration-a-prospective-cohort-study/)
+- Grüning D., Riedel F., Lorenz-Spreen P. (2023). Directing smartphone use through the self-nudge app one sec. *PNAS* 120(8): [PMC9974409](https://pmc.ncbi.nlm.nih.gov/articles/PMC9974409)
+- Thaler R. & Benartzi S. (2004). Save More Tomorrow. *J Political Economy* 112(S1): [RePEc](https://ideas.repec.org/a/ucp/jpolec/v112y2004is1ps164-s187.html), [US DoL CLEAR review](https://clear.dol.gov/study/save-more-tomorrow%E2%84%A2-using-behavioral-economics-increase-employee-saving-thaler-benartzi-2004)
+- Roediger H. & Karpicke J. (2006). Test-enhanced learning. *Psychol Science* 17(3): [PDF](https://psychology.ecu.edu/wp-content/pv-uploads/sites/216/2019/03/Roediger-Karpicke-2006.pdf)
+- Kirca A., Malouff J., Meynadier J. (2023). Gratitude interventions meta-analysis: [Springer](https://link.springer.com/10.1007/s41042-023-00086-6); Cregg D. & Cheavens J. (2021): [Springer](https://link.springer.com/article/10.1007/s10902-020-00236-6)
+- Frattaroli J. (2006). Experimental disclosure meta-analysis. *Psychol Bull* 132(6): [PDF](https://Www.Gwern.net/doc/psychology/2006-frattaroli.pdf)
+- FSRS in Anki 23.10: [Anki FAQ](https://faqs.ankiweb.net/what-spaced-repetition-algorithm), [fsrs4anki](https://github.com/open-spaced-repetition/fsrs4anki)
+- 2026 app trends (vendor and blog sources, unverified numbers): [mainquest.net](https://www.mainquest.net/habit-tracking-2026-trends-analysis), [habit-streak.com](https://habit-streak.com/en/blog/habit-tracking/state-of-habit-tracking-2026)
