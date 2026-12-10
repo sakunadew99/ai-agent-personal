@@ -548,6 +548,13 @@ def feed_sinhala(user: User = Depends(get_current_user)):
     return feed_hub.sinhala()
 
 
+@router.get("/feed/podcasts")
+def feed_podcasts(lang: str = Query(default="all", pattern="^(all|si|en|de)$"), user: User = Depends(get_current_user)):
+    """Latest episodes from a few checked podcasts (Sinhala, English and German learning, psychology, tech, news)."""
+    from app.services import podcasts
+    return podcasts.latest(lang)
+
+
 @router.get("/feed/saved")
 def feed_saved(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """What you saved and your Watch later list (newest first)."""

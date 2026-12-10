@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiRequest, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { RecentList } from "./FeedProgressPages";
 
 const ICON: Record<string, string> = { work: "💼", money: "💰", health: "💪", learning: "📚", relationships: "🤝", rest: "🌿", home: "🏠" };
 const HOW: Record<string, string> = {
@@ -81,5 +82,7 @@ export function BalancePage({ token }: { token: string }) {
         <p className="muted">{v.signals.avg_sleep_hours != null ? `Sleep averaged ${v.signals.avg_sleep_hours} h over ${v.signals.sleep_nights_logged} logged nights.` : "No sleep logged this week. Sync your band or add sleep in Health."}</p>
         <small className="muted">{v.note}</small></section>
     </div>
+    <RecentList token={token} title="🗂 Recent entries" path="/balance/entries" del={r => `/balance/entries/${r.id}`}
+      label={r => `${r.local_date} · ${r.area}: ${Number(r.amount)} ${r.unit}${r.note ? ` · ${r.note}` : ""}`}/>
   </>;
 }

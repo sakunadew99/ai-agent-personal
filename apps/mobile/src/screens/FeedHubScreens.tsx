@@ -25,10 +25,10 @@ type Lang = "all" | "si" | "en";
 
 const SINHALA = /[඀-෿]/;
 const CAT_ICON: Record<string, string> = { technology: "💻", educational: "📚", motivational: "🔥", psychology: "🧠" };
-const TABS = ["foryou", "videos", "psych", "articles", "news", "si", "saved"] as const;
+const TABS = ["foryou", "videos", "psych", "articles", "news", "si", "pods", "saved"] as const;
 type Tab = typeof TABS[number];
 const TAB_LABEL: Record<Tab, string> = { foryou: "✨ For you", videos: "🎬 Videos", psych: "🧠 Psychology", articles: "📰 Articles", news: "🗞 News",
-  si: "🇱🇰 සිංහල", saved: "🔖 Saved" };
+  si: "🇱🇰 සිංහල", pods: "🎧 Podcasts", saved: "🔖 Saved" };
 const LANG_KEY = "sakuna.feedLang";
 
 /** The hub: tab bar on top, the chosen tab below. */
@@ -43,6 +43,7 @@ export function FeedHubScreen({ api, onError, onNotice, onOpenReels, initial = "
       {tab === "articles" && <HubList key="articles" api={api} onError={onError} onNotice={onNotice} path="/hub?kind=post" title="📰 ARTICLES FOR YOU"/>}
       {tab === "news" && <NewsScreen api={api} onError={onError} onNotice={onNotice}/>}
       {tab === "si" && <SinhalaTab api={api} onError={onError} onNotice={onNotice}/>}
+      {tab === "pods" && <PodcastsTab api={api} onError={onError} onNotice={onNotice}/>}
       {tab === "saved" && <SavedTab api={api} onError={onError} onNotice={onNotice}/>}
     </View>
   </View>;
@@ -271,4 +272,39 @@ function QuizSheet({ api, item, onClose, onError, onNotice, onOpen }: Props & { 
       <Muted small>{quiz.source === "ai" ? "Questions written by AI from the title only." : "Testing yourself beats re-reading for what you still remember a week later."}</Muted>
     </View>}
   </Sheet>;
+}
+
+// ------------------------------------------------------------------------------------------------ Podcasts
+
+const POD_LANGS = [["all", "All"], ["si", "සිංහල"], ["en", "English"], ["de", "Deutsch"]] as const;
+const POD_TOPIC: Record<string, string> = { news: "🗞", english: "🇬🇧", german: "🇩🇪", psychology: "🧠", technology: "💻" };
+
+/** Latest episodes from a few checked shows; ▶ plays in the in-app browser (counted as learning time). */
+function PodcastsTab({ api, onError, onNotice }: Props) {
+  const [lang, setLang] = useState<(typeof POD_LANGS)[number][0]>("all");
+  const [v, setV] = useState<Row | null>(null);
+  const { save } = useActions(api, onNotice, onError);
+  const load = useCallback(() => { setV(null); api<Row>(`/feed/podcasts?lang=${lang}`).then(setV).catch(e => onError(msg(e))); }, [api, lang, onError]);
+  useEffect(() => { load(); }, [load]);
+  const play = (e: Row) => openInApp(String(e.audio), String(e.title), { category: "study", note: `Podcast: ${String(e.show)} · ${String(e.title).slice(0, 60)}` });
+  return <Screen onRefresh={load}>
+    <Line>{POD_LANGS.map(([k, label]) => <TouchableOpacity key={k} onPress={() => setLang(k)} style={chip(lang === k)}>
+      <Text style={{ color: lang === k ? C.green : C.text2, fontWeight: "800" }}>{label}</Text></TouchableOpacity>)}</Line>
+    {!v ? <Empty>Loading episodes…</Empty> : <Card style={{ gap: 2 }}>
+      <Kicker>{`🎧 LATEST · ${(v.shows as Row[]).map(s => s.name).join(", ")}`}</Kicker>
+      {(v.episodes as Row[]).map(e => <View key={String(e.audio)} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line, gap: 4 }}>
+        <TouchableOpacity onPress={() => play(e)}><Text style={{ color: C.text, fontWeight: "800" }} numberOfLines={2}>{`▶ ${e.title}`}</Text></TouchableOpacity>
+        <Muted small>{[`${POD_TOPIC[e.topic] || "🎧"} ${e.show}`, e.minutes ? `${e.minutes} min` : null, e.published ? String(e.published).slice(0, 10) : null].filter(Boolean).join(" · ")}</Muted>
+        {!!e.about && <Text style={{ color: C.text2, lineHeight: 19 }} numberOfLines={2}>{String(e.about)}</Text>}
+        <Line>
+          <TouchableOpacity onPress={() => play(e)} hitSlop={6}><Text style={{ color: C.green, fontWeight: "800" }}>▶ Play</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => save({ url: e.page || e.audio, title: `🎧 ${e.title}` })} hitSlop={6}><Text style={{ color: C.green, fontWeight: "800" }}>🔖 Save</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => save({ url: e.page || e.audio, title: `🎧 ${e.title}` }, true)} hitSlop={6}><Text style={{ color: C.blue, fontWeight: "800" }}>⏰ Later</Text></TouchableOpacity>
+        </Line>
+      </View>)}
+      {!(v.episodes as Row[]).length && <Muted small>No episodes right now. Pull down to try again.</Muted>}
+    </Card>}
+    {!!v && (v.errors as string[]).map(x => <Muted key={x} small>{`⚠️ ${x}`}</Muted>)}
+    {!!v && <Muted small>{v.how}</Muted>}
+  </Screen>;
 }

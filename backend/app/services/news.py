@@ -65,8 +65,8 @@ def check_url(url: str) -> str:
     return url.strip()
 
 
-def _download(url: str) -> bytes:
-    """GET with manual redirects (each hop re-checked), a 15 s timeout and a 3 MB cap."""
+def _download(url: str, max_bytes: int = MAX_BYTES) -> bytes:
+    """GET with manual redirects (each hop re-checked), a 15 s timeout and a size cap (3 MB unless the caller says)."""
     current = check_url(url)
     with httpx.Client(follow_redirects=False, timeout=15, headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"}) as client:
         for _ in range(4):
@@ -79,7 +79,7 @@ def _download(url: str) -> bytes:
                 data = b""
                 for chunk in resp.iter_bytes():
                     data += chunk
-                    if len(data) > MAX_BYTES:
+                    if len(data) > max_bytes:
                         raise ValueError("feed is too large")
                 return data
     raise ValueError("too many redirects")

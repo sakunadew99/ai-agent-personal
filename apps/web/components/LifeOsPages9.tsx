@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest as call, patchJson, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Card, Hero, Ring } from "./Charts";
 import { duration as hm } from "@/lib/dates";
+import { RecentList } from "./FeedProgressPages";
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -70,6 +71,11 @@ export function SleepPage({ token }: { token: string }) {
     {(v.insights as string[]).map(t => <p key={t} className="d-note">💡 {t}</p>)}
     <Card kicker={`Last ${n.length} nights`} title={`Debt this week ${hm(Number(v.debt_minutes_week))}`}>{n.map(x => <p key={String(x.night)}>{String(x.night).slice(5)} · <b>{x.bed} → {x.wake}</b> · {x.hours} h <span className="d-note">({x.source}{x.interruptions ? `, ${x.interruptions} checks` : ""})</span></p>)}
       <p className="d-note">{v.how}</p></Card>
+    {v.regularity && <Card kicker={`🕰 Sleep steadiness · ${v.regularity.score}/100 · ${v.regularity.label}`}>
+      <p className="d-note">{`Bedtime ±${v.regularity.bed_spread_min} min · wake ±${v.regularity.wake_spread_min} min over ${v.regularity.nights} nights.`}</p>
+      <p>{v.regularity.tip || "Same bed and wake time every day (±30 min) matters more than hours slept."}</p></Card>}
+    <RecentList token={token} title="😴 Recent nights" path="/health/sleep" del={r => `/health/sleep/${r.id}`}
+      label={r => `${String(r.end_at).slice(0, 10)} · ${(Number(r.duration_minutes) / 60).toFixed(1)} h · ${new Date(String(r.start_at)).toTimeString().slice(0, 5)} → ${new Date(String(r.end_at)).toTimeString().slice(0, 5)} · ${r.source}`}/>
   </div>;
 }
 
