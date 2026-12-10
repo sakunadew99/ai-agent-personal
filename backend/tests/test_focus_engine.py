@@ -1,6 +1,7 @@
 """Life OS Phase 2: focus engine (target, review, task done, next step as task, today view) and avoid-habits."""
 import uuid
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -60,7 +61,12 @@ def test_full_focus_flow_with_review(api):
         from app.models.entities import Task
         assert db.get(Task, uuid.UUID(task["id"])).status == "done"
     today = api("GET", "/focus/today", expect=200).json()
-    assert today["active"] is None and today["sessions"] == 1 and today["minutes"] >= 49 and today["avg_rating"] == 4
+    local = datetime.now(ZoneInfo("Asia/Colombo"))
+    if (local - timedelta(minutes=50)).date() != local.date():
+        # run between 00:00 and 00:50 Colombo: the session started yesterday, so it counts for yesterday (correct)
+        assert today["active"] is None and today["sessions"] == 0
+    else:
+        assert today["active"] is None and today["sessions"] == 1 and today["minutes"] >= 49 and today["avg_rating"] == 4
     assert today["best_hours"] and len(today["week"]) == 7
     api("PATCH", f"/focus/sessions/{s['id']}/finish", {"distractions": 0}, 409)              # already finished
 

@@ -1,7 +1,8 @@
 """Morning plan, weekly insights, auto time entries, nudges, all-in net worth, export, privacy switches, data retention,
 voice logging (gym + day tracker) with undo, and a smoke test that every screen's data loads for a new user."""
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+from datetime import date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -65,7 +66,7 @@ def test_today_plan_week_insights_nudge(client):
 
 def test_auto_entries_fill_the_day(client):
     api = _user(client)
-    api("POST", "/gym/workouts", {"title": "Leg day", "duration_minutes": 60, "started_at": datetime.now(timezone.utc).replace(minute=0).isoformat(),
+    api("POST", "/gym/workouts", {"title": "Leg day", "duration_minutes": 60, "started_at": datetime.now(ZoneInfo("Asia/Colombo")).replace(minute=0, second=0, microsecond=0).isoformat(),  # this hour, local
                                   "sets": [{"exercise": "Squat", "weight_kg": 80, "reps": 5}]}, 201)
     r = api("GET", "/day/report", expect=200).json()
     assert any(a["source"] == "gym" and a["category"] == "exercise" for a in r["auto"])

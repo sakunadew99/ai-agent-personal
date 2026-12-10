@@ -129,8 +129,9 @@ def coding_profile_delete(profile_id: uuid.UUID, db: Session = Depends(get_db), 
 def language_daily_cards(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Add today's 5 new German and 5 new English words to your flashcards (once a day; never repeats a word)."""
     from app.services import language
-    today = datetime.now(zone(profile_for(db, user).timezone)).date()
-    out = [language.add_daily_cards(db, user.id, lang, today) for lang in ("german", "english")]
+    tz = zone(profile_for(db, user).timezone)
+    today = datetime.now(tz).date()
+    out = [language.add_daily_cards(db, user.id, lang, today, tz=tz) for lang in ("german", "english")]
     db.commit(); return {"decks": out}
 
 

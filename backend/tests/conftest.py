@@ -1,4 +1,11 @@
 import os
+import time
+
+# The app's default time zone is Asia/Colombo: a test's date.today() / datetime.now() must mean the same day the app
+# uses for a new user. On a UTC machine (GitHub CI) they disagreed every night from 00:00 to 05:30 Sri Lanka time.
+os.environ["TZ"] = "Asia/Colombo"
+if hasattr(time, "tzset"):          # Linux / macOS (CI); Windows already uses the computer's zone
+    time.tzset()
 
 # API tests need a database. CI provides PostgreSQL (with migrations applied) through DATABASE_URL;
 # locally, fall back to an in-memory SQLite database. Must run before the app's settings are imported.

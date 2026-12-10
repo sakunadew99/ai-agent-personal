@@ -141,13 +141,15 @@ def _ai_words(db: Session, user_id, lang: str, have: set[str], n: int) -> list[t
     return out[:n]
 
 
-def add_daily_cards(db: Session, user_id, lang: str, today: date, count: int = 5) -> dict:
-    """Add today's new words (once per day). The next words are the first ones from the bank not yet in your deck."""
+def add_daily_cards(db: Session, user_id, lang: str, today: date, count: int = 5, tz=None) -> dict:
+    """Add today's new words (once per day). The next words are the first ones from the bank not yet in your deck.
+    "Today" starts at midnight in your time zone (a midnight without one was read as UTC: 05:30 in Colombo, so between
+    00:00 and 05:30 every tap added five more words)."""
     from datetime import datetime, time
-    from app.core.clock import now_utc
+    from app.core.clock import now_utc, zone
     deck = DECK[lang]
     have = set(db.scalars(select(Flashcard.front).where(Flashcard.user_id == user_id, Flashcard.deck == deck)).all())
-    today_start = datetime.combine(today, time.min)
+    today_start = datetime.combine(today, time.min, tzinfo=tz or zone("Asia/Colombo"))
     added_today = db.scalar(select(func.count()).select_from(Flashcard).where(Flashcard.user_id == user_id, Flashcard.deck == deck,
                                                                               Flashcard.created_at >= today_start)) or 0
     fresh = [w for w in BANKS[lang] if w[0] not in have][:max(0, count - added_today)]

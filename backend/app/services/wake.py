@@ -181,10 +181,15 @@ def save_events(db: Session, user: User, events: list[dict]) -> dict:
             points += game.award_safely(db, user.id, "routine", f"proof:{e.get('date')}", reason, proof_pts, "health")
     w["events"] = sorted(log, key=lambda x: x.get("at") or 0)[-150:]
     _save(p, w)
-    return {"saved": saved, "points": points, **stats_from(w["events"])}
+    return {"saved": saved, "points": points, **stats_from(w["events"], _local_today(p))}
 
 
-def stats_from(events: list[dict]) -> dict:
+def _local_today(p) -> date:
+    from app.core.clock import zone
+    return datetime.now(zone(getattr(p, "timezone", None) or "Asia/Colombo")).date()
+
+
+def stats_from(events: list[dict], today: date | None = None) -> dict:
     wakes = [e for e in events if e.get("type") in ("wake", "backup")]
     relapse_days = {e.get("date") for e in events if e.get("type") == "guard" and e.get("passed") is False}
     proofs = [e for e in events if e.get("type") == "proof"]
@@ -199,7 +204,7 @@ def stats_from(events: list[dict]) -> dict:
             best = max(best, run)
         else:
             run = 0
-    week_from = (date.today() - timedelta(days=6)).isoformat()
+    week_from = ((today or date.today()) - timedelta(days=6)).isoformat()
     week = [e for e in wakes if (e.get("date") or "") >= week_from]
     snoozes = sum(int(e.get("snoozes") or 0) for e in week)
     relapses = sum(1 for d in relapse_days if (d or "") >= week_from)
@@ -231,4 +236,5 @@ def stats_from(events: list[dict]) -> dict:
 
 
 def stats(db: Session, user: User) -> dict:
-    return stats_from(_wake(_profile(db, user.id)).get("events") or [])
+    p = _profile(db, user.id)
+    return stats_from(_wake(p).get("events") or [], _local_today(p))

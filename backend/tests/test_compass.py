@@ -67,7 +67,9 @@ def test_seven_areas_from_real_data(client):
     user_id = uuid.UUID(str(api("GET", "/me", expect=200).json()["user"]["id"]))
     now = datetime.now(timezone.utc)
     with SessionLocal() as db:
-        db.add(SleepRecord(user_id=user_id, start_at=now - timedelta(hours=8), end_at=now - timedelta(minutes=30), duration_minutes=450))
+        # woke up just now (not 30 minutes ago: from 00:00 to 00:30 that was yesterday's night), 7.5 hours of sleep
+        end = now - timedelta(seconds=5)
+        db.add(SleepRecord(user_id=user_id, start_at=end - timedelta(minutes=450), end_at=end, duration_minutes=450))
         db.commit()
     plans = {p["exam"]: p for p in api("GET", "/exams", expect=200).json()}
     api("POST", f"/exams/{plans['ielts']['id']}/log", {"skill": "listening", "minutes": 30}, 201)
