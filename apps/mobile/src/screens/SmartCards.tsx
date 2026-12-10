@@ -30,18 +30,6 @@ export function TodayPlanCard({ api, onOpen }: { api: Api; onOpen: (t: string) =
   </Card>;
 }
 
-/** Home: a gentle nudge when today's distracting phone time is high. */
-export function NudgeBanner({ api, onOpen }: { api: Api; onOpen: (t: string) => void }) {
-  const [n, setN] = useState<Row | null>(null);
-  const [hidden, setHidden] = useState(false);
-  useEffect(() => { api<Row>("/nudge").then(r => setN(r.nudge)).catch(() => setN(null)); }, [api]);
-  if (!n || hidden) return null;
-  return <TouchableOpacity onPress={() => onOpen("Focus")} style={{ borderRadius: 18, padding: 14, gap: 4, backgroundColor: n.level === "high" ? "#3a1620" : "#3a2a12", borderWidth: 1, borderColor: n.level === "high" ? C.red : C.amber }}>
-    <Line><Text style={{ color: C.text, fontWeight: "900", flex: 1 }}>📱 Phone check</Text><TouchableOpacity onPress={() => setHidden(true)}><Text style={{ color: C.muted }}>✕</Text></TouchableOpacity></Line>
-    <Text style={{ color: C.text }}>{n.text}</Text><Text style={{ color: C.green, fontWeight: "800" }}>Start a focus block ›</Text>
-  </TouchableOpacity>;
-}
-
 /** Day tracker: the last 7 days at a glance with plain-language patterns. */
 export function WeekInsightsCard({ api }: { api: Api }) {
   const [w, setW] = useState<Row | null>(null);

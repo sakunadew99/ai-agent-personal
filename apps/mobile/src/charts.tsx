@@ -204,14 +204,6 @@ export function Segments<T extends string>({ options, value, onChange, labels }:
     <Text style={[k.segText, value === o && k.segTextOn]} numberOfLines={1}>{labels?.[o] ?? o}</Text></TouchableOpacity>)}</View>;
 }
 
-/** Ring sized to share a row with text, for compact "score" cards. */
-export function ScoreCard({ title, value, sub, color = C.green, children }: { title: string; value: number; sub?: string; color?: string; children?: ReactNode }) {
-  return <View style={[k.tile, fx.shadow(0.6), { flexDirection: "row", alignItems: "center", gap: 14 }]}>
-    <Ring value={value} size={84} color={color} label={`${Math.round(value)}`} sub="%"/>
-    <View style={{ flex: 1, gap: 4 }}><Text style={k.sectionTitle}>{title}</Text>{!!sub && <Text style={k.tileHint}>{sub}</Text>}{children}</View>
-  </View>;
-}
-
 const k = StyleSheet.create({
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   ringLabel: { color: C.text, fontWeight: "900", letterSpacing: -1 },

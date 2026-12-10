@@ -20,4 +20,3 @@ export async function errorReport(): Promise<string> {
   return head + (list.length ? list.map(e => `\n[${e.at}] ${e.where}: ${e.message}`).join("") : "\nNo errors recorded. 🎉");
 }
 
-export async function clearErrors() { try { await SecureStore.deleteItemAsync(KEY); } catch { /* ignore */ } }

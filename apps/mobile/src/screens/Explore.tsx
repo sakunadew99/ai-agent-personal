@@ -176,20 +176,6 @@ export function ExploreScreen({ open, api, openAny, pinned = [], onPin, bodyOver
   </ScrollView>;
 }
 
-/** Home: a search pill plus six big shortcuts. */
-export function QuickLaunch({ open, onSearch }: { open: (t: MoreTarget) => void; onSearch: () => void }) {
-  const picks: MoreTarget[] = ["Dreams", "Invest", "Health", "Skills", "Learning", "Meds"];
-  const items = picks.map(k => ALL.find(i => i.key === k)!);
-  return <View style={{ gap: 12 }}>
-    <TouchableOpacity onPress={onSearch} activeOpacity={0.8} style={[{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.glass, borderRadius: 99, paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1, borderColor: C.glassLine }, fx.shadow(0.5)]}>
-      <Text style={{ fontSize: 15 }}>🔍</Text><Text style={{ color: C.muted, fontSize: 14, flex: 1 }}>Search Sakuna…</Text><Text style={{ color: C.green, fontWeight: "800", fontSize: 12 }}>All apps ›</Text></TouchableOpacity>
-    <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 }}>{items.map(i =>
-      <TouchableOpacity key={i.key} onPress={() => { void rememberScreen(i.key); open(i.key); }} style={[{ width: "31.5%", alignItems: "center", gap: 8, backgroundColor: C.glass, borderRadius: 24, paddingVertical: 14, borderWidth: 1, borderColor: C.glassLine }, fx.shadow(0.5)]}>
-        <IconBubble icon={i.icon} color={i.color} size={48}/>
-        <Text style={{ color: C.text, fontSize: 12, fontWeight: "800" }} numberOfLines={1}>{i.title.replace(" (CSE)", "").replace(" & Mi Band", "")}</Text></TouchableOpacity>)}</View>
-  </View>;
-}
-
 
 /** The hub a screen belongs to (for the chip bar that links sibling screens). */
 export function hubOf(key: string): Group | null {
@@ -213,4 +199,3 @@ export function PinnedLaunch({ pinned, open }: { pinned: string[]; open: (t: Mor
       <Text style={{ color: C.text, fontSize: 10.5, fontWeight: "800" }} numberOfLines={1}>{i.title.split(" ")[0]}</Text></TouchableOpacity>)}</View>;
 }
 
-export const ALL_SCREENS = ALL;

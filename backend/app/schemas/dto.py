@@ -940,11 +940,6 @@ class CheckinSettingsIn(BaseModel):
     quiet_end: time | None = None
 
 
-class CheckinIn(BaseModel):
-    note: str | None = None
-    mood: str | None = Field(default=None, max_length=32)
-
-
 class AuditIn(BaseModel):
     action: str = Field(min_length=1, max_length=64)
     resource: str = Field(min_length=1, max_length=64)

@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, select
@@ -223,10 +223,6 @@ def create_daily_plan(db: Session, user: User, plan_date: date) -> DailyPlan:
     audit(db, user.id, "plan.create", "daily_plan", plan.id, {"date": plan_date.isoformat()})
     db.flush()
     return plan
-
-
-def create_daily_plans(db: Session, user: User, start: date, days: int) -> list[DailyPlan]:
-    return [create_daily_plan(db, user, start + timedelta(days=offset)) for offset in range(days)]
 
 
 def _summary(draft) -> str:

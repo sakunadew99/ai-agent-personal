@@ -94,29 +94,3 @@ export function DreamsScreen({ api, onError, onNotice }: { api: Api; onError: (m
 // ------------------------------------------------------------------ companion card (Home)
 
 const FREQ_LABEL: Record<string, string> = { daily: "Daily", few_weekly: "Few times a week", useful: "Only when useful", off: "Don't ask" };
-
-export function CompanionCard({ api, onOpen }: { api: Api; onOpen: (t: string) => void }) {
-  const [q, setQ] = useState<Row | null>(null);
-  const [reply, setReply] = useState<Row | null>(null);
-  const [settings, setSettings] = useState(false);
-  const load = useCallback((force = false) => { api<Row>(`/companion${force ? "?force=true" : ""}`).then(setQ).catch(() => undefined); }, [api]);
-  useEffect(() => { load(); }, [load]);
-  if (!q || (!q.question && !reply && !settings)) return null;
-  const choose = (key: string) => void api<Row>("/companion/answer", "POST", { choice: key, goal_id: q.question?.goal_id }).then(setReply).catch(() => undefined);
-  return <View style={{ borderRadius: 24, padding: 16, gap: 10, backgroundColor: soft("#7c4dff"), borderWidth: 1, borderColor: "#b48cff55" }}>
-    <View style={{ flexDirection: "row", alignItems: "center" }}>
-      <Text style={{ color: "#b48cff", fontSize: 10, letterSpacing: 1.6, fontWeight: "800", flex: 1 }}>✨ SAKUNA ASKS</Text>
-      <TouchableOpacity onPress={() => setSettings(s => !s)} hitSlop={10}><Text style={{ color: C.muted }}>⚙</Text></TouchableOpacity></View>
-    {settings ? <View style={{ gap: 6 }}><Text style={{ color: C.text, fontWeight: "800" }}>How often should I ask?</Text>
-      {Object.entries(FREQ_LABEL).map(([k, l]) => <TouchableOpacity key={k} onPress={() => void api<Row>("/companion/frequency", "PUT", { frequency: k }).then(() => { setSettings(false); load(); })}
-        style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: q.frequency === k ? "#b48cff" : C.line }}><Text style={{ color: q.frequency === k ? "#b48cff" : C.text, fontWeight: "700" }}>{l}</Text></TouchableOpacity>)}
-      <Muted small>I never ask during your quiet hours or sleep time.</Muted></View>
-    : reply ? <View style={{ gap: 8 }}><Text style={{ color: C.text, fontSize: 15, lineHeight: 21 }}>{reply.text}</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{(reply.actions as Row[]).map(a => <TouchableOpacity key={a.label} onPress={() => onOpen(a.open)}
-        style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 99, backgroundColor: "#b48cff" }}><Text style={{ color: "#120a20", fontWeight: "900" }}>{a.label}</Text></TouchableOpacity>)}</View>
-      <TouchableOpacity onPress={() => { setReply(null); setQ(null); }}><Text style={{ color: C.muted, fontSize: 12 }}>Done</Text></TouchableOpacity></View>
-    : q.question && <View style={{ gap: 8 }}><Text style={{ color: C.text, fontSize: 16, fontWeight: "800", lineHeight: 22 }}>{q.question.text}</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{(q.question.choices as Row[]).map(c => <TouchableOpacity key={c.key} onPress={() => choose(c.key)}
-        style={{ paddingHorizontal: 13, paddingVertical: 9, borderRadius: 14, borderWidth: 1, borderColor: "#b48cff77", backgroundColor: "#b48cff14" }}><Text style={{ color: C.text, fontWeight: "700" }}>{c.label}</Text></TouchableOpacity>)}</View></View>}
-  </View>;
-}

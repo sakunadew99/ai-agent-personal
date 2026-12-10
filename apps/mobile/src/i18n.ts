@@ -112,7 +112,6 @@ subscribe(() => { const t = theme(); scale = TEXT_SIZES[t.text].scale; lang = t.
 
 /** Sinhala for a label when Sinhala is on (for places that build strings in code). */
 export function tr(s: string): string { return lang === "si" ? SI[s] || s : s; }
-export const LANG_NAMES = LANGS;
 
 type Props = Record<string, unknown> & { children?: unknown; style?: unknown; placeholder?: unknown };
 function adjust(type: unknown, props: Props): Props {

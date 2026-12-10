@@ -94,44 +94,6 @@ export function InboxScreen({ api, onError, onNotice, top }: Props & { top?: Rea
 // =====================================================================================================================
 
 const HABIT_ICONS = ["💪", "📚", "🧘", "💧", "🏃", "🥗", "😴", "🇩🇪", "🇬🇧", "✍️", "🙏", "🚭", "📵", "💊", "🎯"];
-export function HabitsPanel({ api, onError, onNotice }: Props) {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [ov, setOv] = useState<Row | null>(null);
-  const [edit, setEdit] = useState<Row | null>(null);
-  const load = useCallback(() => { Promise.all([api<Row[]>("/habits"), api<Row>("/life/overview")]).then(([h, o]) => { setRows(h); setOv(o); }).catch(r => onError(msg(r))); }, [api, onError]);
-  useEffect(() => { load(); }, [load]);
-  const stats: Record<string, Row> = Object.fromEntries(((ov?.habits || []) as Row[]).map(h => [h.id, h]));
-  async function save() {
-    if (!edit?.name?.trim()) return;
-    const body = { name: edit.name.trim(), kind: edit.kind || "build", icon: edit.icon || null, reminder_time: edit.reminder_time ? hhmm(edit.reminder_time) : null, target_per_week: edit.target_per_week || null };
-    try { await api(edit.id ? `/habits/${edit.id}` : "/habits", edit.id ? "PATCH" : "POST", body); onNotice(edit.id ? "Habit updated" : "Habit created"); setEdit(null); load(); void syncHabitReminders(api); } catch (e) { onError(msg(e)); }
-  }
-  const remove = (h: Row) => Alert.alert("Delete habit?", `“${h.name}” leaves your list; its history stays in reports.`, [{ text: "Cancel", style: "cancel" },
-    { text: "Delete", style: "destructive", onPress: () => void api(`/habits/${h.id}`, "DELETE").then(load).catch(e => onError(msg(e))) }]);
-  return <View style={{ gap: 12 }}>
-    {edit ? <Card accent><Kicker>{edit.id ? "EDIT HABIT" : "NEW HABIT"}</Kicker>
-      <Field voice value={edit.name} onChangeText={name => setEdit({ ...edit, name })} placeholder="e.g. Read 20 pages"/>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{HABIT_ICONS.map(ic => <TouchableOpacity key={ic} onPress={() => setEdit({ ...edit, icon: ic })}
-        style={{ width: 42, height: 42, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: edit.icon === ic ? C.green : C.line }}><Text style={{ fontSize: 20 }}>{ic}</Text></TouchableOpacity>)}</ScrollView>
-      <Segments options={["build", "avoid"] as const} value={edit.kind || "build"} onChange={kind => setEdit({ ...edit, kind })} labels={{ build: "Build (do it)", avoid: "Avoid" }}/>
-      <TimeField label="Reminder time (optional)" value={edit.reminder_time ? hhmm(edit.reminder_time) : null} allowClear onChange={t => setEdit({ ...edit, reminder_time: t })}/>
-      <Muted small>Times per week</Muted>
-      <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>{[0, 1, 2, 3, 4, 5, 6, 7].map(x => <TouchableOpacity key={x} style={chip((edit.target_per_week || 0) === x)} onPress={() => setEdit({ ...edit, target_per_week: x || null })}>
-        <Text style={{ color: C.text }}>{x ? `${x}×` : "daily"}</Text></TouchableOpacity>)}</View>
-      <Line><Btn title={edit.id ? "Save" : "Create"} onPress={() => void save()} style={{ flex: 1 }}/><Btn kind="outline" title="Cancel" onPress={() => setEdit(null)} style={{ flex: 1 }}/></Line>
-    </Card> : <Btn title="＋ New habit" onPress={() => setEdit({ name: "", kind: "build", icon: "💪" })}/>}
-    {rows.map((h, i) => { const s = stats[h.id] || {}; const week = ((s.week || []) as boolean[]).filter(Boolean).length; const target = h.target_per_week || 7;
-      return <Card key={h.id} style={{ borderTopWidth: 3, borderTopColor: PALETTE[i % PALETTE.length] }}>
-        <Line><Text style={{ fontSize: 22 }}>{h.icon || "•"}</Text><View style={{ flex: 1 }}><H2>{h.name}</H2>
-          <Muted small>{`${h.kind === "avoid" ? "Avoid" : "Build"} · ${h.target_per_week ? `${h.target_per_week}× a week` : "daily"}${h.reminder_time ? ` · ⏰ ${hhmm(h.reminder_time)}` : ""}`}</Muted></View>
-          {s.streak > 1 && <Badge tone="amber">{`🔥 ${s.streak}`}</Badge>}</Line>
-        <Meter value={(week / target) * 100} right={`${week}/${target} this week`} color={PALETTE[i % PALETTE.length]}/>
-        <Line>{s.done_today ? <Badge>✓ done today</Badge> : <Btn title="Done today ✓" onPress={() => void api(`/habits/${h.id}/logs`, "POST", { completed: true }).then(() => { onNotice(`${h.icon || "✓"} ${h.name} done`); load(); }).catch(e => onError(msg(e)))}/>}
-          <View style={{ flex: 1 }}/><Btn kind="link" title="Edit" onPress={() => setEdit({ ...h })}/><Btn kind="link" title="Delete" onPress={() => remove(h)}/></Line>
-      </Card>; })}
-    {!rows.length && !edit && <Empty>No habits yet. Start with one small daily habit.</Empty>}
-  </View>;
-}
 
 // =====================================================================================================================
 // PLANNER BOARD (Plan tab → Board): week strip with layers + agenda

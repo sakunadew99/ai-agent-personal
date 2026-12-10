@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -97,7 +96,3 @@ def item_out(r) -> dict:
     return {"id": r.id, "title": r.title, "platform": r.platform, "topic": r.topic, "status": r.status, "script": r.script,
             "scheduled_on": r.scheduled_on, "published_on": r.published_on, "url": r.url, "created_at": r.created_at}
 
-
-def check_status(status: str | None) -> None:
-    if status is not None and status not in STATUSES:
-        raise HTTPException(422, f"status must be one of {', '.join(STATUSES)}")

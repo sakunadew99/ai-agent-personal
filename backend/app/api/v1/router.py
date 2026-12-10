@@ -6,7 +6,7 @@ import hmac
 from typing import Literal
 
 from fastapi.responses import RedirectResponse
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -18,7 +18,7 @@ from app.core.security import (
     create_access_token, hash_password, hash_token, new_refresh_token, verify_password,
 )
 from app.models.entities import (
-    Approval, Asset, CaptureItem, CheckinLog, CheckinSetting, Conversation,
+    Approval, Asset, CaptureItem, CheckinSetting, Conversation,
     Expense, FocusSession, FreelanceProject, Goal, Habit, HabitLog, HealthRecord,
     Income, JobApplication, Liability, LifeEntry, Memory, Message, Notification,
     PlanItem, RefreshToken, SleepRecord, Task, User, UserProfile, Workout, CareerProfile, GoalMilestone,
@@ -33,7 +33,6 @@ from app.services.assistant import converse
 from app.services.capture import parse_capture
 from app.services.finance import Flow, Balance, month_bounds, summarize
 from app.services.memory import delete_memory, save_memory, search_memories, update_memory
-from app.services.ai_client import transcribe_audio
 from app.services.permissions import seed_user_defaults
 from app.services.learning import (
     clean_deck, create_card, due_cards, import_cards, learning_stats, mistake_again, mistake_to_card, review_card,
@@ -176,11 +175,6 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
     return {"date": today, "full_name": user.full_name, "tasks": tasks, "goals": goals, "plan": plan, "finance": finance_summary(db, user),
             "habits": habits, "habit_logs": habit_logs, "health_records": health_records, "sleep": sleep_records, "workouts": workouts,
             "task_counts": {"open": open_count, "completed_today": completed_today}}
-
-
-@router.get("/dashboard/summary")
-def dashboard_summary(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return dashboard(db, user)
 
 
 @router.post("/tasks", response_model=dto.TaskOut, status_code=201)
@@ -1611,15 +1605,6 @@ def conversation_detail(conversation_id: uuid.UUID, db: Session = Depends(get_db
     return row
 
 
-@router.post("/voice/transcribe")
-async def voice_transcribe(file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    content = await file.read(12 * 1024 * 1024 + 1)
-    if len(content) > 12 * 1024 * 1024: raise HTTPException(413, "Audio file is too large")
-    text = transcribe_audio(db, user.id, file.filename or "audio.webm", content, file.content_type or "application/octet-stream")
-    if text is None: raise HTTPException(503, "Voice transcription is unavailable; configure OPENAI_API_KEY")
-    db.commit(); return {"text": text}
-
-
 @router.get("/checkins/settings")
 def checkin_settings(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return db.scalar(select(CheckinSetting).where(CheckinSetting.user_id == user.id))
@@ -1631,16 +1616,6 @@ def checkin_settings_update(data: dto.CheckinSettingsIn, db: Session = Depends(g
     if row is None: row = CheckinSetting(user_id=user.id); db.add(row)
     for key, value in data.model_dump().items(): setattr(row, key, value)
     db.commit(); db.refresh(row); return row
-
-
-@router.get("/checkins/history")
-def checkin_history(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return list(db.scalars(select(CheckinLog).where(CheckinLog.user_id == user.id).order_by(CheckinLog.created_at.desc()).limit(100)).all())
-
-
-@router.post("/checkins/history", status_code=201)
-def checkin_create(data: dto.CheckinIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    row = CheckinLog(user_id=user.id, note=data.note, mood=data.mood); db.add(row); db.commit(); db.refresh(row); return row
 
 
 @router.get("/approvals")

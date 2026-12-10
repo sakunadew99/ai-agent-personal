@@ -12,7 +12,7 @@ import html
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import timezone
 from urllib.parse import quote_plus
 
 from app.services import learn_feed
@@ -140,6 +140,3 @@ def linkedin_links(goal_words: list[str]) -> list[dict]:
 def clear_cache() -> None:
     _cache.clear()
 
-
-def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()

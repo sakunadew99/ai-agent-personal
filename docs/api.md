@@ -7,8 +7,8 @@ Base path: `/api/v1`. Register or log in to receive a short-lived access token a
 | Resource | Routes |
 |---|---|
 | Account | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /me`; `PATCH /profile` |
-| Dashboard | `GET /dashboard`, `/dashboard/summary` |
-| Assistant | `POST /chat`; `GET /conversations`, `/conversations/{id}`; `POST /voice/transcribe` |
+| Dashboard | `GET /dashboard` |
+| Assistant | `POST /chat`; `GET /conversations`, `/conversations/{id}` |
 | Capture | `POST /capture`; `GET /capture`; `POST /capture/{id}/confirm` |
 | Tasks and goals | `GET/POST /tasks`, `PATCH/DELETE /tasks/{id}`, `PATCH /tasks/{id}/complete`; corresponding `/goals` routes |
 | Planner | `POST /planner/generate`, `GET /planner/daily`, `/planner/weekly`, `PATCH /planner/items/{id}` |
@@ -17,7 +17,7 @@ Base path: `/api/v1`. Register or log in to receive a short-lived access token a
 | Career | `GET/PUT /career/profile`; `GET/POST /career/jobs` and `/career/projects` |
 | Health | `POST /health/records`, `/health/sleep`, `/health/workouts`; `GET /health/summary`, `/health/activity`, `/health/sleep`, `/health/workouts` |
 | Habits and focus | `GET/POST /habits`, `POST /habits/{id}/logs`; `GET/POST /focus/sessions`, `PATCH /focus/sessions/{id}/finish` |
-| Check-ins and approvals | `GET/POST /checkins/settings`, `GET/POST /checkins/history`, `GET /approvals`, `POST /approvals/{id}/approve` or `/reject` |
+| Check-ins and approvals | `GET/POST /checkins/settings`, `GET /approvals`, `POST /approvals/{id}/approve` or `/reject` |
 
 ## Action semantics
 
