@@ -8,17 +8,17 @@ from __future__ import annotations
 import html
 import json
 import re
-import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
 import httpx
+from app.services import shared_cache
 
 USER_AGENT = "Mozilla/5.0 (Sakuna personal learning radar; one user, cached)"
 TTL = 6 * 3600
-_cache: dict[str, tuple[float, object]] = {}
+_cache = shared_cache.Store("radar", TTL, max_items=300)   # public listings / summaries
 
 
 def _fetch(url: str) -> str:
@@ -34,14 +34,7 @@ def clear_cache() -> None:
 
 
 def _cached(key: str, compute):
-    hit = _cache.get(key)
-    if hit and hit[0] > time.time():
-        return hit[1]
-    value = compute()
-    if len(_cache) > 300:
-        _cache.clear()
-    _cache[key] = (time.time() + TTL, value)
-    return value
+    return _cache.cached(key, compute)
 
 
 def _t(raw, limit=300) -> str:

@@ -12,7 +12,7 @@ def _payload():
 def test_registration_is_refused_when_closed(monkeypatch):
     monkeypatch.setattr(routes.settings, "registration_open", False)
     with pytest.raises(HTTPException) as caught:
-        routes.register(_payload(), db=None)  # refused before the database is touched
+        routes.register(_payload(), request=None, db=None)  # refused before the database (or the attempt limit) is touched
     assert caught.value.status_code == 403
 
 

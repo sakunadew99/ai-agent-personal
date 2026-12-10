@@ -2178,3 +2178,35 @@ class RoadmapReview(Base):
     data: Mapped[dict] = mapped_column(JsonDict, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LoginAttempt(Base):
+    """Sign-in / sign-up attempts, for the attempt limit (services/login_guard.py). Not user-owned: the email may not
+    exist. Only the email typed, a client IP and success are stored (never the password); rows older than a day are removed."""
+    __tablename__ = "login_attempts"
+    __table_args__ = (
+        CheckConstraint("kind IN ('login','register')", name="ck_login_attempts_kind"),
+        Index("ix_login_attempts_email_created", "email", "created_at"),
+        Index("ix_login_attempts_ip_created", "ip", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    kind: Mapped[str] = mapped_column(String(10))
+    email: Mapped[str] = mapped_column(String(320), default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    success: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CacheEntry(Base):
+    """Shared cache for PUBLIC data only (YouTube/article feeds, learning radar, resource searches, DAAD and job listings),
+    so a serverless cold start doesn't refetch everything. Never personal data (services/shared_cache.py)."""
+    __tablename__ = "cache_entries"
+
+    id: Mapped[uuid.UUID] = pk()
+    key: Mapped[str] = mapped_column(String(200), unique=True)
+    value: Mapped[dict] = mapped_column(JsonDict)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -6,7 +6,7 @@ import hmac
 from typing import Literal
 
 from fastapi.responses import RedirectResponse
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -84,9 +84,12 @@ def finance_summary(db: Session, user: User, month: str | None = None):
 
 
 @router.post("/auth/register", response_model=dto.TokenPair, status_code=201)
-def register(data: dto.RegisterIn, db: Session = Depends(get_db)):
+def register(data: dto.RegisterIn, request: Request, db: Session = Depends(get_db)):
+    from app.services import login_guard
     if not settings.registration_open:
         raise HTTPException(403, "New sign-ups are closed on this server. Sign in with your existing account.")
+    ip = login_guard.client_ip(request)
+    login_guard.check("register", "", ip)
     if db.scalar(select(User).where(User.email == data.email)):
         raise HTTPException(409, "An account with this email already exists")
     user = User(email=data.email, full_name=data.full_name.strip(), password_hash=hash_password(data.password))
@@ -97,17 +100,24 @@ def register(data: dto.RegisterIn, db: Session = Depends(get_db)):
     db.add(RefreshToken(user_id=user.id, token_hash=hash_token(token), expires_at=now_utc() + timedelta(days=settings.refresh_token_days)))
     db.commit()
     db.refresh(user)
+    login_guard.record("register", data.email, ip, True)
     return dto.TokenPair(access_token=create_access_token(user.id), refresh_token=token, user=user)
 
 
 @router.post("/auth/login", response_model=dto.TokenPair)
-def login(data: dto.LoginIn, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == data.email.strip().lower()))
+def login(data: dto.LoginIn, request: Request, db: Session = Depends(get_db)):
+    from app.services import login_guard
+    email = data.email.strip().lower()
+    ip = login_guard.client_ip(request)
+    login_guard.check("login", email, ip)                      # 429 after too many wrong passwords (email or IP)
+    user = db.scalar(select(User).where(User.email == email))
     if not user or not verify_password(data.password, user.password_hash):
+        login_guard.record("login", email, ip, False)
         raise HTTPException(401, "Invalid email or password")
     refresh = new_refresh_token()
     db.add(RefreshToken(user_id=user.id, token_hash=hash_token(refresh), expires_at=now_utc() + timedelta(days=settings.refresh_token_days)))
     db.commit()
+    login_guard.record("login", email, ip, True)
     return dto.TokenPair(access_token=create_access_token(user.id), refresh_token=refresh, user=user)
 
 

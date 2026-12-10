@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import Habit, HabitLog
+from app.services import shared_cache
 
 USER_AGENT = "Mozilla/5.0 (Sakuna personal app; one user, cached)"
 BG = "https://www.braingymmer.com/en/brain-games"
@@ -225,7 +226,8 @@ CHANNELS: list[tuple[str, str, str]] = [  # channel id, name, shelf
 ]
 SHELVES = {"tech": "💻 Technology", "ai": "🤖 AI & science", "motivation": "🔥 Motivation & growth", "german": "🇩🇪 German", "mine": "⭐ Your channels"}
 TTL = 6 * 3600
-_cache: dict[str, tuple[float, object]] = {}
+_cache = shared_cache.Store("yt", TTL, max_items=200)   # channel feeds (public), shared across serverless instances
+_down: dict[str, float] = {}                             # feeds that just failed: not asked again for 10 minutes
 NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015", "media": "http://search.yahoo.com/mrss/"}
 
 
@@ -239,6 +241,7 @@ def _fetch(url: str) -> str:
 
 def clear_cache() -> None:
     _cache.clear()
+    _down.clear()
 
 
 class FeedDown(Exception):
@@ -246,11 +249,11 @@ class FeedDown(Exception):
 
 
 def _feed(channel_id: str) -> list[dict]:
+    if _down.get(channel_id, 0) > time.time():
+        raise FeedDown("feed unavailable")
     hit = _cache.get(channel_id)
-    if hit and hit[0] > time.time():
-        if isinstance(hit[1], FeedDown):
-            raise hit[1]
-        return hit[1]  # type: ignore[return-value]
+    if hit is not shared_cache.MISS:
+        return hit
     text = None
     for attempt in range(2):                      # YouTube's feed service sometimes answers 404/5xx for a moment
         try:
@@ -258,9 +261,8 @@ def _feed(channel_id: str) -> list[dict]:
             break
         except httpx.HTTPError:
             if attempt:
-                down = FeedDown("feed unavailable")
-                _cache[channel_id] = (time.time() + 600, down)    # don't ask again for 10 minutes
-                raise down from None
+                _down[channel_id] = time.time() + 600     # don't ask again for 10 minutes
+                raise FeedDown("feed unavailable") from None
             time.sleep(0.8)
     root = ET.fromstring(text or "")
     author = root.findtext("a:title", default="", namespaces=NS)
@@ -276,9 +278,7 @@ def _feed(channel_id: str) -> list[dict]:
                     "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg", "published": (e.findtext("a:published", default="", namespaces=NS) or "")[:10],
                     "views": int(stats.get("views", "0")) if stats is not None and stats.get("views", "0").isdigit() else 0,
                     "short": "#shorts" in (title + desc).lower(), "about": re.sub(r"\s+", " ", desc)[:200]})
-    if len(_cache) > 200:
-        _cache.clear()
-    _cache[channel_id] = (time.time() + TTL, out)
+    _cache.put(channel_id, out)
     return out
 
 

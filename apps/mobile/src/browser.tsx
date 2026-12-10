@@ -71,7 +71,7 @@ export function BrowserHost({ api, onNotice }: { api: Api; onNotice: (m: string)
         onNavigationStateChange={(n: WebViewNavigation) => setNav({ canGoBack: n.canGoBack, title: n.title, url: n.url })}
         onLoadProgress={e => setProgress(e.nativeEvent.progress)} allowsFullscreenVideo mediaPlaybackRequiresUserAction={false}
         allowsInlineMediaPlayback javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false} pullToRefreshEnabled
-        originWhitelist={["http://*", "https://*"]}
+        originWhitelist={__DEV__ ? ["http://*", "https://*"] : ["https://*"]}  // release: encrypted pages only (http opens in the phone browser)
         onShouldStartLoadWithRequest={r => /^https?:/i.test(r.url) || (void Linking.openURL(r.url).catch(() => undefined), false)}/>}
       {page?.track && <View style={s.footer}><Text style={s.footerText}>{`⏱ ${mm} · closes into your day tracker as “${page.track.note}”`}</Text></View>}
     </SafeAreaView>

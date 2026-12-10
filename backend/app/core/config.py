@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     # Turn off on any internet-facing server once your own account exists, so strangers who find
     # the URL cannot sign up. Existing users can still sign in.
     registration_open: bool = True
+    # Attempt limit (services/login_guard.py): wrong passwords per email in the window, per client IP, and sign-ups per IP
+    # per hour. 0 turns that check off.
+    login_max_failures: int = 5
+    login_window_minutes: int = 15
+    login_ip_max_failures: int = 30
+    register_max_per_hour: int = 10
     # Second brain: an interest/intention is only resurfaced after it is this many days old.
     resurface_min_age_days: int = 7
     # Phase 5 (Fiverr F1): Gmail read-only connection. All empty = the feature shows "not configured".

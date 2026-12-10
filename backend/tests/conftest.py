@@ -3,6 +3,9 @@ import os
 # API tests need a database. CI provides PostgreSQL (with migrations applied) through DATABASE_URL;
 # locally, fall back to an in-memory SQLite database. Must run before the app's settings are imported.
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+# Every test signs up from the same test client: the per-IP limits are tested on their own (test_login_guard.py).
+os.environ.setdefault("REGISTER_MAX_PER_HOUR", "0")
+os.environ.setdefault("LOGIN_IP_MAX_FAILURES", "0")
 
 
 import pytest  # noqa: E402

@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from urllib.parse import quote, quote_plus
 
 import httpx
+from app.services import shared_cache
 
 UA = "SakunaAI/1.0 (personal learning assistant; low volume)"
-_cache: dict[str, tuple[float, object]] = {}
+_cache = shared_cache.Store("wiki", 86400, max_items=300)   # Wikipedia summaries (public)
 
 CATEGORIES = [
     ("coding", r"python|sql|javascript|react|next\.?js|fastapi|machine learning|\bml\b|\bai\b|data|pandas|deep learning|rag|llm|docker|git|api|programming|coding|statistics"),
@@ -71,8 +71,8 @@ def wikipedia(topic: str) -> dict | None:
     """Real summary + link from Wikipedia's public API (cached 1 day). None when offline or nothing found."""
     key = topic.lower().strip()
     hit = _cache.get(key)
-    if hit and hit[0] > time.time():
-        return hit[1]                                                        # type: ignore[return-value]
+    if hit is not shared_cache.MISS:
+        return hit
     out = None
     try:
         found = json.loads(_http_get(f"https://en.wikipedia.org/w/api.php?action=opensearch&search={quote_plus(topic)}&limit=1&namespace=0&format=json"))
@@ -84,7 +84,7 @@ def wikipedia(topic: str) -> dict | None:
                        or f"https://en.wikipedia.org/wiki/{quote(title.replace(' ', '_'))}", "source": "Wikipedia"}
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
         out = None
-    _cache[key] = (time.time() + 86400, out)
+    _cache.put(key, out)
     return out
 
 

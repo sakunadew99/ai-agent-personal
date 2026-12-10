@@ -10,13 +10,13 @@ from __future__ import annotations
 import html
 import re
 import statistics
-import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 
 import httpx
 from fastapi import HTTPException
+from app.services import shared_cache
 
 BASE = "https://www2.daad.de/deutschland/studienangebote/international-programmes"
 SEARCH_URL = f"{BASE}/api/solr/en/search.json"
@@ -32,7 +32,7 @@ VISA_FEE = 75                         # EUR, national (D) visa
 UNI_ASSIST_FIRST = 75                 # EUR, first application via uni-assist
 UNI_ASSIST_MORE = 30                  # EUR, each further application in the same semester
 
-_cache: dict[str, tuple[float, object]] = {}
+_cache = shared_cache.Store("daad", TTL, max_items=400)   # public listings / summaries
 
 
 def _fetch(url: str, params: list[tuple[str, str]] | None = None) -> str:
@@ -44,14 +44,7 @@ def _fetch(url: str, params: list[tuple[str, str]] | None = None) -> str:
 
 
 def _cached(key: str, compute):
-    hit = _cache.get(key)
-    if hit and hit[0] > time.time():
-        return hit[1]
-    value = compute()
-    if len(_cache) > 400:
-        _cache.clear()
-    _cache[key] = (time.time() + TTL, value)
-    return value
+    return _cache.cached(key, compute)
 
 
 def clear_cache() -> None:
@@ -384,8 +377,8 @@ def program_fields(course: dict, info: dict) -> dict:
 
 def find_course(course_id: int, fields_hint: str | None, today: date) -> dict:
     """Course card data for one id: from a recent search if cached, else a minimal card from the detail page."""
-    for key, (_, value) in list(_cache.items()):
-        if key.startswith("s|") and isinstance(value, tuple):
+    for key, value in _cache.items():
+        if key.startswith("s|") and isinstance(value, (tuple, list)) and len(value) == 2:
             for raw in value[1]:
                 if int(raw.get("id", 0)) == int(course_id):
                     return _course(raw, today)

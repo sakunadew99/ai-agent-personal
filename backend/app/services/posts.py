@@ -10,12 +10,12 @@ from __future__ import annotations
 import hashlib
 import html
 import re
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timezone
 from urllib.parse import quote_plus
 
 from app.services import learn_feed
+from app.services import shared_cache
 
 SOURCES: list[tuple[str, str, str]] = [   # name, feed url, topic
     ("MIT Technology Review", "https://www.technologyreview.com/feed/", "technology"),
@@ -36,7 +36,7 @@ SOURCES: list[tuple[str, str, str]] = [   # name, feed url, topic
     ("Big Think", "https://bigthink.com/feed/", "motivational"),
 ]
 TTL = 2 * 3600
-_cache: dict[str, tuple[float, list[dict]]] = {}
+_cache = shared_cache.Store("posts", TTL, max_items=100)   # article feeds (public)
 
 
 def _download(url: str) -> bytes:
@@ -98,8 +98,8 @@ def parse(data: bytes) -> list[dict]:
 
 def _source(name: str, url: str, topic: str) -> list[dict]:
     hit = _cache.get(url)
-    if hit and hit[0] > time.time():
-        return hit[1]
+    if hit is not shared_cache.MISS:
+        return hit
     try:
         items = parse(_download(url))[:15]
     except Exception:                       # one broken feed never breaks the hub
@@ -109,7 +109,7 @@ def _source(name: str, url: str, topic: str) -> list[dict]:
         pid = "p:" + hashlib.sha1(it["url"].encode()).hexdigest()[:16]
         out.append({**it, "id": pid, "kind": "post", "channel": name, "channel_id": "src:" + re.sub(r"[^a-z0-9]+", "-", name.lower())[:30],
                     "source_topic": topic, "views": 0, "thumb": it["image"] or ""})
-    _cache[url] = (time.time() + (TTL if out else 600), out)
+    _cache.put(url, out, TTL if out else 600)
     return out
 
 

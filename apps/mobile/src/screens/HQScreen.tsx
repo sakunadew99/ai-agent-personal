@@ -102,7 +102,7 @@ export function HQScreen({ api, onOpen, onError, onNotice }: { api: Api; onOpen:
       <Muted small>Lite mode (2D). Tap 🧊 above to switch back to the 3D office.</Muted>
     </ScrollView>
       : <WebView ref={web} source={{ uri: `${getServerUrl()}/api/v1/hq/scene` }} style={{ flex: 1, backgroundColor: "#0b1020" }} onMessage={onMessage}
-        javaScriptEnabled domStorageEnabled originWhitelist={["https://*", "http://*"]} onError={() => setLite(true)} onHttpError={() => setLite(true)}
+        javaScriptEnabled domStorageEnabled originWhitelist={__DEV__ ? ["https://*", "http://*"] : ["https://*"]} onError={() => setLite(true)} onHttpError={() => setLite(true)}
         setSupportMultipleWindows={false} overScrollMode="never"/>}
     {!lite && !ready && <View pointerEvents="none" style={{ position: "absolute", top: 140, left: 0, right: 0, alignItems: "center" }}><Muted>Building your office…</Muted></View>}
     {dash && d && <Dashboard d={d} onClose={() => setDash(false)} onOpen={t => { setDash(false); open(t); }}/>}
