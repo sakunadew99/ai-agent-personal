@@ -544,7 +544,7 @@ class ChatOut(BaseModel):
 
 
 class WakeEventIn(BaseModel):
-    type: Literal["wake", "backup", "guard"]
+    type: Literal["wake", "backup", "guard", "proof"]
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     set: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     late_min: int | None = Field(default=None, ge=0, le=1440)
@@ -553,6 +553,10 @@ class WakeEventIn(BaseModel):
     passed: bool | None = None
     steps: list[str] = Field(default_factory=list, max_length=3)
     at: int = Field(ge=0)
+    # Morning proof (type "proof"): how it ended, how often the proof alarm rang, "bathroom busy" waits used
+    result: Literal["ontime", "late", "missed", "sick", "replaced"] | None = None
+    rings: int = Field(default=0, ge=0, le=50)
+    busy: int = Field(default=0, ge=0, le=5)
 
     @field_validator("steps")
     @classmethod

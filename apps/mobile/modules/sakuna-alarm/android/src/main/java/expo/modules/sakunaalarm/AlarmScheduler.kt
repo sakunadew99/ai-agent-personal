@@ -87,6 +87,11 @@ object AlarmScheduler {
     for (k in listOf("ring", "window", "snooze", "backup", "bath", "test")) cancelKind(ctx, id, k)
   }
 
+  /** Morning proof: the proof alarm (shown as the next alarm) and the 2-minute warning before the deadline. */
+  fun proofRing(ctx: Context, id: String, at: Long) = set(ctx, id, "proof", at, clock = true)
+  fun proofWarn(ctx: Context, id: String, at: Long) = set(ctx, id, "proofwarn", at, clock = false)
+  fun cancelProof(ctx: Context, id: String) { cancelKind(ctx, id, "proof"); cancelKind(ctx, id, "proofwarn") }
+
   fun snooze(ctx: Context, id: String, minutes: Int) = set(ctx, id, "snooze", System.currentTimeMillis() + minutes * 60_000L, clock = true)
   fun backup(ctx: Context, id: String, delayMs: Long) = set(ctx, id, "backup", System.currentTimeMillis() + delayMs, clock = true)
   fun bathCheck(ctx: Context, id: String, delayMs: Long) = set(ctx, id, "bath", System.currentTimeMillis() + delayMs, clock = false)

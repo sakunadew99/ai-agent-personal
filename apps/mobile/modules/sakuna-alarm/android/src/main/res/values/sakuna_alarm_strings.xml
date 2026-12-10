@@ -2,4 +2,6 @@
 <resources>
   <string name="sakuna_alarm_channel_ring">Alarm ringing</string>
   <string name="sakuna_alarm_channel_guard">Stay-awake check</string>
+  <string name="sakuna_alarm_channel_proof">Morning proof alarm</string>
+  <string name="sakuna_alarm_channel_proof_info">Morning proof progress</string>
 </resources>

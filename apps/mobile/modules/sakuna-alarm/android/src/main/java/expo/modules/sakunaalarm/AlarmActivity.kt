@@ -29,7 +29,7 @@ import java.util.Locale
  * The ringing screen. Shows over the lock screen, runs the wake-up challenges in order, then the morning message.
  * Never a dead end: a challenge that can't run falls back to sums, and "Can't do it" appears after 15 minutes.
  */
-class AlarmActivity : ComponentActivity() {
+class AlarmActivity : ChallengeHost() {
   private val handler = Handler(Looper.getMainLooper())
   private lateinit var root: FrameLayout
   private lateinit var column: LinearLayout
@@ -44,6 +44,7 @@ class AlarmActivity : ComponentActivity() {
   private var voice: MediaPlayer? = null
   private var lastPing = 0L
   private var morning = false
+  private var flash: ScreenFlash? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -70,6 +71,7 @@ class AlarmActivity : ComponentActivity() {
     scroll.addView(column)
     root.addView(scroll)
     setContentView(root)
+    flash = ScreenFlash(this, root)
     tickClock()
   }
 
@@ -83,8 +85,13 @@ class AlarmActivity : ComponentActivity() {
     alarm = session?.let { AlarmStore.get(this, it.optString("alarmId")) }
     val s = session; val a = alarm
     if (s == null || a == null) { showMessage("No alarm is ringing.", close = true); return }
+    if (s.optString("kind") == "proof") {                    // the proof alarm has its own screen
+      try { startActivity(Intent(this, ProofActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+      finish(); return
+    }
     steps = s.optJSONArray("steps")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } } ?: listOf("math")
     if (a.wake == "sunrise" && s.optString("kind") == "ring") sunrise(s.optLong("ringAt", System.currentTimeMillis()))
+    else if (a.quiet && s.optString("stage") == "ring") flash?.start()     // bodim mode: a flashing screen next to the vibration
     when (s.optString("stage")) {
       "bath_wait" -> bathWait(s.optLong("bathUntil"))
       "bath2" -> bathSecond()
@@ -126,7 +133,7 @@ class AlarmActivity : ComponentActivity() {
   }
 
   /** Called by a challenge when it's complete. */
-  fun onStepDone() {
+  override fun onStepDone() {
     val s = session ?: return
     current?.stop(); current = null
     val next = s.optInt("stepIndex", 0) + 1
@@ -136,7 +143,7 @@ class AlarmActivity : ComponentActivity() {
   }
 
   /** A challenge couldn't run (no camera, sensor, permission…): sums instead, never stuck. */
-  fun fallback(why: String) {
+  override fun fallback(why: String) {
     runOnUiThread {
       current?.stop()
       val a = alarm ?: return@runOnUiThread
@@ -147,12 +154,12 @@ class AlarmActivity : ComponentActivity() {
   }
 
   /** Any real progress counts as "you're up": the alarm stops getting louder. */
-  fun interacted() {
+  override fun interacted() {
     val now = System.currentTimeMillis()
     if (now - lastPing > 5_000) { lastPing = now; AlarmService.send(this, "INTERACT") }
   }
 
-  override fun onUserInteraction() { super.onUserInteraction(); interacted() }
+  override fun onUserInteraction() { super.onUserInteraction(); interacted(); flash?.stop() }
 
   // ------------------------------------------------------------------------------------------ bath-first
 
@@ -226,6 +233,7 @@ class AlarmActivity : ComponentActivity() {
   private fun allDone(gaveUp: Boolean) {
     if (morning) return
     morning = true
+    flash?.stop()
     current?.stop(); current = null
     AlarmService.send(this, if (gaveUp) "GIVEUP" else "DONE")
     window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
@@ -240,9 +248,16 @@ class AlarmActivity : ComponentActivity() {
     val text = x?.optString("text").orEmpty()
     if (text.isNotBlank()) card.addView(Ui.text(this, text, 18f))
     x?.optJSONArray("lines")?.let { arr -> for (i in 0 until arr.length()) card.addView(Ui.text(this, "• ${arr.optString(i)}", 15f, Ui.MUTED, center = false)) }
-    if (a != null && a.guardMinutes > 0 && !gaveUp) card.addView(Ui.text(this, "🛡 Stay-awake check is on for ${a.guardMinutes} min. Keep moving!", 14f, Ui.AMBER))
+    if (a != null && a.proof && !gaveUp) {
+      val by = LocalTime.now().plusMinutes(a.proofMinutes.toLong()).format(DateTimeFormatter.ofPattern("HH:mm"))
+      card.addView(Ui.text(this, "🪥🚿 Next: brush and bath by $by. Back in bed = the proof alarm rings.", 15f, Ui.AMBER))
+    } else if (a != null && a.guardMinutes > 0 && !gaveUp) card.addView(Ui.text(this, "🛡 Stay-awake check is on for ${a.guardMinutes} min. Keep moving!", 14f, Ui.AMBER))
     stage.addView(card)
     if (gaveUp) bottom.addView(Ui.button(this, "📨 Tell my accountability partner", "#26332c", Ui.TEXT) { share() })
+    if (a?.proof == true && !gaveUp) bottom.addView(Ui.button(this, "🪥 Start the morning proof") {
+      try { startActivity(Intent(this, ProofActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+      finish()
+    })
     bottom.addView(Ui.button(this, "Start my day") { finish() })
     bottom.addView(Ui.button(this, "Open Sakuna", "#26332c", Ui.TEXT) { openApp() })
     if (a?.speak == true && !gaveUp) speak(x)
@@ -310,6 +325,7 @@ class AlarmActivity : ComponentActivity() {
   override fun onDestroy() {
     handler.removeCallbacksAndMessages(null)
     current?.stop()
+    flash?.stop()
     tts?.shutdown()
     try { voice?.release() } catch (_: Exception) { }
     super.onDestroy()

@@ -22,6 +22,8 @@ class AlarmReceiver : BroadcastReceiver() {
       "window" -> if (alarm != null && alarm.enabled && !AlarmStore.doneToday(context, id)) WindowService.start(context, id)
       "snooze", "backup", "test" -> if (alarm != null) AlarmService.start(context, id, kind)
       "bath" -> if (alarm != null) AlarmService.start(context, id, "bath")       // bath time over and no second proof yet
+      "proof" -> Proof.onRingTime(context, id)                                   // morning proof not done (or back in bed)
+      "proofwarn" -> Proof.warn(context)
     }
   }
 }
@@ -30,5 +32,6 @@ class AlarmReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     AlarmScheduler.scheduleAll(context)
+    Proof.reschedule(context)
   }
 }

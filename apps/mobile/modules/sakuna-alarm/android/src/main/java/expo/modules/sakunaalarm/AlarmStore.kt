@@ -30,6 +30,11 @@ data class Alarm(
   val snoozeMinutes: Int,
   val guardMinutes: Int,        // stay-awake guard after dismissing (0 = off)
   val speak: Boolean,           // read the morning message / briefing aloud
+  val randomPool: List<String>, // what "random" picks from (empty = everything that is set up)
+  val proof: Boolean,           // morning proof: brush / bath / towel by a deadline, or the proof alarm rings
+  val proofMinutes: Int,        // that deadline, in minutes after this alarm is turned off
+  val proofSteps: List<String>, // brush, bath, towel (in this order)
+  val quiet: Boolean,           // shared room (bodim): vibration + screen flash, volume cap, earphones first
 ) {
   fun toJson(): JSONObject = JSONObject()
     .put("id", id).put("hour", hour).put("minute", minute).put("days", JSONArray(days)).put("enabled", enabled)
@@ -37,10 +42,17 @@ data class Alarm(
     .put("mathCount", mathCount).put("walkSteps", walkSteps).put("reps", reps).put("shakes", shakes)
     .put("bathMinutes", bathMinutes).put("snoozeMax", snoozeMax).put("snoozeMinutes", snoozeMinutes)
     .put("guardMinutes", guardMinutes).put("speak", speak)
+    .put("randomPool", JSONArray(randomPool)).put("proof", proof).put("proofMinutes", proofMinutes)
+    .put("proofSteps", JSONArray(proofSteps)).put("quiet", quiet)
 
   companion object {
     val STEPS = setOf("math", "walk", "shake", "voice", "qr", "photo", "squats", "pushups", "bath", "random")
     val CAMERA_STEPS = setOf("qr", "photo", "squats", "pushups", "bath")
+    val POOL = setOf("math", "walk", "shake", "voice", "squats", "pushups", "qr", "photo")
+    val PROOF_STEPS = listOf("brush", "bath", "towel")
+
+    private fun strings(o: JSONObject, key: String): List<String> =
+      o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
     private val WAKES = setOf("standard", "sunrise", "gentle")
 
     /** Parse + validate (clamps numbers into safe ranges). Returns null with a reason in [error]. */
@@ -68,6 +80,11 @@ data class Alarm(
         snoozeMinutes = o.optInt("snoozeMinutes", 9).coerceIn(3, 15),
         guardMinutes = o.optInt("guardMinutes", 20).coerceIn(0, 60),
         speak = o.optBoolean("speak", true),
+        randomPool = strings(o, "randomPool").filter { it in POOL }.distinct(),
+        proof = o.optBoolean("proof", false),
+        proofMinutes = o.optInt("proofMinutes", 25).coerceIn(10, 90),
+        proofSteps = strings(o, "proofSteps").let { want -> PROOF_STEPS.filter { it in want } }.ifEmpty { PROOF_STEPS },
+        quiet = o.optBoolean("quiet", false),
       )
     }
   }
@@ -117,7 +134,10 @@ object AlarmStore {
     val p = prefs(ctx)
     return JSONObject().put("qr1", p.getString("qr1", "") ?: "").put("qr2", p.getString("qr2", "") ?: "")
       .put("photoLabels", JSONArray((p.getString("photoLabels", "") ?: "").split('|').filter { it.isNotBlank() }))
-      .put("photoName", p.getString("photoName", "") ?: "").toString()
+      .put("photoName", p.getString("photoName", "") ?: "")
+      .put("paste", p.getString("paste", "") ?: "").put("soap", p.getString("soap", "") ?: "")
+      .put("towel", towelPrint(ctx) != null).put("water", waterPrint(ctx) != null)
+      .put("keepPhotos", p.getBoolean("keepPhotos", false)).toString()
   }
 
   fun qr(ctx: Context, slot: String): String = prefs(ctx).getString(slot, "") ?: ""
@@ -128,8 +148,33 @@ object AlarmStore {
   }
   fun clearSetup(ctx: Context, what: String) {
     val e = prefs(ctx).edit()
-    when (what) { "qr1", "qr2" -> e.remove(what); "photo" -> e.remove("photoLabels").remove("photoName") }
+    when (what) {
+      "qr1", "qr2", "paste", "soap" -> e.remove(what)
+      "photo" -> e.remove("photoLabels").remove("photoName")
+      "towel" -> e.remove("towelPrint")
+      "water" -> e.remove("waterPrint").remove("waterLevel")
+    }
     e.apply()
+  }
+
+  // Morning proof setup: numbers only (a colour histogram of your towel, the sound shape of your shower), never pictures or audio.
+  private fun floats(s: String?): FloatArray? =
+    s?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.isNotEmpty() }?.toFloatArray()
+  fun towelPrint(ctx: Context): FloatArray? = floats(prefs(ctx).getString("towelPrint", null))
+  fun saveTowelPrint(ctx: Context, h: FloatArray) { prefs(ctx).edit().putString("towelPrint", h.joinToString(",")).apply() }
+  fun waterPrint(ctx: Context): FloatArray? = floats(prefs(ctx).getString("waterPrint", null))
+  fun waterLevel(ctx: Context): Float = prefs(ctx).getFloat("waterLevel", -60f)
+  fun saveWaterPrint(ctx: Context, v: FloatArray, levelDb: Float) {
+    prefs(ctx).edit().putString("waterPrint", v.joinToString(",")).putFloat("waterLevel", levelDb).apply()
+  }
+  fun keepPhotos(ctx: Context): Boolean = prefs(ctx).getBoolean("keepPhotos", false)
+  fun setKeepPhotos(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("keepPhotos", on).apply() }
+
+  // ---------------------------------------------------------------- today's morning proof (see Proof.kt)
+
+  fun proof(ctx: Context): JSONObject? = prefs(ctx).getString("proof", null)?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+  fun saveProof(ctx: Context, s: JSONObject?) {
+    if (s == null) prefs(ctx).edit().remove("proof").apply() else prefs(ctx).edit().putString("proof", s.toString()).apply()
   }
 
   // ---------------------------------------------------------------- the ringing session (survives the app being killed)

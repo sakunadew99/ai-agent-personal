@@ -1,13 +1,16 @@
 /**
  * ⏰ Smart alarm: alarms that ring on the phone even offline, with wake-up challenges (math, walk, shake, voice, bathroom
  * code, photo proof, squats/pushups, bath-first), sunrise mode, smart wake window, stay-awake guard and a morning message.
+ * Morning proof ("alarm 2"): brush and bath by a deadline after alarm 1, or the proof alarm rings. Bodim mode for shared rooms.
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, AppState, PermissionsAndroid, Platform, Switch, Text, TouchableOpacity, View } from "react-native";
+import { Alert, AppState, Image, PermissionsAndroid, Platform, Switch, Text, TouchableOpacity, View } from "react-native";
+import * as LocalAuthentication from "expo-local-authentication";
 import * as Notifications from "expo-notifications";
 import type { ApiRecord as Row } from "../api";
-import { AlarmNative, type Alarm, type AlarmStatus, type AlarmStep, DAY_NAMES, daysText, getSetup, getWakeLang, hhmm, listAlarms, newAlarm,
-  prepareMorning, setWakeLang, STEP_INFO, stepsText, syncWakeEvents, untilText, wakeStats } from "../alarm";
+import { AlarmNative, type Alarm, type AlarmSetup, type AlarmStatus, type AlarmStep, DAY_NAMES, daysText, getProof, getSetup, getWakeLang, hhmm, listAlarms, newAlarm,
+  POOL_STEPS, prepareMorning, PROOF_INFO, proofPhotos, type ProofPhoto, type ProofState, type ProofStep, setWakeLang, STEP_INFO, stepsText, syncWakeEvents,
+  untilText, wakeStats } from "../alarm";
 import { Hero, Ring, StatTile, TileRow } from "../charts";
 import { TimeField } from "../pickers";
 import { Badge, Btn, C, Card, Chips, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
@@ -22,9 +25,11 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
   const [edit, setEdit] = useState<Alarm | null>(null);
   const [lang, setLang] = useState<"en" | "si">("en");
   const [stats, setStats] = useState(wakeStats());
+  const [proof, setProof] = useState<ProofState | null>(getProof());
+  const [photos, setPhotos] = useState<ProofPhoto[] | null>(null);
   const refresh = useCallback(() => {
     if (!AlarmNative) return;
-    setAlarms(listAlarms()); setSt(AlarmNative.getStatus()); setSetup(getSetup()); setStats(wakeStats());
+    setAlarms(listAlarms()); setSt(AlarmNative.getStatus()); setSetup(getSetup()); setStats(wakeStats()); setProof(getProof());
   }, []);
   useEffect(() => {
     refresh(); void getWakeLang().then(setLang);
@@ -50,7 +55,19 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
   const toggle = (a: Alarm, on: boolean) => { setAlarms(JSON.parse(N.setEnabled(a.id, on))); setSt(N.getStatus()); };
   const remove = (a: Alarm) => Alert.alert(`Delete the ${hhmm(a)} alarm?`, "", [{ text: "Keep", style: "cancel" },
     { text: "Delete", style: "destructive", onPress: () => { setAlarms(JSON.parse(N.deleteAlarm(a.id))); setSt(N.getStatus()); } }]);
-  const test = (a: Alarm) => { try { N.testAlarm(a.id, 10); onNotice("🔔 Test: it rings in 10 seconds. Lock the phone to check the lock screen."); } catch (e) { onError(msg(e)); } };
+  const test = (a: Alarm) => { try { N.testAlarm(a.id, 10); onNotice(a.proof ? "🔔 Test: it rings in 10 seconds. After you turn it off, the morning proof starts too (test: no points)." : "🔔 Test: it rings in 10 seconds. Lock the phone to check the lock screen."); } catch (e) { onError(msg(e)); } };
+  const keepPhotos = (on: boolean) => {
+    const apply = () => { try { setSetup({ ...getSetup(), ...JSON.parse(N.setKeepPhotos(on)) as Partial<AlarmSetup> }); if (!on) setPhotos(null); } catch (e) { onError(msg(e)); } };
+    if (!on) { apply(); return; }
+    Alert.alert("Keep proof photos?", "Your before/after photos stay on this phone only: Sakuna's private storage (not the gallery, not backed up), deleted after 7 days, opened with your fingerprint or PIN. Turning this off deletes them.",
+      [{ text: "Cancel", style: "cancel" }, { text: "Keep them", onPress: apply }]);
+  };
+  const viewPhotos = async () => {
+    const level = await LocalAuthentication.getEnrolledLevelAsync().catch(() => LocalAuthentication.SecurityLevel.NONE);
+    if (level === LocalAuthentication.SecurityLevel.NONE) { onError("Set a screen lock (PIN, pattern or fingerprint) on this phone first."); return; }
+    const r = await LocalAuthentication.authenticateAsync({ promptMessage: "Unlock your proof photos", disableDeviceFallback: false, cancelLabel: "Cancel" });
+    if (r.success) setPhotos(proofPhotos());
+  };
 
   const ask = async (p: string) => {
     if (Platform.OS !== "android") return;
@@ -65,7 +82,7 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
     [st.overlay, "Display over other apps", "Ringing screen pops up even when you use another app", () => N.openSettings("overlay")],
     [st.activity, "Physical activity", "Walk challenge and stay-awake guard count steps", () => void ask("android.permission.ACTIVITY_RECOGNITION")],
     [st.camera, "Camera", "Code, photo, squats and bath challenges", () => void ask("android.permission.CAMERA")],
-    [st.mic, "Microphone", "Tongue-twister challenge", () => void ask("android.permission.RECORD_AUDIO")],
+    [st.mic, "Microphone", "Tongue twister and the bath water check", () => void ask("android.permission.RECORD_AUDIO")],
   ] : [];
   const missing = checks.filter(c => !c[0]).length;
   const isOppo = /oppo|realme|oneplus/i.test(st?.maker || "");
@@ -79,6 +96,8 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
       {!!st?.nextAt && <Muted small>{`🛏 For 7½ hours of sleep, be in bed by ${new Date(st.nextAt - (450 + 15) * 60000).toTimeString().slice(0, 5)}.`}</Muted>}
       <Btn title="＋ New alarm" onPress={() => setEdit(newAlarm())}/>
     </Hero>
+
+    {proof && <ProofToday p={proof} onOpen={() => { try { N.openProof(); } catch (e) { onError(msg(e)); } }}/>}
 
     {missing > 0 && <Card style={{ borderColor: C.amber }}>
       <Kicker>{`⚙️ PHONE SETUP · ${missing} TO FIX`}</Kicker>
@@ -103,7 +122,7 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
           <Switch value={a.enabled} onValueChange={v => toggle(a, v)} trackColor={{ true: C.green }}/>
         </Line>
         <Text style={{ color: C.text2 }}>{stepsText(a)}</Text>
-        <Muted small>{`${a.snoozeMax ? `${a.snoozeMax} snooze${a.snoozeMax > 1 ? "s" : ""} (shorter each time)` : "No snooze"}${a.guardMinutes ? ` · 🛡 stay-awake check ${a.guardMinutes} min` : ""}${a.speak ? " · 🔊 morning message" : ""}`}</Muted>
+        <Muted small>{`${a.snoozeMax ? `${a.snoozeMax} snooze${a.snoozeMax > 1 ? "s" : ""} (shorter each time)` : "No snooze"}${a.proof ? ` · 🪥🚿 proof within ${a.proofMinutes} min` : a.guardMinutes ? ` · 🛡 stay-awake check ${a.guardMinutes} min` : ""}${a.quiet ? " · 🏠 bodim mode" : ""}${a.speak ? " · 🔊 morning message" : ""}`}</Muted>
         <Line><Btn kind="outline" title="✏️ Edit" onPress={() => setEdit(a)}/><Btn kind="outline" title="🔔 Test" onPress={() => test(a)}/>
           <View style={{ flex: 1 }}/><TouchableOpacity onPress={() => remove(a)}><Text style={{ color: C.muted, fontSize: 18 }}>🗑</Text></TouchableOpacity></Line>
       </Card>)}
@@ -122,6 +141,33 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
     </Card>
 
     <Card>
+      <Kicker>🪥🚿 MORNING PROOF SETUP</Kicker>
+      {([["paste", "Toothpaste code", "The barcode on your toothpaste box or tube: starts brushing", !!setup.paste],
+        ["soap", "Soap / kit tag", "The barcode on your soap box, or a QR on your toiletry basket: starts the bath", !!setup.soap],
+        ["towel", "Your towel", "Its colours, for the after photo", setup.towel],
+        ["water", "Shower sound (optional)", "Record your own shower or bucket so the water check matches it", setup.water]] as const).map(([k, t, hint, ok]) =>
+        <Line key={k} style={{ paddingVertical: 4 }}>
+          <Text style={{ fontSize: 18 }}>{ok ? "✅" : "⬜"}</Text>
+          <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "800" }}>{t}</Text><Muted small>{hint}</Muted></View>
+          <Btn kind="outline" title={ok ? "Redo" : "Set up"} onPress={() => { try { N.startSetup(k); } catch (e) { onError(msg(e)); } }}/>
+        </Line>)}
+      <Line style={{ paddingVertical: 4 }}>
+        <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "800" }}>Keep my proof photos</Text>
+          <Muted small>Off: photos are checked and thrown away. On: kept 7 days on this phone only, opened with your fingerprint.</Muted></View>
+        <Switch value={setup.keepPhotos} onValueChange={keepPhotos} trackColor={{ true: C.green }}/>
+      </Line>
+      {setup.keepPhotos && !photos && <Btn kind="outline" title="🔒 View my proof photos" onPress={() => void viewPhotos()}/>}
+      {photos && <View style={{ gap: 8 }}>
+        {photos.length ? photos.map(ph => <View key={ph.uri} style={{ gap: 4 }}>
+          <Image source={{ uri: ph.uri }} style={{ width: "100%", aspectRatio: 3 / 4, borderRadius: 16 }} resizeMode="cover"/>
+          <Muted small>{`${ph.day} · ${ph.kind}`}</Muted></View>) : <Muted>No photos kept yet.</Muted>}
+        <Line><Btn kind="outline" title="Hide" onPress={() => setPhotos(null)}/>
+          <Btn kind="danger" title="Delete all" onPress={() => { try { N.deleteProofPhotos(); setPhotos([]); } catch (e) { onError(msg(e)); } }}/></Line>
+      </View>}
+      <Muted small>Codes, a colour fingerprint of your towel and 16 numbers describing your shower's sound are all that's saved. Photos and sound are checked on the phone; nothing is uploaded.</Muted>
+    </Card>
+
+    <Card>
       <Kicker>🌅 MORNING MESSAGE</Kicker>
       <Muted small>Each evening Sakuna writes tomorrow's wake-up message and briefing (first task, sleep, streak) and saves it on the phone, so it plays offline at wake-up.</Muted>
       <Chips options={["en", "si"] as const} value={lang} labels={{ en: "English", si: "සිංහල" }} onChange={l => { setLang(l); void setWakeLang(l).then(() => prepareMorning(api, true)); }}/>
@@ -132,12 +178,31 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
       <StatTile label="Streak" icon="🔥" tone="green" value={`${stats.streak}`} hint={`best ${stats.best}`}/>
       <StatTile label="On time" icon="⏰" tone="blue" value={stats.onTimeRate == null ? "—" : `${stats.onTimeRate}%`} hint="last 30 wake-ups"/>
     </TileRow>
+    {stats.weekProofDays > 0 && <TileRow>
+      <StatTile label="Morning proof" icon="🪥" tone="green" value={`${stats.weekProofs}/${stats.weekProofDays}`} hint="brushed & bathed on time, this week"/>
+    </TileRow>}
     <TileRow>
       <StatTile label="Snoozes" icon="😴" tone="amber" value={`${stats.weekSnoozes}`} hint="this week"/>
       <StatTile label="Relapses" icon="🛌" tone="red" value={`${stats.weekRelapses}`} hint={`back to sleep · ${stats.weekGiveUps} gave up`}/>
     </TileRow>
     <Muted small>Live sleep stages from the Mi Band aren't available to other apps. For waking in light sleep, also try the band's own smart alarm in Mi Fitness, and turn on Sakuna's notifications there so the band vibrates.</Muted>
   </Screen>;
+}
+
+function ProofToday({ p, onOpen }: { p: ProofState; onOpen: () => void }) {
+  const final = ["done", "missed", "sick", "replaced"].includes(p.state);
+  const t = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
+  const results: Record<string, string> = { ontime: "✅ Proof done before the deadline", late: "✅ Proof done (after the proof alarm)",
+    missed: "Proof missed today", sick: "🤒 Proof off today (sick)", replaced: "💪 Replacement task done" };
+  const title = final ? results[p.result || ""] || "Proof finished"
+    : p.state === "ringing" ? "⏰ Proof alarm ringing" : p.state === "busy" ? `🚿 Bathroom busy · alarm at ${t(p.nextRingAt)}`
+    : p.firstRingAt ? `⏰ Proof alarm again at ${t(p.nextRingAt)}` : `🪥🚿 Proof by ${t(p.deadline)}`;
+  return <Card style={{ gap: 8, borderColor: final ? C.green : C.amber }}>
+    <Kicker>{p.test ? "TODAY'S MORNING PROOF · TEST (NO POINTS)" : "TODAY'S MORNING PROOF"}</Kicker>
+    <Text style={{ color: C.text, fontSize: 18, fontWeight: "900" }}>{title}</Text>
+    <Muted small>{p.steps.map(s => `${PROOF_INFO[s]?.icon || ""} ${PROOF_INFO[s]?.label || s}${p.done.includes(s) ? " ✓" : ""}`).join("  ·  ")}</Muted>
+    {!final && <Btn title="Continue the proof" onPress={onOpen}/>}
+  </Card>;
 }
 
 function Stepper({ label, value, set, min, max, step = 1, unit = "" }: { label: string; value: number; set: (n: number) => void; min: number; max: number; step?: number; unit?: string }) {
@@ -160,6 +225,15 @@ function AlarmEditor({ alarm, setup, onSave, onCancel }: { alarm: Alarm; setup: 
     up({ steps: cur.includes(s) ? (cur.filter(x => x !== s).length ? cur.filter(x => x !== s) : ["math"]) : [...cur, s].slice(-3) });
   };
   const uses = (s: AlarmStep) => a.steps.includes(s);
+  const random = a.steps[0] === "random";
+  const inPlay = (s: AlarmStep) => uses(s) || (random && a.randomPool.includes(s));     // steppers for the random picks too
+  const toggleProof = (s: ProofStep, on: boolean) => {
+    const order: ProofStep[] = ["brush", "bath", "towel"];
+    const next = on ? order.filter(x => x === s || a.proofSteps.includes(x)) : a.proofSteps.filter(x => x !== s);
+    if (next.length) up({ proofSteps: next });
+  };
+  const proofMissing = [!setup.paste && a.proofSteps.includes("brush") && "toothpaste code", !setup.soap && a.proofSteps.includes("bath") && "soap tag",
+    !setup.towel && a.proofSteps.includes("towel") && "towel"].filter(Boolean) as string[];
   const needsSetup = (a.steps.includes("qr") || a.steps.includes("bath")) && !setup.qr1 ? "Set up your bathroom code below the alarm list, or it uses sums instead."
     : a.steps.includes("photo") && !setup.photoLabels.length ? "Set up your photo object below the alarm list, or it uses sums instead." : "";
   return <Screen>
@@ -181,6 +255,11 @@ function AlarmEditor({ alarm, setup, onSave, onCancel }: { alarm: Alarm; setup: 
       <Kicker>SMART WAKE WINDOW</Kicker>
       <Chips options={["0", "15", "30"] as const} value={String(a.windowMinutes) as "0" | "15" | "30"} labels={{ "0": "Off", "15": "15 min", "30": "30 min" }} onChange={v => up({ windowMinutes: Number(v) })}/>
       {a.windowMinutes > 0 && <Muted small>Keep the phone on your bed: it rings early when you stir in the last {a.windowMinutes} minutes, or at the set time at the latest.</Muted>}
+      <Line style={{ paddingTop: 4 }}>
+        <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "800" }}>🏠 Bodim mode (shared room)</Text>
+          <Muted small>Strong vibration and a flashing screen first, quiet sound with a volume cap, and your earphones first when connected.</Muted></View>
+        <Switch value={a.quiet} onValueChange={v => up({ quiet: v })} trackColor={{ true: C.green }}/>
+      </Line>
     </Card>
 
     <Card>
@@ -190,13 +269,44 @@ function AlarmEditor({ alarm, setup, onSave, onCancel }: { alarm: Alarm; setup: 
         return <TouchableOpacity key={s} onPress={() => toggleStep(s)} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 16, backgroundColor: on ? C.greenSoft : C.glass, borderWidth: 1, borderColor: on ? C.green : C.glassLine }}>
           <Text style={{ color: on ? C.green : C.text2, fontWeight: "800" }}>{`${on && a.steps.length > 1 ? `${pos + 1}. ` : ""}${STEP_INFO[s].icon} ${STEP_INFO[s].label}${STEP_INFO[s].camera ? " 📷" : ""}`}</Text></TouchableOpacity>; })}</View>
       {!!needsSetup && <Badge tone="amber">{needsSetup}</Badge>}
-      {uses("math") && <Stepper label="Sums" value={a.mathCount} set={n => up({ mathCount: n })} min={1} max={10}/>}
-      {uses("walk") && <Stepper label="Steps to walk" value={a.walkSteps} set={n => up({ walkSteps: n })} min={10} max={300} step={10}/>}
-      {uses("shake") && <Stepper label="Shakes" value={a.shakes} set={n => up({ shakes: n })} min={10} max={150} step={10}/>}
-      {(uses("squats") || uses("pushups")) && <Stepper label="Reps" value={a.reps} set={n => up({ reps: n })} min={3} max={40}/>}
+      {random && <>
+        <Kicker>🎲 RANDOM PICKS ONE OF</Kicker>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{POOL_STEPS.map(s => {
+          const on = a.randomPool.includes(s);
+          return <TouchableOpacity key={s} onPress={() => up({ randomPool: on ? a.randomPool.filter(x => x !== s) : [...a.randomPool, s] })}
+            style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: on ? C.greenSoft : C.glass, borderWidth: 1, borderColor: on ? C.green : C.glassLine }}>
+            <Text style={{ color: on ? C.green : C.text2, fontWeight: "800" }}>{`${STEP_INFO[s].icon} ${STEP_INFO[s].label}`}</Text></TouchableOpacity>; })}</View>
+        <Muted small>{a.randomPool.length ? `Each morning one of: ${a.randomPool.map(s => STEP_INFO[s].label).join(", ")}.` : "None picked: any challenge that's set up."}</Muted>
+      </>}
+      {inPlay("math") && <Stepper label="Sums" value={a.mathCount} set={n => up({ mathCount: n })} min={1} max={10}/>}
+      {inPlay("walk") && <Stepper label="Steps to walk" value={a.walkSteps} set={n => up({ walkSteps: n })} min={10} max={300} step={10}/>}
+      {inPlay("shake") && <Stepper label="Shakes" value={a.shakes} set={n => up({ shakes: n })} min={10} max={150} step={10}/>}
+      {(inPlay("squats") || inPlay("pushups")) && <Stepper label="Reps" value={a.reps} set={n => up({ reps: n })} min={3} max={40}/>}
       {uses("bath") && <Stepper label="Minimum bath time" value={a.bathMinutes} set={n => up({ bathMinutes: n })} min={3} max={40} unit=" min"/>}
       {uses("bath") && <Muted small>Bath first: scan the bathroom code (the alarm goes quiet), bathe at least {a.bathMinutes} min, then scan the second code or show the photo object. Keep the phone dry: scan after drying your hands.</Muted>}
       <Muted small>If a challenge can't run (no camera permission, no sensor), sums are used instead. After 15 minutes “Can't do it” appears, so you're never stuck.</Muted>
+    </Card>
+
+    <Card>
+      <Kicker>🪥🚿 MORNING PROOF (ALARM 2)</Kicker>
+      <Line>
+        <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "800" }}>Prove you brushed and bathed</Text>
+          <Muted small>After you turn this alarm off you get time to brush and bathe. Not done in time, or back in bed: the proof alarm rings until you start.</Muted></View>
+        <Switch value={a.proof} onValueChange={v => up({ proof: v })} trackColor={{ true: C.green }}/>
+      </Line>
+      {a.proof && <>
+        <Kicker>DEADLINE AFTER ALARM 1</Kicker>
+        <Chips options={["15", "20", "25", "30", "45"] as const} value={String(a.proofMinutes) as "15" | "20" | "25" | "30" | "45"}
+          labels={{ "15": "15 min", "20": "20 min", "25": "25 min", "30": "30 min", "45": "45 min" }} onChange={v => up({ proofMinutes: Number(v) })}/>
+        <Kicker>WHAT YOU PROVE</Kicker>
+        {(Object.keys(PROOF_INFO) as ProofStep[]).map(k => <Line key={k} style={{ paddingVertical: 2 }}>
+          <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "800" }}>{`${PROOF_INFO[k].icon} ${PROOF_INFO[k].label}`}</Text><Muted small>{PROOF_INFO[k].hint}</Muted></View>
+          <Switch value={a.proofSteps.includes(k)} onValueChange={v => toggleProof(k, v)} trackColor={{ true: C.green }}/>
+        </Line>)}
+        {a.proofSteps.includes("bath") && <Stepper label="Minimum bath time" value={a.bathMinutes} set={n => up({ bathMinutes: n })} min={3} max={40} unit=" min"/>}
+        {proofMissing.length > 0 && <Badge tone="amber">{`Set up your ${proofMissing.join(", ")} under Morning proof setup (until then a tap starts that step).`}</Badge>}
+        <Muted small>The proof alarm rings for 3 minutes, then again every 5 (never longer than an hour). Bathroom busy: it waits 10 minutes (twice). I'm sick: off for today, streak paused. 15 minutes after it first rang, “Can't do it” offers 30 squats + 5 sums instead.</Muted>
+      </>}
     </Card>
 
     <Card>
@@ -206,7 +316,8 @@ function AlarmEditor({ alarm, setup, onSave, onCancel }: { alarm: Alarm; setup: 
       {a.snoozeMax > 0 && <Muted small>Each snooze is 3 minutes shorter and louder.</Muted>}
       <Kicker>STAY-AWAKE GUARD</Kicker>
       <Chips options={["0", "10", "20", "30"] as const} value={String(a.guardMinutes) as "0" | "10" | "20" | "30"} labels={{ "0": "Off", "10": "10 min", "20": "20 min", "30": "30 min" }} onChange={v => up({ guardMinutes: Number(v) })}/>
-      {a.guardMinutes > 0 && <Muted small>After you turn it off, Sakuna checks for movement, steps and screen use. If you seem asleep again it asks “Are you awake?”, then rings a backup alarm with a different challenge.</Muted>}
+      {a.proof ? <Muted small>With morning proof on, a stricter back-to-bed check runs until the proof is done instead: only steps count (scrolling in bed doesn't), and 5 minutes without steps rings the proof alarm.</Muted>
+        : a.guardMinutes > 0 && <Muted small>After you turn it off, Sakuna checks for movement, steps and screen use. If you seem asleep again it asks “Are you awake?”, then rings a backup alarm with a different challenge.</Muted>}
       <Line><Text style={{ color: C.text, flex: 1 }}>🔊 Read the morning message aloud</Text><Switch value={a.speak} onValueChange={v => up({ speak: v })} trackColor={{ true: C.green }}/></Line>
     </Card>
     <Btn title={`Save · ${hhmm(a)} ${daysText(a.days)}`} onPress={() => onSave(a)}/>

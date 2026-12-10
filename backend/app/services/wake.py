@@ -152,6 +152,10 @@ def _on_time(e: dict) -> bool:
     return e.get("type") == "wake" and not e.get("gave_up") and (e.get("late_min") or 0) <= 15
 
 
+# Morning proof ("alarm 2"): plain points, once per day. Missed breaks the day's streak; sick pauses it (neither counts).
+PROOF_POINTS = {"ontime": 20, "late": 5, "replaced": 2}
+
+
 def save_events(db: Session, user: User, events: list[dict]) -> dict:
     from app.services import game
     p = _profile(db, user.id)
@@ -170,6 +174,11 @@ def save_events(db: Session, user: User, events: list[dict]) -> dict:
         saved += 1
         if _on_time(e):
             points += game.award_safely(db, user.id, "habit", f"wake:{e.get('date')}", f"Woke up on time ({e.get('set') or ''})".strip(), 10, "health")
+        proof_pts = PROOF_POINTS.get(e.get("result") or "", 0) if e.get("type") == "proof" else 0
+        if proof_pts:
+            reason = "Brushed and bathed before the deadline" if e.get("result") == "ontime" else (
+                "Brushed and bathed (after the proof alarm)" if e.get("result") == "late" else "Did the morning replacement task")
+            points += game.award_safely(db, user.id, "routine", f"proof:{e.get('date')}", reason, proof_pts, "health")
     w["events"] = sorted(log, key=lambda x: x.get("at") or 0)[-150:]
     _save(p, w)
     return {"saved": saved, "points": points, **stats_from(w["events"])}
@@ -178,9 +187,14 @@ def save_events(db: Session, user: User, events: list[dict]) -> dict:
 def stats_from(events: list[dict]) -> dict:
     wakes = [e for e in events if e.get("type") in ("wake", "backup")]
     relapse_days = {e.get("date") for e in events if e.get("type") == "guard" and e.get("passed") is False}
+    proofs = [e for e in events if e.get("type") == "proof"]
+    missed_days = {e.get("date") for e in proofs if e.get("result") == "missed"}
+    sick_days = {e.get("date") for e in proofs if e.get("result") == "sick"}
     run = best = 0
     for e in wakes:
-        if _on_time(e) and e.get("date") not in relapse_days:
+        if e.get("date") in sick_days:          # streak paused: the day neither counts nor breaks it
+            continue
+        if _on_time(e) and e.get("date") not in relapse_days and e.get("date") not in missed_days:
             run += 1
             best = max(best, run)
         else:
@@ -190,6 +204,8 @@ def stats_from(events: list[dict]) -> dict:
     snoozes = sum(int(e.get("snoozes") or 0) for e in week)
     relapses = sum(1 for d in relapse_days if (d or "") >= week_from)
     gave_up = sum(1 for e in week if e.get("gave_up"))
+    week_proofs = [e for e in proofs if (e.get("date") or "") >= week_from and e.get("result") != "sick"]
+    proofs_on_time = sum(1 for e in week_proofs if e.get("result") == "ontime")
     coach: list[str] = []
     if week:
         on = sum(1 for e in week if _on_time(e))
@@ -202,7 +218,16 @@ def stats_from(events: list[dict]) -> dict:
             coach.append("Perfect week: ready for a harder mode? Add squats or bath-first.")
         elif snoozes >= 4:
             coach.append("Lots of snoozing: cut snoozes to 1, or move the alarm 10 minutes later and get up at the first ring.")
-    return {"streak": run, "best": best, "week_wakes": len(week), "week_snoozes": snoozes, "week_relapses": relapses, "coach": coach}
+    if week_proofs:
+        coach.append(f"Brushed and bathed by the deadline: {proofs_on_time} of {len(week_proofs)} days.")
+        missed = sum(1 for e in week_proofs if e.get("result") == "missed")
+        busy = sum(int(e.get("busy") or 0) for e in week_proofs)
+        if missed >= 2:
+            coach.append("Missed proofs: give yourself 5-10 more minutes, and keep your toothpaste and soap kit by the door.")
+        elif busy >= 3:
+            coach.append("The bathroom was often busy: try an alarm 10 minutes earlier to beat the queue.")
+    return {"streak": run, "best": best, "week_wakes": len(week), "week_snoozes": snoozes, "week_relapses": relapses,
+            "week_proofs": proofs_on_time, "week_proof_days": len(week_proofs), "coach": coach}
 
 
 def stats(db: Session, user: User) -> dict:

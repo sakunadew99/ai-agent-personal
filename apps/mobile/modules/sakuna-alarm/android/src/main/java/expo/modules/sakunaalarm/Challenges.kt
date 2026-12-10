@@ -23,6 +23,7 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.ComponentActivity
 import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -71,8 +72,18 @@ object Ui {
   fun hasPermission(ctx: Context, p: String): Boolean = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 }
 
+/** A screen that runs challenges: the ringing screen (AlarmActivity) and the morning proof (ProofActivity). */
+abstract class ChallengeHost : ComponentActivity() {
+  /** A challenge finished. */
+  abstract fun onStepDone()
+  /** A challenge couldn't run (no camera, sensor, permission…). */
+  abstract fun fallback(why: String)
+  /** Real progress: the person is up. */
+  abstract fun interacted()
+}
+
 /** One step of the wake-up routine shown on the ringing screen. */
-abstract class Challenge(protected val host: AlarmActivity) {
+abstract class Challenge(protected val host: ChallengeHost) {
   abstract val title: String
   abstract fun view(): View
   open fun start() {}
@@ -82,7 +93,7 @@ abstract class Challenge(protected val host: AlarmActivity) {
 
 // ------------------------------------------------------------------------------------------------ math
 
-class MathChallenge(host: AlarmActivity, private val count: Int) : Challenge(host) {
+class MathChallenge(host: ChallengeHost, private val count: Int) : Challenge(host) {
   override val title = "Solve $count sums"
   private var solved = 0
   private var answer = 0
@@ -142,7 +153,7 @@ class MathChallenge(host: AlarmActivity, private val count: Int) : Challenge(hos
 
 // ------------------------------------------------------------------------------------------------ walk / shake (sensors)
 
-class WalkChallenge(host: AlarmActivity, private val target: Int) : Challenge(host), SensorEventListener {
+class WalkChallenge(host: ChallengeHost, private val target: Int) : Challenge(host), SensorEventListener {
   override val title = "Walk $target steps"
   private var steps = 0
   private var lastStep = 0L
@@ -191,7 +202,7 @@ class WalkChallenge(host: AlarmActivity, private val target: Int) : Challenge(ho
   override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 }
 
-class ShakeChallenge(host: AlarmActivity, private val target: Int) : Challenge(host), SensorEventListener {
+class ShakeChallenge(host: ChallengeHost, private val target: Int) : Challenge(host), SensorEventListener {
   override val title = "Shake $target times"
   private var shakes = 0
   private var last = 0L
@@ -231,7 +242,7 @@ class ShakeChallenge(host: AlarmActivity, private val target: Int) : Challenge(h
 
 // ------------------------------------------------------------------------------------------------ voice (tongue twister)
 
-class VoiceChallenge(host: AlarmActivity) : Challenge(host) {
+class VoiceChallenge(host: ChallengeHost) : Challenge(host) {
   override val title = "Say the tongue twister"
   private val phrases = listOf(
     "red lorry yellow lorry red lorry yellow lorry", "she sells sea shells by the sea shore",

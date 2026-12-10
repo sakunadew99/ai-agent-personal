@@ -73,6 +73,18 @@
         android:screenOrientation="portrait"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
+    <!-- Morning proof (alarm 2): brush, bath and towel checks; shows over the lock screen when the proof alarm rings -->
+    <activity
+        android:name="expo.modules.sakunaalarm.ProofActivity"
+        android:exported="false"
+        android:excludeFromRecents="true"
+        android:launchMode="singleTask"
+        android:taskAffinity="expo.modules.sakunaalarm.proof"
+        android:showWhenLocked="true"
+        android:turnScreenOn="true"
+        android:screenOrientation="portrait"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
     <activity
         android:name="expo.modules.sakunaalarm.AlarmSetupActivity"
         android:exported="false"

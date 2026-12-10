@@ -93,7 +93,7 @@ class CameraFeed(private val owner: ComponentActivity, private var front: Boolea
 }
 
 /** Shared layout for camera challenges: title, live preview, status line. */
-abstract class CameraChallenge(host: AlarmActivity, private val front: Boolean) : Challenge(host) {
+abstract class CameraChallenge(host: ChallengeHost, private val front: Boolean) : Challenge(host) {
   protected var feed: CameraFeed? = null
   protected lateinit var status: TextView
   protected lateinit var box: LinearLayout
@@ -124,7 +124,7 @@ abstract class CameraChallenge(host: AlarmActivity, private val front: Boolean) 
 
 // ------------------------------------------------------------------------------------------------ QR / barcode
 
-class QrChallenge(host: AlarmActivity, private val slot: String, private val place: String, private val onOk: (() -> Unit)? = null) :
+class QrChallenge(host: ChallengeHost, private val slot: String, private val place: String, private val onOk: (() -> Unit)? = null) :
   CameraChallenge(host, front = false) {
   override val title = "Scan your $place code"
   private val expected = AlarmStore.qr(host, slot)
@@ -157,7 +157,7 @@ class QrChallenge(host: AlarmActivity, private val slot: String, private val pla
 
 // ------------------------------------------------------------------------------------------------ photo proof (on-device labels)
 
-class PhotoChallenge(host: AlarmActivity, private val onOk: (() -> Unit)? = null) : CameraChallenge(host, front = false) {
+class PhotoChallenge(host: ChallengeHost, private val onOk: (() -> Unit)? = null) : CameraChallenge(host, front = false) {
   private val wanted = AlarmStore.photoLabels(host).map { it.lowercase() }
   private val name = AlarmStore.prefs(host).getString("photoName", "") ?: ""
   override val title = "Show the camera your ${name.ifBlank { "object" }}"
@@ -189,7 +189,7 @@ class PhotoChallenge(host: AlarmActivity, private val onOk: (() -> Unit)? = null
 
 // ------------------------------------------------------------------------------------------------ squats / pushups (pose)
 
-class PoseChallenge(host: AlarmActivity, private val kind: String, private val target: Int) : CameraChallenge(host, front = true) {
+class PoseChallenge(host: ChallengeHost, private val kind: String, private val target: Int) : CameraChallenge(host, front = true) {
   override val title = if (kind == "pushups") "Do $target pushups" else "Do $target squats"
   private val detector = PoseDetection.getClient(PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build())
   private var reps = 0

@@ -17,7 +17,8 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/** JS bridge for the smart wake alarm: alarms, setup (codes / photo object), phone settings checklist, wake log, extras. */
+/** JS bridge for the smart wake alarm: alarms, setup (codes / photo object / proof kit), phone settings checklist, wake log,
+ *  extras, and today's morning proof (state, open the proof screen, optional proof photos). */
 class SakunaAlarmModule : Module() {
   private val ctx: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -45,7 +46,7 @@ class SakunaAlarmModule : Module() {
 
     Function("getSetup") { AlarmStore.setupJson(ctx) }
     Function("startSetup") { kind: String ->
-      if (kind !in setOf("qr1", "qr2", "photo")) fail("Unknown setup.")
+      if (kind !in setOf("qr1", "qr2", "photo", "paste", "soap", "towel", "water")) fail("Unknown setup.")
       val i = Intent(ctx, AlarmSetupActivity::class.java).putExtra("kind", kind)
       val act = appContext.currentActivity
       if (act != null) act.startActivity(i) else ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -54,6 +55,19 @@ class SakunaAlarmModule : Module() {
     Function("clearSetup") { kind: String -> AlarmStore.clearSetup(ctx, kind); AlarmStore.setupJson(ctx) }
 
     Function("getEvents") { AlarmStore.eventsJson(ctx) }
+
+    // Morning proof
+    Function("getProof") { Proof.session(ctx)?.toString() ?: "" }
+    Function("openProof") {
+      val i = Intent(ctx, ProofActivity::class.java)
+      val act = appContext.currentActivity
+      if (act != null) act.startActivity(i) else ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      true
+    }
+    // Off also deletes the photos already kept: "off" means none on the phone.
+    Function("setKeepPhotos") { on: Boolean -> AlarmStore.setKeepPhotos(ctx, on); if (!on) ProofPhotos.deleteAll(ctx); AlarmStore.setupJson(ctx) }
+    Function("proofPhotos") { ProofPhotos.listJson(ctx) }
+    Function("deleteProofPhotos") { ProofPhotos.deleteAll(ctx); true }
     Function("setExtras") { json: String -> fail(AlarmStore.setExtras(ctx, json)); true }
     Function("openSettings") { which: String -> open(which) }
   }

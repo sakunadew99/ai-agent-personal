@@ -9,30 +9,53 @@ import { File, Paths } from "expo-file-system";
 import type { ApiRecord as Row } from "./api";
 
 export type AlarmStep = "math" | "walk" | "shake" | "voice" | "qr" | "photo" | "squats" | "pushups" | "bath" | "random";
+export type ProofStep = "brush" | "bath" | "towel";
 export type Alarm = {
   id: string; hour: number; minute: number; days: number[]; enabled: boolean; label: string;
   wake: "standard" | "sunrise" | "gentle"; windowMinutes: number; steps: AlarmStep[];
   mathCount: number; walkSteps: number; reps: number; shakes: number; bathMinutes: number;
   snoozeMax: number; snoozeMinutes: number; guardMinutes: number; speak: boolean;
+  /** What 🎲 Random picks from (empty = everything that's set up). */
+  randomPool: AlarmStep[];
+  /** Morning proof ("alarm 2"): brush / bath / towel by proofMinutes after this alarm, or the proof alarm rings. */
+  proof: boolean; proofMinutes: number; proofSteps: ProofStep[];
+  /** Bodim (shared room) mode: vibration + screen flash, volume cap, earphones first. */
+  quiet: boolean;
 };
 export type AlarmStatus = {
   exact: boolean; fullScreen: boolean; notifications: boolean; battery: boolean; overlay: boolean; camera: boolean;
   activity: boolean; mic: boolean; stepSensor: boolean; speech: boolean; nextAt: number; ringing: boolean; sdk: number; maker: string;
 };
-export type AlarmSetup = { qr1: string; qr2: string; photoLabels: string[]; photoName: string };
-export type WakeEvent = { type: "wake" | "backup" | "guard"; alarmId: string; label?: string; date: string; set?: string; firstAt?: number;
-  doneAt?: number; lateMin?: number; snoozes?: number; steps?: string[]; gaveUp?: boolean; passed?: boolean; at: number };
+export type AlarmSetup = { qr1: string; qr2: string; photoLabels: string[]; photoName: string;
+  paste: string; soap: string; towel: boolean; water: boolean; keepPhotos: boolean };
+export type ProofResult = "ontime" | "late" | "missed" | "sick" | "replaced";
+export type WakeEvent = { type: "wake" | "backup" | "guard" | "proof"; alarmId: string; label?: string; date: string; set?: string; firstAt?: number;
+  doneAt?: number; lateMin?: number; snoozes?: number; steps?: string[]; gaveUp?: boolean; passed?: boolean; at: number;
+  result?: ProofResult; rings?: number; busy?: number };
+/** Today's morning proof, as the phone keeps it (Proof.kt). */
+export type ProofState = { alarmId: string; date: string; state: "open" | "ringing" | "doing" | "busy" | "done" | "missed" | "sick" | "replaced";
+  deadline: number; nextRingAt: number; firstRingAt: number; steps: ProofStep[]; done: string[]; busy: number; result?: ProofResult; test?: boolean };
+export type ProofPhoto = { uri: string; day: string; kind: string };
 
 type Native = {
   getAlarms(): string; saveAlarm(json: string): string; setEnabled(id: string, on: boolean): string; deleteAlarm(id: string): string;
   testAlarm(id: string, seconds: number): boolean; getStatus(): AlarmStatus; getSetup(): string; startSetup(kind: string): boolean;
   clearSetup(kind: string): string; getEvents(): string; setExtras(json: string): boolean; openSettings(which: string): boolean;
+  getProof(): string; openProof(): boolean; setKeepPhotos(on: boolean): string; proofPhotos(): string; deleteProofPhotos(): boolean;
 };
 export const AlarmNative: Native | null = Platform.OS === "android" ? requireOptionalNativeModule<Native>("SakunaAlarm") : null;
 
 const parse = <T,>(s: string, fallback: T): T => { try { return JSON.parse(s) as T; } catch { return fallback; } };
 export const listAlarms = (): Alarm[] => (AlarmNative ? parse<Alarm[]>(AlarmNative.getAlarms(), []) : []);
-export const getSetup = (): AlarmSetup => (AlarmNative ? parse<AlarmSetup>(AlarmNative.getSetup(), { qr1: "", qr2: "", photoLabels: [], photoName: "" }) : { qr1: "", qr2: "", photoLabels: [], photoName: "" });
+const NO_SETUP: AlarmSetup = { qr1: "", qr2: "", photoLabels: [], photoName: "", paste: "", soap: "", towel: false, water: false, keepPhotos: false };
+export const getSetup = (): AlarmSetup => (AlarmNative ? { ...NO_SETUP, ...parse<Partial<AlarmSetup>>(AlarmNative.getSetup(), {}) } : NO_SETUP);
+/** Today's morning proof, or null (older APKs without the proof functions also give null). */
+export function getProof(): ProofState | null {
+  try { const s = AlarmNative?.getProof?.(); return s ? parse<ProofState | null>(s, null) : null; } catch { return null; }
+}
+export function proofPhotos(): ProofPhoto[] {
+  try { return AlarmNative?.proofPhotos ? parse<ProofPhoto[]>(AlarmNative.proofPhotos(), []) : []; } catch { return []; }
+}
 export const wakeEvents = (): WakeEvent[] => (AlarmNative ? parse<WakeEvent[]>(AlarmNative.getEvents(), []) : []);
 
 export const STEP_INFO: Record<AlarmStep, { icon: string; label: string; camera?: boolean }> = {
@@ -43,11 +66,19 @@ export const STEP_INFO: Record<AlarmStep, { icon: string; label: string; camera?
   random: { icon: "🎲", label: "Random" },
 };
 export const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** What 🎲 Random can pick from (camera codes/photo need their setup). */
+export const POOL_STEPS: AlarmStep[] = ["math", "squats", "walk", "shake", "voice", "pushups", "qr", "photo"];
+export const PROOF_INFO: Record<ProofStep, { icon: string; label: string; hint: string }> = {
+  brush: { icon: "🪥", label: "Brush", hint: "Toothpaste code → 60 s brushing motion → foam" },
+  bath: { icon: "🚿", label: "Bath", hint: "Soap tag → walk, stay with water heard → walk back" },
+  towel: { icon: "🧍", label: "Towel photo", hint: "Before + after selfie, chest-up: your towel, wet hair" },
+};
 
 export function newAlarm(): Alarm {
   return { id: `a${Date.now().toString(36)}`, hour: 6, minute: 30, days: [1, 2, 3, 4, 5], enabled: true, label: "", wake: "sunrise",
     windowMinutes: 0, steps: ["walk", "math"], mathCount: 3, walkSteps: 30, reps: 10, shakes: 30, bathMinutes: 10,
-    snoozeMax: 2, snoozeMinutes: 9, guardMinutes: 20, speak: true };
+    snoozeMax: 2, snoozeMinutes: 9, guardMinutes: 20, speak: true,
+    randomPool: [], proof: false, proofMinutes: 25, proofSteps: ["brush", "bath", "towel"], quiet: false };
 }
 
 export const hhmm = (a: { hour: number; minute: number }) => `${String(a.hour).padStart(2, "0")}:${String(a.minute).padStart(2, "0")}`;
@@ -59,6 +90,7 @@ export function daysText(days: number[]): string {
   return days.map(d => DAY_NAMES[d - 1]).join(" ");
 }
 export function stepsText(a: Alarm): string {
+  if (a.steps[0] === "random" && a.randomPool?.length) return `🎲 Random: ${a.randomPool.map(s => STEP_INFO[s]?.label || s).join(" / ")}`;
   return a.steps.map(s => {
     const i = STEP_INFO[s]; if (!i) return s;
     const n = s === "math" ? ` ×${a.mathCount}` : s === "walk" ? ` ${a.walkSteps}` : s === "shake" ? ` ${a.shakes}` : s === "squats" || s === "pushups" ? ` ${a.reps}` : s === "bath" ? ` ${a.bathMinutes}m` : "";
@@ -72,13 +104,19 @@ export function untilText(at: number): string {
   return `${d.toLocaleDateString([], { weekday: "short" })} ${d.toTimeString().slice(0, 5)} · in ${m >= 60 ? `${Math.floor(m / 60)} h ` : ""}${m % 60} min`;
 }
 
-/** Wake streak and the week, from the phone's own log (plain counting, no AI). */
+/**
+ * Wake streak and the week, from the phone's own log (plain counting, no AI). Same rules as the server (services/wake.py):
+ * back to sleep or a missed morning proof breaks the day; "I'm sick" pauses it (the day neither counts nor breaks).
+ */
 export function wakeStats(events = wakeEvents()) {
   const wakes = events.filter(e => e.type === "wake" || e.type === "backup").sort((a, b) => a.at - b.at);
   const failedGuard = new Set(events.filter(e => e.type === "guard" && e.passed === false).map(e => e.date));
-  const onTime = (e: WakeEvent) => !e.gaveUp && (e.lateMin ?? 0) <= 15 && !failedGuard.has(e.date) && e.type === "wake";
+  const proofs = events.filter(e => e.type === "proof");
+  const missed = new Set(proofs.filter(e => e.result === "missed").map(e => e.date));
+  const sick = new Set(proofs.filter(e => e.result === "sick").map(e => e.date));
+  const onTime = (e: WakeEvent) => !e.gaveUp && (e.lateMin ?? 0) <= 15 && !failedGuard.has(e.date) && !missed.has(e.date) && e.type === "wake";
   let streak = 0, best = 0, run = 0;
-  for (const e of wakes) { if (onTime(e)) { run++; best = Math.max(best, run); } else run = 0; }
+  for (const e of wakes) { if (sick.has(e.date)) continue; if (onTime(e)) { run++; best = Math.max(best, run); } else run = 0; }
   streak = run;
   const weekAgo = Date.now() - 7 * 86400000;
   const week = wakes.filter(e => e.at >= weekAgo);
@@ -90,6 +128,8 @@ export function wakeStats(events = wakeEvents()) {
     weekSnoozes: week.reduce((n, e) => n + (e.snoozes || 0), 0),
     weekRelapses: events.filter(e => e.type === "guard" && e.passed === false && e.at >= weekAgo).length,
     weekGiveUps: week.filter(e => e.gaveUp).length,
+    weekProofs: proofs.filter(e => e.at >= weekAgo && (e.result === "ontime")).length,
+    weekProofDays: proofs.filter(e => e.at >= weekAgo && e.result !== "sick").length,
     avgLate: week.length ? Math.round(week.reduce((n, e) => n + (e.lateMin || 0), 0) / week.length) : null,
   };
 }
@@ -140,7 +180,8 @@ export async function syncWakeEvents(api: Api): Promise<Row | null> {
     const fresh = wakeEvents().filter(e => e.at > since).slice(-60);
     if (!fresh.length) return null;
     const out = await api<Row>("/wake/events", "POST", { events: fresh.map(e => ({ type: e.type, date: e.date, set: e.set ?? null, late_min: e.lateMin ?? null,
-      snoozes: e.snoozes ?? 0, gave_up: !!e.gaveUp, passed: e.passed ?? null, steps: (e.steps || []).slice(0, 3), at: e.at })) });
+      snoozes: e.snoozes ?? 0, gave_up: !!e.gaveUp, passed: e.passed ?? null, steps: (e.steps || []).slice(0, 3), at: e.at,
+      result: e.result ?? null, rings: Math.min(50, e.rings ?? 0), busy: Math.min(5, e.busy ?? 0) })) });
     await SecureStore.setItemAsync("sakuna.wakeSynced", String(Math.max(...fresh.map(e => e.at)))).catch(() => undefined);
     return out;
   } catch { return null; }

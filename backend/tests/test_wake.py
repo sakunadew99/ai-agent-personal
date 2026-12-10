@@ -76,6 +76,34 @@ def test_wake_log_points_once_per_day_streak_coach_and_ownership():
         assert a("POST", "/wake/events", {"events": [{"type": "nap", "date": days[0], "at": 1}]}).status_code == 422
 
 
+def test_morning_proof_points_streak_sick_pause_and_ownership():
+    with TestClient(app) as client:
+        a, b = _user(client), _user(client, "Other Person")
+        days = [(date.today() - timedelta(days=k)).isoformat() for k in range(4, -1, -1)]          # 5 days, oldest first
+        wakes = [{"type": "wake", "date": d, "set": "06:00", "late_min": 2, "snoozes": 0, "at": 1_700_000_000_000 + i} for i, d in enumerate(days)]
+        assert a("POST", "/wake/events", {"events": wakes}).json()["streak"] == 5
+        proofs = [
+            {"type": "proof", "date": days[0], "result": "ontime", "rings": 0, "steps": ["brush", "bath", "towel"], "at": 1_700_000_100_000},
+            {"type": "proof", "date": days[1], "result": "late", "rings": 2, "busy": 1, "steps": ["brush", "bath"], "at": 1_700_000_100_001},
+            {"type": "proof", "date": days[2], "result": "sick", "at": 1_700_000_100_002},
+            {"type": "proof", "date": days[3], "result": "ontime", "at": 1_700_000_100_003},
+        ]
+        r = a("POST", "/wake/events", {"events": proofs}).json()
+        assert r["saved"] == 4 and r["points"] == 20 + 5 + 20                     # sick earns nothing
+        assert r["streak"] == 4 and r["best"] == 4                                # the sick day is paused, not counted or broken
+        assert r["week_proofs"] == 2 and r["week_proof_days"] == 3                # sick days are left out
+        assert any("Brushed and bathed by the deadline: 2 of 3" in c for c in r["coach"])
+        again = a("POST", "/wake/events", {"events": proofs}).json()
+        assert again["saved"] == 0 and again["points"] == 0                       # once per day
+        missed = a("POST", "/wake/events", {"events": [{"type": "proof", "date": days[4], "result": "missed", "rings": 12, "at": 1_700_000_100_004}]}).json()
+        # a missed proof breaks that day: best is recounted from the log (days 1, 2, 4; the sick day 3 is paused)
+        assert missed["points"] == 0 and missed["streak"] == 0 and missed["best"] == 3
+        assert b("GET", "/wake/stats").json()["week_proof_days"] == 0             # B sees nothing of A's
+        bad = {"type": "proof", "date": days[0], "result": "napped", "at": 1}
+        assert a("POST", "/wake/events", {"events": [bad]}).status_code == 422
+        assert client.post("/api/v1/wake/events", json={"events": proofs}).status_code == 401
+
+
 def test_chat_alarm_request_returns_a_card_and_changes_nothing():
     with TestClient(app) as client:
         a = _user(client)
