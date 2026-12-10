@@ -1,6 +1,7 @@
-"""Brain gym (BrainGymmer games, linked) and Watch (YouTube channel feeds: tech, AI, motivation, German).
+"""Brain gym (BrainGymmer games, free game sites, body-to-brain exercises) and Watch (YouTube channel feeds).
 
-Games open on braingymmer.com; Sakuna only links to them and logs "I played" as a habit (so streaks and points work).
+Games open on their own sites; Sakuna only links to them and logs "I played" as a habit (so streaks and points work).
+Body exercises are plain guides with a timer; their video buttons open a YouTube search (no fixed video picked for you).
 Videos come from YouTube's public per-channel RSS feeds (no API key), cached 6 hours. Titles are untrusted data.
 """
 from __future__ import annotations
@@ -10,6 +11,7 @@ import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import quote_plus
 
 import httpx
 from fastapi import HTTPException
@@ -36,6 +38,58 @@ GAMES: list[tuple[str, str, str]] = [  # slug, name, skill (as BrainGymmer group
 SKILLS = {"Memory": ("🧠", "Remember more: names, numbers, vocabulary"), "Concentration": ("🎯", "Stay on one thing longer"),
           "Logic": ("🧩", "Plan and solve problems"), "Speed": ("⚡", "Think and react faster"), "Perception": ("👁", "Notice details and patterns")}
 HABIT_NAME = "Brain games"
+
+# Free games with no account and no paid tier. Linked only: the site refuses automated reading, so Sakuna doesn't list
+# or copy its games; the page opens in the in-app browser and you pick a game there.
+FREE_SITES: list[dict] = [
+    {"name": "Memory games · ImproveMemory.org", "icon": "🆓", "url": "https://www.improvememory.org/brain-games/memory-games/",
+     "note": "Free memory games that play in the browser. Opens their page; pick any game there."},
+]
+
+
+def youtube_search(q: str) -> str:
+    return "https://www.youtube.com/results?search_query=" + quote_plus(q)
+
+
+# Body -> brain: simple coordination, balance and breathing drills. secs = time in the guided routine (0 = a daily habit).
+BODY: list[dict] = [
+    {"id": "cross_crawl", "name": "Cross crawl", "icon": "🚶", "secs": 60, "why": "Left-right coordination; a quick wake-up for body and brain.",
+     "steps": ["Stand tall.", "Lift your right knee and touch it with your left hand (or elbow).", "Then your left knee with your right hand.",
+               "Keep a steady rhythm for a minute; slow down if you lose balance."], "q": "cross crawl exercise"},
+    {"id": "lazy_eights", "name": "Lazy 8s", "icon": "♾️", "secs": 60, "why": "Eye tracking and hand-eye coordination.",
+     "steps": ["Hold a thumb up at arm's length, at eye level.", "Draw a big sideways 8 (∞) in the air: up through the middle, then round to the left.",
+               "Follow your thumb with your eyes only; keep your head still.", "3 times with each hand, then with both hands together."], "q": "lazy 8 brain gym exercise"},
+    {"id": "finger_taps", "name": "Finger taps", "icon": "🖐", "secs": 45, "why": "Fine motor control and sequencing.",
+     "steps": ["Touch your thumb to each finger in turn: index, middle, ring, little, and back.", "Both hands at the same time.",
+               "Speed up. Harder: one hand goes forward while the other goes backward."], "q": "finger opposition exercise brain"},
+    {"id": "ear_nose", "name": "Ear-nose switch", "icon": "👃", "secs": 30, "why": "Coordination and quick switching (harder than it looks).",
+     "steps": ["Left hand holds your nose; right hand holds your left ear.", "Clap once.", "Switch: right hand to your nose, left hand to your right ear.",
+               "Keep going and get faster."], "q": "nose ear switch brain exercise"},
+    {"id": "balance", "name": "One-leg balance", "icon": "🦩", "secs": 60, "why": "Balance and focus.",
+     "steps": ["Stand on your right leg next to a wall or chair.", "Hold 30 seconds, then switch legs.",
+               "Harder: turn your head slowly left and right, or close your eyes (only next to support)."], "q": "single leg balance exercise beginners"},
+    {"id": "hook_ups", "name": "Hook-ups (calm breathing)", "icon": "🤞", "secs": 45, "why": "Calms you down before study, an exam or sleep.",
+     "steps": ["Cross your left ankle over the right.", "Arms out, cross the left wrist over the right, interlace your fingers and fold your hands in to your chest.",
+               "Breathe slowly: in through the nose with the tongue on the roof of your mouth, out through the mouth.",
+               "At the end, uncross and touch your fingertips together for a few breaths."], "q": "hook ups brain gym exercise"},
+    {"id": "double_doodle", "name": "Double doodle", "icon": "✍️", "secs": 0, "why": "Both hands at once: the two sides working together.",
+     "steps": ["A pen in each hand (or draw in the air).", "Draw mirror shapes at the same time: circles, squares, hearts, your name.", "Start big and slow."],
+     "q": "double doodle exercise both hands"},
+    {"id": "brain_buttons", "name": "Brain buttons", "icon": "🔘", "secs": 0, "why": "A quick reset when you feel foggy.",
+     "steps": ["One hand on your navel.", "With the other hand, rub the soft spots just below your collarbone, either side of the breastbone.",
+               "Move your eyes slowly left and right while you rub. 30 seconds, then switch hands."], "q": "brain buttons exercise"},
+    {"id": "juggle", "name": "Two-ball juggling", "icon": "🤹", "secs": 0, "why": "Learning a new movement skill trains coordination and attention.",
+     "steps": ["One ball first: toss it from hand to hand in an arc at eye height.", "Two balls: toss the first; when it peaks, toss the second under it; catch both.",
+               "Rolled-up socks work too. 2-3 minutes a day."], "q": "how to juggle 2 balls beginner"},
+    {"id": "cardio", "name": "3-minute heart-rate boost", "icon": "🏃", "secs": 0, "why": "Getting your heart rate up is one of the best-supported ways to feel sharper.",
+     "steps": ["30 s jumping jacks, 30 s marching on the spot; repeat 3 times.", "Shared room or upstairs neighbours: march quietly instead of jumping."],
+     "q": "3 minute cardio workout no jumping"},
+    {"id": "other_hand", "name": "Other-hand day", "icon": "🔁", "secs": 0, "why": "Everyday tasks with your other hand make your brain pay attention.",
+     "steps": ["Brush your teeth, open doors or use your phone with your other hand today.", "It feels hard: that's the point."], "q": "non dominant hand brain exercise"},
+]
+ROUTINE = ["cross_crawl", "lazy_eights", "finger_taps", "ear_nose", "balance", "hook_ups"]   # 5 minutes
+BODY_NOTE = ("Simple coordination, balance and breathing drills. Big \"brain gym\" claims aren't well proven, but moving, "
+             "balancing and slow breathing are good for you anyway. Video buttons open a YouTube search: pick a clear one.")
 
 
 def game_out(slug: str, name: str, skill: str) -> dict:
@@ -76,6 +130,9 @@ def brain_view(db: Session, user_id, today: date) -> dict:
         "workout": todays_workout(today), "played_today": today in days, "streak": streak,
         "week": [(monday + timedelta(days=i)) in days for i in range(7)], "days_30": sum(1 for x in days if x > today - timedelta(days=30)),
         "source": "Games by BrainGymmer (braingymmer.com). They open on their site; some games need a free account.",
+        "free_sites": FREE_SITES,
+        "body": [{**{k: v for k, v in b.items() if k != "q"}, "video": youtube_search(b["q"])} for b in BODY],
+        "routine": ROUTINE, "routine_secs": sum(b["secs"] for b in BODY if b["id"] in ROUTINE), "body_note": BODY_NOTE,
     }
 
 

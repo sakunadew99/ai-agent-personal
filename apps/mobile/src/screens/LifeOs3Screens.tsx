@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Image, Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Image, Linking, ScrollView, Text, TouchableOpacity, Vibration, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import type { ApiRecord as Row } from "../api";
 import { openInApp, type Track } from "../browser";
@@ -12,7 +12,8 @@ const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wr
 const open = (url?: string, title?: string, track?: Track) => openInApp(url, title, track);
 const SKILL_COLOR: Record<string, string> = { Memory: C.amber, Concentration: C.blue, Logic: C.red, Speed: C.green, Perception: "#b48cff" };
 
-/** Brain gym: today's 5-game workout (one per skill), all 33 BrainGymmer games by skill, and a streak. */
+/** Brain gym: free games (no account), today's 5-game workout, a guided 5-minute body-to-brain routine with
+ *  exercise guides and YouTube videos, all 33 BrainGymmer games by skill, and a streak. */
 export function BrainGymScreen({ api, onError, onNotice }: Props) {
   const [v, setV] = useState<Row | null>(null);
   const [skill, setSkill] = useState("Memory");
@@ -27,11 +28,17 @@ export function BrainGymScreen({ api, onError, onNotice }: Props) {
       <View style={{ position: "absolute", width: 180, height: 180, borderRadius: 90, left: -70, bottom: -90, backgroundColor: "#b48cff", opacity: 0.16 }}/>
       <Line><View style={{ flex: 1, gap: 4 }}><Text style={{ color: C.blue, fontWeight: "800", fontSize: 11, letterSpacing: 1.5 }}>BRAIN GYM</Text>
         <Text style={{ color: C.text, fontSize: 26, fontWeight: "900" }}>Train your <Text style={{ color: C.blue }}>brain</Text></Text>
-        <Muted small>10 minutes a day: one game per skill. Games open on BrainGymmer.</Muted></View>
+        <Muted small>10 minutes a day: games for each skill, free memory games and a 5-minute body routine.</Muted></View>
         <Ring value={Math.min(100, (v.days_30 / 30) * 100)} size={92} color={C.blue} label={`${v.streak}🔥`} sub="STREAK"/></Line>
       <WeekDots today={(new Date().getDay() + 6) % 7} rows={[{ label: "Played", done: v.week as boolean[] }]}/>
       {v.played_today ? <Badge>✓ workout done today</Badge> : <Btn title="✓ I played today" onPress={played}/>}
     </View>
+    {!!(v.free_sites as Row[] | undefined)?.length && <Card><Kicker>🆓 FREE GAMES · NO ACCOUNT, NO PRO VERSION</Kicker>
+      {(v.free_sites as Row[]).map(f => <TouchableOpacity key={f.url} onPress={() => open(f.url, f.name, { category: "study", note: `Brain games: ${f.name}`, brain: true })}>
+        <Line style={{ paddingVertical: 6 }}><View style={{ width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: `${C.green}33` }}><Text style={{ fontSize: 22 }}>{f.icon}</Text></View>
+          <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "800", fontSize: 15 }}>{f.name}</Text><Muted small>{f.note}</Muted></View><Text style={{ color: C.green, fontWeight: "800" }}>Play ▶</Text></Line>
+      </TouchableOpacity>)}
+    </Card>}
     <Card accent><Kicker>TODAY'S WORKOUT · 5 GAMES</Kicker>
       {(v.workout as Row[]).map(g => <TouchableOpacity key={g.slug} onPress={() => open(g.url, g.name, { category: "study", note: `Brain game: ${g.name}`, brain: true })}>
         <Line style={{ paddingVertical: 6 }}><View style={{ width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: `${SKILL_COLOR[g.skill]}33` }}><Text style={{ fontSize: 22 }}>{g.icon}</Text></View>
@@ -39,6 +46,7 @@ export function BrainGymScreen({ api, onError, onNotice }: Props) {
       </TouchableOpacity>)}
       <Muted small>Tip: play them in order, then tap “I played today”.</Muted>
     </Card>
+    {!!(v.body as Row[] | undefined)?.length && <BodyBrain v={v} onDone={() => void api<Row>("/brain/played", "POST").then(x => { setV(x); onNotice("🤸 Routine done · brain workout logged"); }).catch(e => onError(msg(e)))}/>}
     <Segments options={Object.keys(SKILL_COLOR)} value={skill} onChange={setSkill} labels={{ Memory: "🧠", Concentration: "🎯", Logic: "🧩", Speed: "⚡", Perception: "👁" }}/>
     {group && <Card style={{ borderTopWidth: 3, borderTopColor: SKILL_COLOR[skill] }}><Kicker>{`${skill.toUpperCase()} · ${(group.games as Row[]).length} GAMES`}</Kicker><Muted small>{group.why}</Muted>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{(group.games as Row[]).map(g => <TouchableOpacity key={g.slug} onPress={() => open(g.url, g.name, { category: "study", note: `Brain game: ${g.name}`, brain: true })}
@@ -47,6 +55,59 @@ export function BrainGymScreen({ api, onError, onNotice }: Props) {
     </Card>}
     <Muted small>{v.source}</Muted>
   </Screen>;
+}
+
+const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
+
+/** Body -> brain: the guided routine (timer, steps, next/pause, vibration between drills) and every exercise's guide + video. */
+function BodyBrain({ v, onDone }: { v: Row; onDone: () => void }) {
+  const body = (v.body || []) as Row[];
+  const routine = ((v.routine || []) as string[]).map(id => body.find(b => b.id === id)).filter(Boolean) as Row[];
+  const [run, setRun] = useState<number | null>(null);
+  const [left, setLeft] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    if (run == null || paused) return;
+    const t = setInterval(() => setLeft(x => x - 1), 1000);
+    return () => clearInterval(t);
+  }, [run, paused]);
+  useEffect(() => {
+    if (run == null || left > 0) return;
+    Vibration.vibrate(250);
+    if (run + 1 < routine.length) { setRun(run + 1); setLeft(Number(routine[run + 1].secs) || 30); }
+    else { setRun(null); onDone(); }
+  }, [left, run, routine, onDone]);
+  const watch = (b: Row) => void Linking.openURL(String(b.video));
+  const cur = run != null ? routine[run] : null;
+  return <>
+    {cur ? <Card style={{ gap: 8, borderColor: C.green, borderWidth: 2 }}>
+      <Kicker>{`🤸 GUIDED ROUTINE · ${(run ?? 0) + 1} / ${routine.length}`}</Kicker>
+      <Text style={{ fontSize: 44, textAlign: "center" }}>{cur.icon}</Text>
+      <Text style={{ color: C.text, fontSize: 22, fontWeight: "900", textAlign: "center" }}>{cur.name}</Text>
+      <Text style={{ color: C.green, fontSize: 48, fontWeight: "900", textAlign: "center" }}>{clock(left)}</Text>
+      {(cur.steps as string[]).map((st, i) => <Text key={i} style={{ color: C.text2, lineHeight: 21 }}>{`${i + 1}. ${st}`}</Text>)}
+      <Line><Btn kind="outline" title={paused ? "▶ Resume" : "⏸ Pause"} onPress={() => setPaused(p => !p)} style={{ flex: 1 }}/>
+        <Btn kind="outline" title="Next ›" onPress={() => setLeft(0)} style={{ flex: 1 }}/></Line>
+      <Line><Btn kind="link" title="▶ Watch how (YouTube)" onPress={() => watch(cur)}/><View style={{ flex: 1 }}/><Btn kind="link" title="Stop" onPress={() => setRun(null)}/></Line>
+    </Card> : <Card accent style={{ gap: 8 }}>
+      <Kicker>{`🤸 BODY → BRAIN · ${Math.round(Number(v.routine_secs || 300) / 60)}-MINUTE ROUTINE`}</Kicker>
+      <Muted small>Six quick drills with a timer: coordination, balance and calm breathing. Good after waking up or before study.</Muted>
+      <Text style={{ color: C.text2, lineHeight: 21 }}>{routine.map(r => `${r.icon} ${r.name}`).join("  ·  ")}</Text>
+      <Btn title="▶ Start the guided routine" onPress={() => { setPaused(false); setRun(0); setLeft(Number(routine[0]?.secs) || 30); }}/>
+    </Card>}
+    <Card style={{ gap: 4 }}><Kicker>{`ALL BODY EXERCISES · ${body.length} GUIDES + VIDEOS`}</Kicker>
+      {body.map(b => <View key={b.id} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 8, gap: 6 }}>
+        <TouchableOpacity onPress={() => setOpenId(openId === b.id ? null : b.id)}>
+          <Line><Text style={{ fontSize: 22 }}>{b.icon}</Text><View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "800" }}>{b.name}</Text><Muted small>{b.why}</Muted></View>
+            <Text style={{ color: C.muted }}>{openId === b.id ? "▲" : "▼"}</Text></Line></TouchableOpacity>
+        {openId === b.id && <View style={{ gap: 6, paddingLeft: 4 }}>
+          {(b.steps as string[]).map((st, i) => <Text key={i} style={{ color: C.text2, lineHeight: 21 }}>{`${i + 1}. ${st}`}</Text>)}
+          <Btn kind="outline" title="▶ Watch on YouTube" onPress={() => watch(b)}/></View>}
+      </View>)}
+      <Muted small>{v.body_note}</Muted>
+    </Card>
+  </>;
 }
 
 const CH_KEY = "sakuna.watchChannels";

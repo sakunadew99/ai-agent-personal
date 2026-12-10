@@ -68,6 +68,10 @@ def test_brain_played_logs_habit_and_streak(client):
     assert a("POST", "/brain/played", expect=200).json()["streak"] == 1          # twice a day still counts once
     assert any(h["name"] == "Brain games" for h in a("GET", "/habits", expect=200).json())
     assert b("GET", "/brain", expect=200).json()["played_today"] is False          # private
+    assert v["free_sites"][0]["url"] == "https://www.improvememory.org/brain-games/memory-games/"
+    body = {x["id"]: x for x in v["body"]}
+    assert set(v["routine"]) <= set(body) and v["routine_secs"] == sum(body[i]["secs"] for i in v["routine"]) == 300
+    assert all(x["steps"] and x["video"].startswith("https://www.youtube.com/results?search_query=") and "q" not in x for x in v["body"])
     assert all(h["name"] != "Brain games" for h in b("GET", "/habits", expect=200).json())
 
 

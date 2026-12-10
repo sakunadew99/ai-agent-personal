@@ -1,5 +1,6 @@
 "use client";
-/* Brain gym (BrainGymmer games, linked), Watch (YouTube channel feeds) and LinkedIn quick searches. */
+/* Brain gym (free games, BrainGymmer games, body-to-brain routine with guides and YouTube videos), Watch (YouTube channel feeds)
+   and LinkedIn quick searches. */
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest as call, postJson, type JsonRecord as Row } from "@/lib/api";
 import { Card, Hero, Ring, SERIES, WeekDots } from "./Charts";
@@ -20,7 +21,7 @@ export function BrainGymPage({ token }: { token: string }) {
         <div style={{ display: "grid", gap: 8, flex: 1, minWidth: 260 }}>
           <p className="d-kicker" style={{ color: "var(--d-blue)" }}>Brain gym</p>
           <h2 style={{ margin: 0 }}>Train your <span style={{ color: "var(--d-blue)" }}>brain</span></h2>
-          <p className="d-sub">10 minutes a day: one game for each skill (memory, concentration, logic, speed, perception). Games open on BrainGymmer.</p>
+          <p className="d-sub">10 minutes a day: one game for each skill (memory, concentration, logic, speed, perception), free memory games, and a 5-minute body routine.</p>
           <WeekDots today={(new Date().getDay() + 6) % 7} rows={[{ label: "Played", done: v.week }]}/>
           <div className="d-row">{v.played_today ? <span className="d-tag green">✓ workout done today</span> : <button className="d-btn" onClick={() => void played()}>✓ I played today</button>}{note && <span className="d-note">{note}</span>}</div>
         </div>
@@ -30,17 +31,71 @@ export function BrainGymPage({ token }: { token: string }) {
         </div>
       </div>
     </section>
+    {!!(v.free_sites as Row[] | undefined)?.length && <Card kicker="🆓 Free games · no account, no pro version" title="Free memory games">
+      <div style={{ display: "grid", gap: 10 }}>{(v.free_sites as Row[]).map(f => <a key={f.url} href={f.url} target="_blank" rel="noreferrer"
+        style={{ textDecoration: "none", borderRadius: 18, padding: 16, border: "1px solid var(--d-green)", background: "color-mix(in srgb, var(--d-green) 10%, var(--d-card2))", display: "flex", gap: 12, alignItems: "center" }}>
+        <span style={{ fontSize: 30 }}>{f.icon}</span><span style={{ display: "grid", gap: 4, flex: 1 }}><b style={{ color: "var(--d-text)" }}>{f.name}</b><small style={{ color: "var(--d-muted)" }}>{f.note}</small></span>
+        <span style={{ color: "var(--d-green)", fontWeight: 800 }}>Play ▶</span></a>)}</div>
+    </Card>}
     <Card kicker="Today's workout" title="One game per skill">
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 12 }}>{(v.workout as Row[]).map((g, i) => <a key={g.slug} href={g.url} target="_blank" rel="noreferrer"
         style={{ textDecoration: "none", borderRadius: 18, padding: 16, border: `1px solid ${SKILL_COLOR[g.skill]}`, background: `color-mix(in srgb, ${SKILL_COLOR[g.skill]} 12%, var(--d-card2))`, display: "grid", gap: 6 }}>
         <span style={{ fontSize: 30 }}>{g.icon}</span><b style={{ color: "var(--d-text)", fontSize: 16 }}>{i + 1}. {g.name}</b><small style={{ color: "var(--d-muted)" }}>{g.skill}</small>
         <span style={{ color: SKILL_COLOR[g.skill], fontWeight: 800 }}>Play ▶</span></a>)}</div>
     </Card>
+    {!!(v.body as Row[] | undefined)?.length && <BodyBrain v={v} onDone={() => void played()}/>}
     <div className="d-programs">{(v.skills as Row[]).map(sk => <Card key={sk.skill} kicker={`${sk.icon} ${sk.skill} · ${(sk.games as Row[]).length} games`} title={sk.why}>
       <div className="d-chips">{(sk.games as Row[]).map(g => <a key={g.slug} className="d-chip" href={g.url} target="_blank" rel="noreferrer" style={{ borderColor: SKILL_COLOR[sk.skill], color: "var(--d-text)" }}>{g.name} ▶</a>)}</div>
     </Card>)}</div>
     <p className="d-note">{v.source}</p>
   </div>;
+}
+
+const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
+
+/** Body -> brain: guided 5-minute routine with a timer, and every exercise's steps + a YouTube search for a video. */
+function BodyBrain({ v, onDone }: { v: Row; onDone: () => void }) {
+  const body = (v.body || []) as Row[];
+  const routine = ((v.routine || []) as string[]).map(id => body.find(b => b.id === id)).filter(Boolean) as Row[];
+  const [run, setRun] = useState<number | null>(null);
+  const [left, setLeft] = useState(0);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (run == null || paused) return;
+    const t = setInterval(() => setLeft(x => x - 1), 1000);
+    return () => clearInterval(t);
+  }, [run, paused]);
+  useEffect(() => {
+    if (run == null || left > 0) return;
+    if (run + 1 < routine.length) { setRun(run + 1); setLeft(Number(routine[run + 1].secs) || 30); }
+    else { setRun(null); onDone(); }
+  }, [left, run, routine, onDone]);
+  const cur = run != null ? routine[run] : null;
+  return <>
+    {cur ? <Card kicker={`🤸 Guided routine · ${(run ?? 0) + 1} / ${routine.length}`} title={`${cur.icon} ${cur.name}`}>
+      <div style={{ fontSize: 56, fontWeight: 900, color: "var(--d-green)" }}>{clock(left)}</div>
+      <ol style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 6 }}>{(cur.steps as string[]).map((st, i) => <li key={i}>{st}</li>)}</ol>
+      <div className="d-row">
+        <button className="d-btn ghost" onClick={() => setPaused(p => !p)}>{paused ? "▶ Resume" : "⏸ Pause"}</button>
+        <button className="d-btn ghost" onClick={() => setLeft(0)}>Next ›</button>
+        <a className="d-btn ghost" href={String(cur.video)} target="_blank" rel="noreferrer">▶ Watch how (YouTube)</a>
+        <button className="d-btn ghost" onClick={() => setRun(null)}>Stop</button>
+      </div>
+    </Card> : <Card kicker={`🤸 Body → brain · ${Math.round(Number(v.routine_secs || 300) / 60)}-minute routine`} title="Six quick drills with a timer">
+      <p className="d-sub" style={{ margin: 0 }}>Coordination, balance and calm breathing. Good after waking up or before study.</p>
+      <div className="d-chips">{routine.map(r => <span key={r.id} className="d-chip">{r.icon} {r.name}</span>)}</div>
+      <div className="d-row"><button className="d-btn" onClick={() => { setPaused(false); setRun(0); setLeft(Number(routine[0]?.secs) || 30); }}>▶ Start the guided routine</button></div>
+    </Card>}
+    <Card kicker={`All body exercises · ${body.length} guides + videos`} title="How to do each one">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12 }}>{body.map(b => <details key={b.id}
+        style={{ borderRadius: 16, padding: 14, border: "1px solid var(--d-line)", background: "var(--d-card2)" }}>
+        <summary style={{ cursor: "pointer", listStyle: "none", display: "grid", gap: 4 }}><b>{b.icon} {b.name}</b><small style={{ color: "var(--d-muted)" }}>{b.why}</small></summary>
+        <ol style={{ margin: "10px 0", paddingLeft: 20, display: "grid", gap: 6 }}>{(b.steps as string[]).map((st, i) => <li key={i}>{st}</li>)}</ol>
+        <a className="d-btn ghost" href={String(b.video)} target="_blank" rel="noreferrer">▶ Watch on YouTube</a>
+      </details>)}</div>
+      <p className="d-note">{v.body_note}</p>
+    </Card>
+  </>;
 }
 
 const CH_KEY = "sakuna.watchChannels";
