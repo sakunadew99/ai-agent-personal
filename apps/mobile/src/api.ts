@@ -72,35 +72,11 @@ async function timedFetch(url: string, init: RequestInit, ms: number): Promise<R
   finally { clearTimeout(timer); }
 }
 
-// ---------- Home in one request: /home returns every card's data; cards then read it here instead of calling the server ----------
-const HOME_CARDS = ["/nudge", "/today/plan", "/routines/today", "/health/trends?days=14"];
-const primed = new Map<string, { at: number; value: unknown }>();
-let homeInflight: Promise<void> | null = null;
-
-/** Load Home in one request. Cards asking for their part get it from this answer (once, within 45 s). */
-export function loadHome<T = ApiRecord>(token: string): Promise<T> {
-  const p = rawRequest<ApiRecord>("/home", token).then(out => {
-    for (const [path, value] of Object.entries(out)) {
-      if (value == null) continue;
-      if (CACHEABLE.test(path)) remember(path, value);
-      if (HOME_CARDS.includes(path)) primed.set(path, { at: Date.now(), value });
-    }
-    return out as T;
-  });
-  homeInflight = p.then(() => undefined, () => undefined).finally(() => { homeInflight = null; });
-  return p;
-}
-
 // The same read asked twice at once (e.g. the start-up prefetch and the screen itself) shares one request.
 const inflight = new Map<string, Promise<unknown>>();
 
 export async function apiRequest<T = ApiRecord>(path: string, token = "", method = "GET", body?: unknown): Promise<T> {
-  if (method !== "GET") { primed.clear(); return rawRequest<T>(path, token, method, body); }
-  if (HOME_CARDS.includes(path)) {
-    if (homeInflight) await homeInflight;
-    const hit = primed.get(path);
-    if (hit) { primed.delete(path); if (Date.now() - hit.at < 45000) return hit.value as T; }
-  }
+  if (method !== "GET") return rawRequest<T>(path, token, method, body);
   const running = inflight.get(path);
   if (running) return running as Promise<T>;
   const p = rawRequest<T>(path, token, method, body).finally(() => inflight.delete(path));

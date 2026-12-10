@@ -4,6 +4,8 @@ import type { ApiRecord as Row } from "../api";
 import { Hero, Ring } from "../charts";
 import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen, inputStyle } from "../ui";
 import { msg } from "../errors";
+import { GoalMilestones } from "./PlanExtras";
+import { GoalStatusLine } from "./RewardsScreen";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const HORIZONS: [string, string][] = [["week", "This week"], ["month", "This month"], ["year", "This year"], ["3y", "3 years"], ["5y", "5 years"], ["10y", "10 years"]];
@@ -83,12 +85,13 @@ export function DreamsScreen({ api, onError, onNotice }: { api: Api; onError: (m
               {(g.challenges as string[]).length > 0 && <Muted small>{`Watch out for: ${(g.challenges as string[]).join(" · ")}`}</Muted>}
               {(g.open_tasks as string[]).map((t, i) => <Text key={i} style={{ color: C.green }}>{`☑ ${t}`}</Text>)}
               {!!g.next_action && !(g.open_tasks as string[]).length && <Text style={{ color: C.amber }}>{`Next: ${g.next_action}`}</Text>}
+              <Kicker>📈 FORECAST</Kicker>
+              <GoalStatusLine api={api} goalId={String(g.id)}/>
+              <Kicker>🏁 MILESTONES</Kicker>
+              <GoalMilestones api={api} goalId={String(g.id)} onError={onError}/>
             </View>}
           </Card></TouchableOpacity>; })}
     </View>)}
     {!v.total && !plan && <Empty>Write a dream above: Sakuna turns it into why, milestones and a first step. You approve before anything is saved.</Empty>}
   </Screen>;
 }
-
-// ------------------------------------------------------------------ companion card (Home)
-

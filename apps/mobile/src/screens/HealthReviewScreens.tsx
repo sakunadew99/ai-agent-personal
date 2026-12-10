@@ -9,6 +9,7 @@ import { HealthAdviceCard } from "./WellbeingScreens";
 import { Btn, C, Card, Empty, Field, H1, H2, Kicker, Muted, Progress, Row as Line, Screen } from "../ui";
 import { PatternsCard } from "./CoachCards";
 import { WeekReviewCard } from "./TodayBoardScreens";
+import { HistoryList } from "./HistoryList";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const LAST_SYNC = "sakuna.lastHealthSync";
@@ -111,6 +112,7 @@ export function HealthScreen({ api, onError, onNotice }: { api: Api; onError: (m
       <Muted small>Menu names in Mi Fitness can differ by version. Band 10 support depends on Mi Fitness writing to Health Connect; check that numbers match the band for a few days.</Muted>
       </>}
     </Card>
+    <HistoryList api={api} onError={onError} onNotice={onNotice} refreshKey={summary} title="❤️ RECENT HEALTH RECORDS" path="/health/activity" label={r => `${String(r.metric).replace(/_/g, " ")}: ${Number(r.value).toLocaleString()} ${r.unit}`} sub={r => `${new Date(String(r.recorded_at)).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${r.source}`} del={r => `/health/records/${r.id}`}/>
   </Screen>;
 }
 

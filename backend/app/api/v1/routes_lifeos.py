@@ -188,6 +188,15 @@ def exams_score(plan_id: uuid.UUID, data: dto.ExamScoreIn, db: Session = Depends
     return exam_svc.plan_out(db, plan)
 
 
+@router.get("/exams/{plan_id}/scores")
+def exams_scores(plan_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Every score you saved for this plan (newest first), so a wrong one can be deleted."""
+    from app.models.entities import ExamScore
+    plan = exam_svc.owned_plan(db, user.id, plan_id)
+    rows = db.scalars(select(ExamScore).where(ExamScore.plan_id == plan.id).order_by(ExamScore.taken_on.desc(), ExamScore.created_at.desc()).limit(100)).all()
+    return [{"id": r.id, "skill": r.skill, "score": r.score, "taken_on": r.taken_on, "source": r.source, "note": r.note} for r in rows]
+
+
 @router.delete("/exams/{plan_id}/scores/{score_id}")
 def exams_score_delete(plan_id: uuid.UUID, score_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     from app.models.entities import ExamScore

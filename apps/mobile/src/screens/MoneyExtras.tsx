@@ -12,6 +12,7 @@ import { Btn, C, Card, Field, Kicker, Muted } from "../ui";
 import { SPEND_CATS } from "./MoneyPad";
 import { msg } from "../errors";
 import { formatMoney } from "../format";
+import { isoDay } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void; onChanged?: () => void };
@@ -153,3 +154,32 @@ export function ImportCard({ api, onError, onNotice, onChanged }: Props) {
     </>}
   </Card>;
 }
+
+/** "Can I afford it?" (plain rules from your money plan, no AI) and "Export to CSV" (Android share sheet: Drive, email, Sheets). */
+export function MoneyTools({ api, onError }: { api: Api; onError: (m: string) => void }) {
+  const [price, setPrice] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ask = () => {
+    const n = Number(price.replace(/[, ]/g, ""));
+    if (!(n > 0)) return;
+    setBusy(true);
+    void api<Row>(`/money/afford?price=${n}`).then(r => setAnswer(String(r.answer || ""))).catch(e => onError(msg(e))).finally(() => setBusy(false));
+  };
+  const exportCsv = () => {
+    const end = new Date(); const start = new Date(end.getFullYear() - 1, end.getMonth(), end.getDate());
+    void api<Row>(`/finance/export.csv?start=${isoDay(start)}&end=${isoDay(end)}&as_json=true`)
+      .then(r => Share.share({ title: String(r.filename), message: String(r.csv) })).catch(e => onError(msg(e)));
+  };
+  return <Card style={{ gap: 8 }}>
+    <Kicker>🤔 CAN I AFFORD IT?</Kicker>
+    <Field value={price} onChangeText={setPrice} keyboardType="numeric" placeholder="Price, e.g. 85000"/>
+    <Btn title="Check" busy={busy} disabled={!price.trim()} onPress={ask}/>
+    {!!answer && <Text style={{ color: C.text, lineHeight: 21 }}>{answer}</Text>}
+    <Muted small>Plain rules from your money plan: high-interest debt first, then one month of emergency money, then 30% of your free money.</Muted>
+    <Kicker>📤 EXPORT</Kicker>
+    <Btn kind="outline" title="Share the last 12 months as CSV" onPress={exportCsv}/>
+    <Muted small>Opens the share sheet: save it to Drive, email it, or open it in Google Sheets / Excel.</Muted>
+  </Card>;
+}
+

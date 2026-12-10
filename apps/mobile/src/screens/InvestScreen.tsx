@@ -10,6 +10,8 @@ import { DateField } from "../pickers";
 import { AddHolding, HoldingRow, ImportPortfolio, PortfolioReview } from "./InvestPlus";
 import { msg } from "../errors";
 import { Sheet } from "../sheet";
+import { HistoryList } from "./HistoryList";
+import { dayLabel } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Upload = (path: string, file: { uri: string; name: string; type?: string | null }) => Promise<Row>;
@@ -139,6 +141,7 @@ export function InvestScreen({ api, upload, onError, onNotice }: Props) {
     {modal === "paste" && <PasteModal api={api} onClose={() => setModal(null)} onSaved={(text) => { setModal(null); onNotice(text); load(); }} onError={onError}/>}
     {symbol && <SymbolSheet api={api} symbol={symbol} watch={(v.watchlist as Row[]).find(w => w.symbol === symbol)} holding={held.find(h => h.symbol === symbol)}
       onClose={() => { setSymbol(null); load(); }} onError={onError} onNotice={onNotice}/>}
+    <HistoryList api={api} onError={onError} onNotice={onNotice} onChange={load} refreshKey={v} title="🧾 YOUR TRADES" path="/invest/trades" label={r => `${String(r.side).toUpperCase()} ${Number(r.quantity).toLocaleString()} ${r.symbol} @ ${Number(r.price).toLocaleString()}`} sub={r => `${dayLabel(r.date)}${r.note ? ` · ${r.note}` : ""}`} del={r => `/invest/trades/${r.id}`} confirmNote="Holdings and profit are recalculated without it."/>
   </Screen>;
 }
 

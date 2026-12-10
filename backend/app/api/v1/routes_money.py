@@ -226,13 +226,16 @@ def finance_report(period: str = Query(default="month", pattern="^(month|year)$"
 
 
 @router.get("/finance/export.csv")
-def finance_export_csv(start: date, end: date, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Your income and spending as CSV (for Excel / Google Sheets)."""
+def finance_export_csv(start: date, end: date, as_json: bool = False, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Your income and spending as CSV (for Excel / Google Sheets). as_json=true wraps it for the phone's share sheet."""
     from fastapi.responses import PlainTextResponse
     from app.services import money_plan as mp
     if end < start or (end - start).days > 1100:
         raise HTTPException(422, "Choose up to 3 years")
-    return PlainTextResponse(mp.export_csv(db, user.id, start, end), media_type="text/csv",
+    text = mp.export_csv(db, user.id, start, end)
+    if as_json:
+        return {"filename": f"sakuna-money-{start}-{end}.csv", "csv": text}
+    return PlainTextResponse(text, media_type="text/csv",
                              headers={"Content-Disposition": f'attachment; filename="sakuna-money-{start}-{end}.csv"'})
 
 

@@ -4,7 +4,7 @@ import { peek, type ApiRecord as Row } from "../api";
 import { NetWorthCard } from "./SmartCards";
 import { MoneyEntries } from "./EditKit";
 import { MoneyPad } from "./MoneyPad";
-import { BillsCard, ImportCard, MoneyCoachCard, ReportsCard, SavingsJars } from "./MoneyExtras";
+import { BillsCard, ImportCard, MoneyCoachCard, ReportsCard, SavingsJars, MoneyTools } from "./MoneyExtras";
 import { Bars, Hero, LineChart, Ring, Segments, SplitBar, StatTile, TileRow } from "../charts";
 import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, Kicker, Muted, money, niceDate, Row as Line, Screen } from "../ui";
 
@@ -83,6 +83,7 @@ export function FinanceScreen({ api, onError, onNotice }: { api: Api; onError: (
     <ImportCard api={api} onError={onError} onNotice={onNotice} onChanged={() => void load()}/>
     <MoneyEntries api={api} onError={onError} onChanged={() => void load()}/>
     <Muted small>{`Charts use your display currency (${cur}); ${trends?.other_currency_records ? `${trends.other_currency_records} record(s) in other currencies are kept separately, ` : ""}never converted by guess.`}</Muted>
+    <MoneyTools api={api} onError={onError}/>
   </Screen>;
 }
 

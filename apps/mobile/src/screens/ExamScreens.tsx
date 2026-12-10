@@ -8,6 +8,8 @@ import { DateField, TimeField } from "../pickers";
 import { msg } from "../errors";
 import { DAY_2 as DAY_SHORT } from "../dates";
 import { Sheet } from "../sheet";
+import { HistoryList } from "./HistoryList";
+import { dayLabel } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
@@ -100,6 +102,8 @@ export function ExamScreen({ api, onError, onNotice }: Props) {
     {modal === "score" && <ScoreModal p={p} api={api} onClose={() => setModal(null)} onSaved={next => { replace(next); setModal(null); onNotice("Score saved"); }} onError={onError}/>}
     {modal === "settings" && <SettingsModal p={p} api={api} onClose={() => setModal(null)} onSaved={next => { replace(next); setModal(null); onNotice("Plan updated"); }} onError={onError}/>}
     {(modal === "writing" || modal === "speaking") && <PracticeModal p={p} mode={modal} api={api} onClose={() => { setModal(null); load(); }} onError={onError}/>}
+    <HistoryList key={`s-${p.id}`} api={api} onError={onError} onNotice={onNotice} onChange={load} refreshKey={plans} title="📊 SAVED SCORES" path={`/exams/${p.id}/scores`} label={r => `${String(r.skill)}: ${fmtScore(r.score, p.exam)}`} sub={r => `${dayLabel(r.taken_on)} · ${r.source}${r.note ? ` · ${r.note}` : ""}`} del={r => `/exams/${p.id}/scores/${r.id}`}/>
+    <HistoryList key={`p-${p.id}`} api={api} onError={onError} onNotice={onNotice} refreshKey={plans} title="📝 PRACTICE ANSWERS" path={`/exams/${p.id}/practice`} label={r => `${r.kind === "writing" ? "✍️" : "🎙"} ${String(r.prompt || r.skill).slice(0, 90)}`} sub={r => `${dayLabel(r.local_date)}${r.estimated_score != null ? ` · est. ${r.estimated_score}` : ""}`} del={r => `/exams/practice/${r.id}`}/>
   </Screen>;
 }
 

@@ -7,6 +7,8 @@ import { Bars } from "../charts";
 import { scheduleWaterReminders } from "../notify";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen, soft } from "../ui";
 import { msg } from "../errors";
+import { HistoryList } from "./HistoryList";
+import { dayLabel } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const WATER = "#4fc3f7";
@@ -154,5 +156,6 @@ export function MindsetScreen({ api, onError, onNotice }: { api: Api; onError: (
         <Text style={{ color: C.blue, paddingVertical: 4 }}>{`▶ ${v.title}`}</Text></TouchableOpacity>)}
       <Muted small>Opens YouTube search inside Sakuna (works even when Shield blocks the YouTube app).</Muted></Card>
     <Muted small>{m.honest}</Muted>
+    <HistoryList api={api} onError={onError} onNotice={onNotice} onChange={load} refreshKey={m} title="📓 YOUR ENTRIES" path="/mindset" pick={d => [...(((d as Row).journal || []) as Row[]), ...(((d as Row).woop || []) as Row[]).map((w): Row => ({ ...w, kind: "woop" }))].sort((a: Row, b: Row) => String(b.date).localeCompare(String(a.date)))} label={r => `${r.kind === "gratitude" ? "🙏" : r.kind === "woop" ? "🎯" : "✍️"} ${r.body || (Array.isArray(r.items) ? (r.items as string[]).join(", ") : "") || r.wish || r.kind}`} sub={r => dayLabel(r.date)} del={r => `/mindset/entries/${r.id}`}/>
   </Screen>;
 }

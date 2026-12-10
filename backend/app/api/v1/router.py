@@ -638,6 +638,14 @@ def balance_area_log(area_id: uuid.UUID, data: dto.AreaLogIn, db: Session = Depe
     return {"id": entry.id, "view": balance.view(db, user.id)}
 
 
+@router.get("/balance/entries")
+def balance_entries(limit: int = Query(30, ge=1, le=200), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Your latest life-balance entries (newest first), so a wrong one can be deleted."""
+    rows = db.execute(select(AreaEntry, LifeArea.name, LifeArea.unit).join(LifeArea, LifeArea.id == AreaEntry.area_id)
+                      .where(AreaEntry.user_id == user.id).order_by(AreaEntry.local_date.desc(), AreaEntry.created_at.desc()).limit(limit)).all()
+    return [{"id": e.id, "area": name, "unit": unit, "amount": e.amount, "note": e.note, "local_date": e.local_date} for e, name, unit in rows]
+
+
 @router.delete("/balance/entries/{entry_id}", status_code=204)
 def balance_entry_delete(entry_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     db.delete(owned(db, AreaEntry, user.id, entry_id)); db.commit()

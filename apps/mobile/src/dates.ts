@@ -18,6 +18,9 @@ export const duration = (minutes: number) => {
 /** A countdown in seconds as "MM:SS". */
 export const mmss = (sec: number) => `${String(Math.floor(Math.max(0, sec) / 60)).padStart(2, "0")}:${String(Math.max(0, sec) % 60).padStart(2, "0")}`;
 
+/** A YYYY-MM-DD day as "10 Dec 2026" ("—" when missing). Noon avoids time-zone day shifts. */
+export const dayLabel = (day?: unknown) => day ? new Date(`${String(day).slice(0, 10)}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "—";
+
 /** Monday-first day names. */
 export const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const DAY_2 = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];

@@ -4,6 +4,8 @@ import type { ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Chips, Empty, Field, H2, Kicker, Muted, Progress, Row as Line, Screen } from "../ui";
 import { DateField } from "../pickers";
 import { msg } from "../errors";
+import { HistoryList } from "./HistoryList";
+import { dayLabel } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const ICON: Record<string, string> = { work: "💼", money: "💰", health: "💪", learning: "📚", relationships: "🤝", rest: "🌿", home: "🏠" };
@@ -28,6 +30,7 @@ export function BalanceScreen({ api, onError, onNotice }: { api: Api; onError: (
         <Btn kind="outline" title={`+1 ${a.unit}`} onPress={() => void api(`/balance/areas/${a.id}/log`, "POST", { amount: 1 }).then(() => { onNotice(`+1 for ${a.name}`); load(); }).catch(r => onError(msg(r)))}/></Line>
     </Card>)}
     <Muted small>{v.note}</Muted>
+    <HistoryList api={api} onError={onError} onNotice={onNotice} onChange={load} refreshKey={v} title="🗂 RECENT ENTRIES" path="/balance/entries" label={r => `${r.area}: ${Number(r.amount)} ${r.unit}${r.note ? ` · ${r.note}` : ""}`} sub={r => dayLabel(r.local_date)} del={r => `/balance/entries/${r.id}`}/>
   </Screen>;
 }
 

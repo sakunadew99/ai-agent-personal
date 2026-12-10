@@ -7,6 +7,8 @@ import { Shield } from "../shield";
 import { Btn, C, Card, Empty, Kicker, Muted, Screen } from "../ui";
 import { msg } from "../errors";
 import { isoDay as iso } from "../dates";
+import { HistoryList } from "./HistoryList";
+import { dayLabel } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const SENT_KEY = "sakuna.sleepSent";
@@ -60,6 +62,7 @@ export function SleepScreen({ api, onError }: { api: Api; onError: (m: string) =
       <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "800" }}>{`${n.bed} → ${n.wake} · ${n.hours} h`}</Text>
         <Muted small>{`${n.source}${n.after_midnight ? " · after midnight" : ""}${n.interruptions ? ` · ${n.interruptions} phone check(s)` : ""}`}</Muted></View></Card>)}
     <Muted small>{v.how}</Muted>
+    <HistoryList api={api} onError={onError} onChange={() => void load()} refreshKey={v} title="😴 RECENT NIGHTS" path="/health/sleep" label={r => `${(Number(r.duration_minutes) / 60).toFixed(1)} h · ${new Date(String(r.start_at)).toTimeString().slice(0, 5)} → ${new Date(String(r.end_at)).toTimeString().slice(0, 5)}`} sub={r => `${dayLabel(String(r.end_at).slice(0, 10))} · ${r.source}`} del={r => `/health/sleep/${r.id}`}/>
   </Screen>;
 }
 

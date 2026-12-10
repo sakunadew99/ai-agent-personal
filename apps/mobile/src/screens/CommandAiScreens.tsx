@@ -4,6 +4,8 @@ import type { ApiRecord as Row } from "../api";
 import { PrivacyCard } from "./SmartCards";
 import { Btn, C, Card, Field, H2, Kicker, Muted, Progress, Row as Line, Screen } from "../ui";
 import { msg } from "../errors";
+import { HistoryList } from "./HistoryList";
+import { dayLabel } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -80,5 +82,6 @@ export function AiScreen({ api, onError }: { api: Api; onError: (m: string) => v
       <Muted small>Set daily or monthly caps on the web (Settings › AI).</Muted>
     </Card>
     <PrivacyCard api={api} settings={s} save={save}/>
+    <HistoryList api={api} onError={onError} refreshKey={v} title="🗣 WHAT YOU SAID OR TYPED (COMMANDS)" path="/commands?limit=50" pick={d => ((d as Row[]) || []).filter(c => c.raw_text)} label={r => `“${String(r.raw_text)}”`} sub={r => `${dayLabel(String(r.created_at).slice(0, 10))} · ${r.source}${r.summary ? ` · ${r.summary}` : ""}`} del={r => `/commands/${r.id}/text`} action="Forget" icon="🧹" confirmTitle="Forget what you said?" confirmNote="Only the words are erased; the task it created stays."/>
   </Screen>;
 }

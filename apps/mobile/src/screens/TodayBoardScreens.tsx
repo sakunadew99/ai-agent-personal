@@ -9,6 +9,11 @@ import { askAssistant } from "./ChatScreen";
 import { HowToSheet } from "./HowToSheet";
 import { msg } from "../errors";
 import { isoDay as iso, duration as hm } from "../dates";
+import { TeamTodayCard } from "./AiTeamScreens";
+import { NowRoutineCard } from "./MyDayScreens";
+import { RitualCard } from "./Rituals";
+import { TodayPlanCard } from "./SmartCards";
+import { CoachCardMobile } from "./StudyCoachScreens";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const NAME: Record<string, string> = { sleep: "Sleep", work: "Work", deep_work: "Deep work", meeting: "Meetings", study: "Study", exercise: "Exercise", commute: "Travel",
@@ -37,6 +42,16 @@ function Pop({ show }: { show: number }) {
 }
 
 /** Today (the Home tab): brief, ring, hours to fill, sleep & water, affirmation, top task, habits, stacking, week, more. Cards can be reordered or hidden. */
+const DEFAULT_CARDS = ["brief", "ritual", "coach", "goals", "money", "tasks", "today_plan", "now_routine", "next_event", "ring", "gaps", "sleep_water",
+  "affirmation", "inbox", "top_task", "habits", "team", "stacking", "week"];
+
+/** Extra Today cards mount 1.5 s after the screen, so Today's own data gets the network first. */
+function Later({ children }: { children: React.ReactNode }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setOn(true), 1500); return () => clearTimeout(t); }, []);
+  return on ? <>{children}</> : null;
+}
+
 export function TodayScreen({ api, onError, onNotice, onOpen, pinnedBar }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void; onOpen: (t: string) => void;
   pinnedBar?: React.ReactNode }) {
   const hour = new Date().getHours();
@@ -74,11 +89,14 @@ export function TodayScreen({ api, onError, onNotice, onOpen, pinnedBar }: { api
     <Muted small>Building your day… (the first time can take a few seconds; after that Today opens instantly)</Muted></Screen>;
   const totals = t.totals as Record<string, number>;
   const legend = Object.entries(totals).filter(([k, v]) => v > 0 && k !== "future").sort((a, b) => b[1] - a[1]);
-  const order: string[] = prefs?.cards || ["brief", "goals", "money", "tasks", "next_event", "ring", "gaps", "sleep_water", "affirmation", "inbox", "top_task", "habits", "stacking", "week"];
+  // Your saved order first; cards added later (coach, ritual, today plan, routine now, AI team) join at the end.
+  const order: string[] = prefs?.cards ? [...(prefs.cards as string[]), ...DEFAULT_CARDS.filter(k => !(prefs.cards as string[]).includes(k))] : DEFAULT_CARDS;
   const hidden: string[] = prefs?.hidden_cards || [];
   const CARD_NAME: Record<string, string> = { brief: "Morning / night brief", goals: "Daily goals", money: "Money plan", tasks: "Today's tasks", next_event: "Next event (Google Calendar)",
     inbox: "Gmail inbox", ring: "24-hour ring", gaps: "Hours to fill in", sleep_water: "Sleep & water", affirmation: "Affirmation",
-    top_task: "Most important task", habits: "Habits", stacking: "Habit stacking", week: "This week" };
+    top_task: "Most important task", habits: "Habits", stacking: "Habit stacking", week: "This week",
+    ritual: "Morning check-in / evening review", coach: "Coach check-in", today_plan: "Smart plan for today", now_routine: "Routine now / next",
+    team: "AI team notes" };
   const move = (k: string, d: number) => { const o = [...order]; const i = o.indexOf(k); const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; savePrefs({ cards: o }); };
   const toggle = (k: string) => savePrefs({ hidden_cards: hidden.includes(k) ? hidden.filter(x => x !== k) : [...hidden, k] });
   const cards: Record<string, React.ReactNode> = {
@@ -134,6 +152,11 @@ export function TodayScreen({ api, onError, onNotice, onOpen, pinnedBar }: { api
         {!!h.can_freeze && <TouchableOpacity onPress={() => freeze(h)} style={{ marginTop: 4, alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: "#4fc3f733" }}>
           <Text style={{ color: "#4fc3f7", fontSize: 11, fontWeight: "900" }}>{`🧊 Save streak · ${h.freeze_cost} pts`}</Text></TouchableOpacity>}
       </TouchableOpacity>)}</View></Card>,
+    ritual: <Later><RitualCard api={api} onError={onError} onNotice={onNotice}/></Later>,
+    coach: <Later><CoachCardMobile api={api} onError={onError}/></Later>,
+    today_plan: <Later><TodayPlanCard api={api} onOpen={onOpen}/></Later>,
+    now_routine: <Later><NowRoutineCard api={api} onOpen={() => onOpen("Plan")}/></Later>,
+    team: <Later><TeamTodayCard api={api} onError={onError} onNotice={onNotice} onOpen={onOpen}/></Later>,
     stacking: cons && (cons.stacking as Row[]).length > 0 && <Card style={{ gap: 4 }}><Kicker>🔗 HABIT STACKING IDEAS</Kicker>{(cons.stacking as Row[]).map(s => <Text key={s.text} style={{ color: C.text }}>{`• ${s.text}`}</Text>)}</Card>,
     week: rv && <Card style={{ gap: 6 }}>
       <Line><Kicker>📅 THIS WEEK</Kicker><View style={{ flex: 1 }}/><Text style={{ color: C.green, fontWeight: "900", fontSize: 18 }}>{`${rv.score}`}</Text></Line>
