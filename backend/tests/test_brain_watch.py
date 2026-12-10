@@ -72,6 +72,14 @@ def test_brain_played_logs_habit_and_streak(client):
     body = {x["id"]: x for x in v["body"]}
     assert set(v["routine"]) <= set(body) and v["routine_secs"] == sum(body[i]["secs"] for i in v["routine"]) == 300
     assert all(x["steps"] and x["video"].startswith("https://www.youtube.com/results?search_query=") and "q" not in x for x in v["body"])
+    sets = {st["key"]: st for st in v["sets"]}
+    assert list(sets) == ["body", "memory", "focus"]
+    assert {k: st["routine_secs"] for k, st in sets.items()} == {"body": 300, "memory": 300, "focus": 240}
+    for st in sets.values():
+        ids = {x["id"] for x in st["exercises"]}
+        assert set(st["routine"]) <= ids and all(x["steps"] and x["video"].startswith("https://www.youtube.com/results?") for x in st["exercises"])
+    drills = {x.get("drill") for st in sets.values() for x in st["exercises"]} - {None}
+    assert drills == {"chunk", "schulte", "stroop"}
     assert all(h["name"] != "Brain games" for h in b("GET", "/habits", expect=200).json())
 
 

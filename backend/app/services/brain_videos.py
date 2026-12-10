@@ -88,6 +88,52 @@ BODY: list[dict] = [
      "steps": ["Brush your teeth, open doors or use your phone with your other hand today.", "It feels hard: that's the point."], "q": "non dominant hand brain exercise"},
 ]
 ROUTINE = ["cross_crawl", "lazy_eights", "finger_taps", "ear_nose", "balance", "hook_ups"]   # 5 minutes
+
+# Memory techniques and focus drills, same shape. "drill" = a built-in scored mini game in the app (plain code, no site).
+MEMORY: list[dict] = [
+    {"id": "story_list", "name": "Shopping-list story", "icon": "📖", "secs": 90, "why": "Linking words into a story makes lists stick (the link method).",
+     "steps": ["Take 10 words: a shopping list or today's vocabulary.", "Link them into one silly, moving story: the milk rides a bus to the eggs' party...",
+               "Close your eyes and tell the story; list the words.", "Check which ones you missed and make those parts sillier."], "q": "link method memory story technique"},
+    {"id": "memory_palace", "name": "Memory palace", "icon": "🏛", "secs": 120, "why": "Places you know well become hooks for things you need to remember.",
+     "steps": ["Pick 5 places in your room, in order: door, bed, table, window, mirror.", "Take 10 things to remember and put 2 at each place as a vivid, silly picture.",
+               "Walk through the places in your mind and name each item.", "Check. Tomorrow, recall them again without looking."], "q": "memory palace technique for beginners"},
+    {"id": "active_recall", "name": "Active recall", "icon": "📝", "secs": 90, "why": "Pulling facts out of your head beats re-reading (great for IELTS and German words).",
+     "steps": ["Read one page of notes: IELTS words, German grammar, a lecture.", "Close it. Write or say everything you remember.",
+               "Open and check; mark what you missed.", "Tomorrow, recall again: the misses first."], "q": "active recall study technique"},
+    {"id": "chunking", "name": "Chunking (number drill)", "icon": "🔢", "secs": 0, "drill": "chunk", "why": "Grouping digits lets you hold far more in mind.",
+     "steps": ["A long number appears in groups of 3 for a few seconds.", "Say the groups in rhythm, like a phone number.", "Type it back. Each success adds 2 digits."],
+     "q": "chunking memory technique"},
+    {"id": "walk_back", "name": "Recall walk-back (tonight)", "icon": "🌙", "secs": 0, "why": "Replaying your day trains memory for events and details.",
+     "steps": ["In bed tonight, replay your day backwards: last thing first, back to waking up.", "Add details: what you ate, who you talked to, what you learned.",
+               "Stuck on a part? Skip it and keep going."], "q": "recall your day backwards memory exercise"},
+    {"id": "name_face", "name": "Name-face practice", "icon": "🙂", "secs": 0, "why": "Remember people's names (useful at work and interviews).",
+     "steps": ["When you meet someone, say the name back: \"Nice to meet you, Nimal.\"", "Link the name to a picture on their face (Nimal -> a 'nimble' acrobat).",
+               "Use the name once more before you leave; review new names at night."], "q": "how to remember names and faces"},
+]
+MEMORY_ROUTINE = ["story_list", "memory_palace", "active_recall"]   # 5 minutes
+
+FOCUS: list[dict] = [
+    {"id": "breath_count", "name": "Breath counting", "icon": "🌬", "secs": 90, "why": "Trains you to notice a wandering mind and come back.",
+     "steps": ["Sit comfortably and breathe normally.", "Count each out-breath: 1 ... 10, then start again at 1.",
+               "Mind wandered or you passed 10? No problem: back to 1.", "Aim to start over fewer times each week."], "q": "breath counting meditation"},
+    {"id": "senses_54321", "name": "5-4-3-2-1 senses", "icon": "🖐", "secs": 60, "why": "Pulls your attention into the present when you're scattered or anxious.",
+     "steps": ["Name 5 things you can see.", "4 things you can hear.", "3 things you can touch (feel them).", "2 things you can smell.", "1 thing you can taste."],
+     "q": "5 4 3 2 1 grounding technique"},
+    {"id": "gazing", "name": "Dot gazing", "icon": "⚫", "secs": 90, "why": "Holding your eyes on one point steadies attention.",
+     "steps": ["Draw a dot on paper and put it at eye level, about an arm's length away.", "Look softly at the dot for 60-90 seconds.",
+               "Close your eyes and hold the picture in your mind as long as it stays.", "A candle works too: 1 m away, never left burning."],
+     "q": "trataka gazing exercise for beginners"},
+    {"id": "schulte", "name": "Schulte table (drill)", "icon": "🔢", "secs": 0, "drill": "schulte", "why": "Widens your visual attention and speeds up scanning.",
+     "steps": ["A 5x5 grid with the numbers 1-25 in random places.", "Look at the centre and tap 1, 2, 3 ... 25 in order.", "Beat your best time."],
+     "q": "schulte table training"},
+    {"id": "stroop", "name": "Stroop colours (drill)", "icon": "🎨", "secs": 0, "drill": "stroop", "why": "Trains focus against distraction: the word pulls you one way, the colour another.",
+     "steps": ["Colour words appear in a different ink colour (RED written in blue).", "Tap the INK colour, not the word.", "20 rounds: fast and right."],
+     "q": "stroop effect test explained"},
+    {"id": "single_task", "name": "Single-task sprint (10 min)", "icon": "⏳", "secs": 0, "why": "One thing at a time: the habit behind deep work.",
+     "steps": ["Pick one task. Phone face down, other tabs closed.", "Start a 10-minute timer (the Focus tab works) and do only that task.",
+               "A distraction pops up? Write it on paper and go back.", "Next time try 15 minutes."], "q": "single tasking focus technique"},
+]
+FOCUS_ROUTINE = ["breath_count", "senses_54321", "gazing"]   # 4 minutes
 BODY_NOTE = ("Simple coordination, balance and breathing drills. Big \"brain gym\" claims aren't well proven, but moving, "
              "balancing and slow breathing are good for you anyway. Video buttons open a YouTube search: pick a clear one.")
 
@@ -131,9 +177,24 @@ def brain_view(db: Session, user_id, today: date) -> dict:
         "week": [(monday + timedelta(days=i)) in days for i in range(7)], "days_30": sum(1 for x in days if x > today - timedelta(days=30)),
         "source": "Games by BrainGymmer (braingymmer.com). They open on their site; some games need a free account.",
         "free_sites": FREE_SITES,
-        "body": [{**{k: v for k, v in b.items() if k != "q"}, "video": youtube_search(b["q"])} for b in BODY],
+        "body": [_exercise(b) for b in BODY],
         "routine": ROUTINE, "routine_secs": sum(b["secs"] for b in BODY if b["id"] in ROUTINE), "body_note": BODY_NOTE,
+        "sets": [_set("body", "🤸", "Body → brain", "Coordination, balance and calm breathing. Good after waking up or before study.", BODY, ROUTINE, BODY_NOTE),
+                 _set("memory", "🧠", "Memory", "Techniques memory champions use. Use them on your IELTS and German words.", MEMORY, MEMORY_ROUTINE,
+                      "Memory improves most when you use these on real things you need to learn."),
+                 _set("focus", "🎯", "Focus", "Short attention drills: notice a wandering mind and bring it back.", FOCUS, FOCUS_ROUTINE,
+                      "Little and often works best: a few minutes most days.")],
     }
+
+
+def _exercise(x: dict) -> dict:
+    return {**{k: v for k, v in x.items() if k != "q"}, "video": youtube_search(x["q"])}
+
+
+def _set(key: str, icon: str, title: str, intro: str, items: list[dict], routine: list[str], note: str) -> dict:
+    """One exercise set for the app: guides + video searches, its guided routine and the built-in drills."""
+    return {"key": key, "icon": icon, "title": title, "intro": intro, "exercises": [_exercise(x) for x in items], "routine": routine,
+            "routine_secs": sum(x["secs"] for x in items if x["id"] in routine), "note": note}
 
 
 def played(db: Session, user_id, today: date) -> dict:

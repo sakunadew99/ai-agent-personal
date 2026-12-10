@@ -1,6 +1,6 @@
 "use client";
-/* Brain gym (free games, BrainGymmer games, body-to-brain routine with guides and YouTube videos), Watch (YouTube channel feeds)
-   and LinkedIn quick searches. */
+/* Brain gym (free games, BrainGymmer games, body / memory / focus exercise sets with guided routines, YouTube videos and
+   scored drills), Watch (YouTube channel feeds) and LinkedIn quick searches. */
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest as call, postJson, type JsonRecord as Row } from "@/lib/api";
 import { Card, Hero, Ring, SERIES, WeekDots } from "./Charts";
@@ -21,7 +21,7 @@ export function BrainGymPage({ token }: { token: string }) {
         <div style={{ display: "grid", gap: 8, flex: 1, minWidth: 260 }}>
           <p className="d-kicker" style={{ color: "var(--d-blue)" }}>Brain gym</p>
           <h2 style={{ margin: 0 }}>Train your <span style={{ color: "var(--d-blue)" }}>brain</span></h2>
-          <p className="d-sub">10 minutes a day: one game for each skill (memory, concentration, logic, speed, perception), free memory games, and a 5-minute body routine.</p>
+          <p className="d-sub">10 minutes a day: one game for each skill (memory, concentration, logic, speed, perception), free memory games, and body, memory and focus exercises.</p>
           <WeekDots today={(new Date().getDay() + 6) % 7} rows={[{ label: "Played", done: v.week }]}/>
           <div className="d-row">{v.played_today ? <span className="d-tag green">✓ workout done today</span> : <button className="d-btn" onClick={() => void played()}>✓ I played today</button>}{note && <span className="d-note">{note}</span>}</div>
         </div>
@@ -43,7 +43,7 @@ export function BrainGymPage({ token }: { token: string }) {
         <span style={{ fontSize: 30 }}>{g.icon}</span><b style={{ color: "var(--d-text)", fontSize: 16 }}>{i + 1}. {g.name}</b><small style={{ color: "var(--d-muted)" }}>{g.skill}</small>
         <span style={{ color: SKILL_COLOR[g.skill], fontWeight: 800 }}>Play ▶</span></a>)}</div>
     </Card>
-    {!!(v.body as Row[] | undefined)?.length && <BodyBrain v={v} onDone={() => void played()}/>}
+    {!!(v.sets as Row[] | undefined)?.length && <ExerciseSets sets={v.sets as Row[]} onDone={() => void played()}/>}
     <div className="d-programs">{(v.skills as Row[]).map(sk => <Card key={sk.skill} kicker={`${sk.icon} ${sk.skill} · ${(sk.games as Row[]).length} games`} title={sk.why}>
       <div className="d-chips">{(sk.games as Row[]).map(g => <a key={g.slug} className="d-chip" href={g.url} target="_blank" rel="noreferrer" style={{ borderColor: SKILL_COLOR[sk.skill], color: "var(--d-text)" }}>{g.name} ▶</a>)}</div>
     </Card>)}</div>
@@ -53,13 +53,29 @@ export function BrainGymPage({ token }: { token: string }) {
 
 const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
 
-/** Body -> brain: guided 5-minute routine with a timer, and every exercise's steps + a YouTube search for a video. */
-function BodyBrain({ v, onDone }: { v: Row; onDone: () => void }) {
-  const body = (v.body || []) as Row[];
-  const routine = ((v.routine || []) as string[]).map(id => body.find(b => b.id === id)).filter(Boolean) as Row[];
+const BEST = "sakuna.brainBest.";
+const getBest = (k: string) => { try { const x = localStorage.getItem(BEST + k); return x ? Number(x) : null; } catch { return null; } };
+const saveBest = (k: string, n: number) => { try { localStorage.setItem(BEST + k, String(n)); } catch { /* private window */ } };
+const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
+/** Body, memory and focus sets: guided routine with a timer, every exercise's steps + a YouTube search, and scored drills. */
+function ExerciseSets({ sets, onDone }: { sets: Row[]; onDone: () => void }) {
+  const [key, setKey] = useState(String(sets[0]?.key || "body"));
+  const set = sets.find(x => x.key === key) || sets[0];
+  return <>
+    <div className="d-row" role="tablist">{sets.map(x => <button key={x.key} role="tab" aria-selected={x.key === key}
+      className={x.key === key ? "d-btn" : "d-btn ghost"} onClick={() => setKey(String(x.key))}>{x.icon} {x.title}</button>)}</div>
+    {set && <ExerciseSet key={String(set.key)} set={set} onDone={onDone}/>}
+  </>;
+}
+
+function ExerciseSet({ set, onDone }: { set: Row; onDone: () => void }) {
+  const list = (set.exercises || []) as Row[];
+  const routine = ((set.routine || []) as string[]).map(id => list.find(b => b.id === id)).filter(Boolean) as Row[];
   const [run, setRun] = useState<number | null>(null);
   const [left, setLeft] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [drill, setDrill] = useState<string | null>(null);
   useEffect(() => {
     if (run == null || paused) return;
     const t = setInterval(() => setLeft(x => x - 1), 1000);
@@ -71,8 +87,9 @@ function BodyBrain({ v, onDone }: { v: Row; onDone: () => void }) {
     else { setRun(null); onDone(); }
   }, [left, run, routine, onDone]);
   const cur = run != null ? routine[run] : null;
+  const drills = list.filter(x => x.drill);
   return <>
-    {cur ? <Card kicker={`🤸 Guided routine · ${(run ?? 0) + 1} / ${routine.length}`} title={`${cur.icon} ${cur.name}`}>
+    {cur ? <Card kicker={`${set.icon} Guided ${set.title} routine · ${(run ?? 0) + 1} / ${routine.length}`} title={`${cur.icon} ${cur.name}`}>
       <div style={{ fontSize: 56, fontWeight: 900, color: "var(--d-green)" }}>{clock(left)}</div>
       <ol style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 6 }}>{(cur.steps as string[]).map((st, i) => <li key={i}>{st}</li>)}</ol>
       <div className="d-row">
@@ -81,21 +98,123 @@ function BodyBrain({ v, onDone }: { v: Row; onDone: () => void }) {
         <a className="d-btn ghost" href={String(cur.video)} target="_blank" rel="noreferrer">▶ Watch how (YouTube)</a>
         <button className="d-btn ghost" onClick={() => setRun(null)}>Stop</button>
       </div>
-    </Card> : <Card kicker={`🤸 Body → brain · ${Math.round(Number(v.routine_secs || 300) / 60)}-minute routine`} title="Six quick drills with a timer">
-      <p className="d-sub" style={{ margin: 0 }}>Coordination, balance and calm breathing. Good after waking up or before study.</p>
+    </Card> : routine.length > 0 && <Card kicker={`${set.icon} ${set.title} · ${Math.round(Number(set.routine_secs || 0) / 60)}-minute routine`} title={String(set.intro)}>
       <div className="d-chips">{routine.map(r => <span key={r.id} className="d-chip">{r.icon} {r.name}</span>)}</div>
       <div className="d-row"><button className="d-btn" onClick={() => { setPaused(false); setRun(0); setLeft(Number(routine[0]?.secs) || 30); }}>▶ Start the guided routine</button></div>
     </Card>}
-    <Card kicker={`All body exercises · ${body.length} guides + videos`} title="How to do each one">
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12 }}>{body.map(b => <details key={b.id}
+    {drills.length > 0 && <Card kicker="🏁 Built-in drills · scored" title="Play right here">
+      <div className="d-row">{drills.map(d => <button key={d.id} className={drill === d.drill ? "d-btn" : "d-btn ghost"} onClick={() => setDrill(drill === d.drill ? null : String(d.drill))}>
+        {d.icon} {String(d.name).replace(/ \(.*\)$/, "")}</button>)}</div>
+      {drill === "schulte" && <SchulteDrill onDone={onDone}/>}
+      {drill === "stroop" && <StroopDrill onDone={onDone}/>}
+      {drill === "chunk" && <ChunkDrill onDone={onDone}/>}
+    </Card>}
+    <Card kicker={`All ${set.title} exercises · ${list.length} guides + videos`} title="How to do each one">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12 }}>{list.map(b => <details key={b.id}
         style={{ borderRadius: 16, padding: 14, border: "1px solid var(--d-line)", background: "var(--d-card2)" }}>
         <summary style={{ cursor: "pointer", listStyle: "none", display: "grid", gap: 4 }}><b>{b.icon} {b.name}</b><small style={{ color: "var(--d-muted)" }}>{b.why}</small></summary>
         <ol style={{ margin: "10px 0", paddingLeft: 20, display: "grid", gap: 6 }}>{(b.steps as string[]).map((st, i) => <li key={i}>{st}</li>)}</ol>
-        <a className="d-btn ghost" href={String(b.video)} target="_blank" rel="noreferrer">▶ Watch on YouTube</a>
+        <div className="d-row">{!!b.drill && <button className="d-btn" onClick={() => setDrill(String(b.drill))}>▶ Play the drill</button>}
+          <a className="d-btn ghost" href={String(b.video)} target="_blank" rel="noreferrer">▶ Watch on YouTube</a></div>
       </details>)}</div>
-      <p className="d-note">{v.body_note}</p>
+      <p className="d-note">{set.note}</p>
     </Card>
   </>;
+}
+
+function SchulteDrill({ onDone }: { onDone: () => void }) {
+  const [grid, setGrid] = useState(() => shuffle(Array.from({ length: 25 }, (_, i) => i + 1)));
+  const [next, setNext] = useState(1);
+  const [start, setStart] = useState(0);
+  const [time, setTime] = useState<number | null>(null);
+  const [wrong, setWrong] = useState<number | null>(null);
+  const [best, setBest] = useState<number | null>(() => getBest("schulte"));
+  const reset = () => { setGrid(shuffle(Array.from({ length: 25 }, (_, i) => i + 1))); setNext(1); setStart(0); setTime(null); };
+  const tap = (n: number) => {
+    if (time != null) return;
+    if (n !== next) { setWrong(n); setTimeout(() => setWrong(null), 300); return; }
+    const t0 = start || Date.now();
+    if (n === 1) setStart(t0);
+    if (n === 25) {
+      const secs = Math.round((Date.now() - t0) / 100) / 10;
+      setTime(secs);
+      if (best == null || secs < best) { setBest(secs); saveBest("schulte", secs); }
+      onDone();
+    }
+    setNext(n + 1);
+  };
+  return <div style={{ display: "grid", gap: 10, maxWidth: 420 }}>
+    <span className="d-note">{time != null ? `✓ ${time} s${best != null ? ` · best ${best} s` : ""}` : `Find ${next}${best != null ? ` · best ${best} s` : ""}`}</span>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6 }}>{grid.map(n => <button key={n} onClick={() => tap(n)}
+      style={{ aspectRatio: "1", borderRadius: 10, fontSize: 22, fontWeight: 900, cursor: "pointer", border: "1px solid var(--d-line)",
+        background: wrong === n ? "var(--d-red)" : n < next ? "color-mix(in srgb, var(--d-green) 18%, var(--d-card2))" : "var(--d-card2)",
+        color: n < next ? "var(--d-green)" : "var(--d-text)" }}>{n}</button>)}</div>
+    <button className="d-btn ghost" onClick={reset}>↻ New grid</button>
+  </div>;
+}
+
+const INKS = [{ n: "RED", c: "#ff5a5f" }, { n: "BLUE", c: "#3d8bff" }, { n: "GREEN", c: "#2fbf71" }, { n: "YELLOW", c: "#f5c518" }];
+function StroopDrill({ onDone }: { onDone: () => void }) {
+  const make = () => { const w = INKS[Math.floor(Math.random() * 4)]; const others = INKS.filter(x => x.n !== w.n); return { word: w.n, ink: others[Math.floor(Math.random() * 3)] }; };
+  const [round, setRound] = useState(0);
+  const [q, setQ] = useState(make);
+  const [shownAt, setShownAt] = useState(() => Date.now());
+  const [right, setRight] = useState(0);
+  const [ms, setMs] = useState(0);
+  const [best, setBest] = useState<number | null>(() => getBest("stroop"));
+  const done = round >= 20;
+  const answer = (n: string) => {
+    if (done) return;
+    const ok = n === q.ink.n;
+    const took = Date.now() - shownAt;
+    setMs(x => x + took); if (ok) setRight(x => x + 1);
+    if (round + 1 >= 20) {
+      const avg = Math.round((ms + took) / 20);
+      const score = (right + (ok ? 1 : 0)) * 100 - Math.round(avg / 10);
+      if (best == null || score > best) { setBest(score); saveBest("stroop", score); }
+      onDone();
+    }
+    setRound(x => x + 1); setQ(make()); setShownAt(Date.now());
+  };
+  const restart = () => { setRound(0); setRight(0); setMs(0); setQ(make()); setShownAt(Date.now()); };
+  return <div style={{ display: "grid", gap: 10, maxWidth: 420 }}>
+    {done ? <b>{`✓ ${right}/20 right · ${(ms / 20 / 1000).toFixed(2)} s each${best != null ? ` · best score ${best}` : ""}`}</b>
+      : <><span className="d-note">{`Round ${round + 1} / 20 · click the INK colour`}</span>
+        <div style={{ color: q.ink.c, fontSize: 52, fontWeight: 900, textAlign: "center", padding: "8px 0" }}>{q.word}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>{INKS.map(x => <button key={x.n} onClick={() => answer(x.n)}
+          style={{ padding: "14px 0", borderRadius: 14, border: 0, background: x.c, color: "#0b0f0d", fontWeight: 900, cursor: "pointer" }}>{x.n}</button>)}</div></>}
+    <button className="d-btn ghost" onClick={restart}>↻ Restart</button>
+  </div>;
+}
+
+function ChunkDrill({ onDone }: { onDone: () => void }) {
+  const [len, setLen] = useState(6);
+  const [num, setNum] = useState("");
+  const [phase, setPhase] = useState<"ready" | "show" | "type" | "result">("ready");
+  const [typed, setTyped] = useState("");
+  const [ok, setOk] = useState(false);
+  const [best, setBest] = useState<number | null>(() => getBest("chunk"));
+  const go = () => {
+    const n = Array.from({ length: len }, () => Math.floor(Math.random() * 10)).join("");
+    setNum(n); setTyped(""); setPhase("show");
+    setTimeout(() => setPhase("type"), 1500 + len * 450);
+  };
+  const check = () => {
+    const good = typed.replace(/\D/g, "") === num;
+    setOk(good); setPhase("result");
+    if (good) { if (best == null || len > best) { setBest(len); saveBest("chunk", len); } onDone(); setLen(l => Math.min(24, l + 2)); }
+    else setLen(l => Math.max(4, l - 1));
+  };
+  const groups = (s: string) => s.match(/.{1,3}/g)?.join("  ") || s;
+  return <div style={{ display: "grid", gap: 10, maxWidth: 420 }}>
+    <span className="d-note">{`${len} digits${best != null ? ` · best ${best}` : ""}`}</span>
+    {phase === "show" && <div style={{ fontSize: 34, fontWeight: 900, letterSpacing: 2, textAlign: "center" }}>{groups(num)}</div>}
+    {phase === "type" && <form className="d-row" onSubmit={e => { e.preventDefault(); check(); }}>
+      <input className="d-input" inputMode="numeric" autoFocus value={typed} onChange={e => setTyped(e.target.value)} placeholder="Type the number"/>
+      <button className="d-btn" type="submit">Check</button></form>}
+    {phase === "result" && <b style={{ color: ok ? "var(--d-green)" : "var(--d-amber)" }}>{ok ? `✓ Right! Next: ${len} digits` : `✗ It was ${groups(num)}. Next: ${len} digits`}</b>}
+    {(phase === "ready" || phase === "result") && <button className="d-btn" onClick={go}>{phase === "ready" ? "▶ Show me a number" : "▶ Next number"}</button>}
+  </div>;
 }
 
 const CH_KEY = "sakuna.watchChannels";
