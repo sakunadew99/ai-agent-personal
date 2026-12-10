@@ -8,6 +8,7 @@ import { JournalSuggestions } from "./CoachCards";
 import { Bars, Ring } from "../charts";
 import { appendSpeech, MicButton } from "../voice";
 import { msg } from "../errors";
+import { MoodPatternsCard } from "./ProgressScreens";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const MOODS: [number, string, string][] = [[1, "😞", "Rough"], [2, "🙁", "Low"], [3, "😐", "Okay"], [4, "🙂", "Good"], [5, "😄", "Great"]];
@@ -131,6 +132,8 @@ export function JournalScreen({ api, onError, onNotice, onOpen }: { api: Api; on
             <Text style={s.calNum}>{mood ? MOODS[mood - 1][1] : n}</Text></View></TouchableOpacity>;
       })}</View>
     </View>
+
+    <MoodPatternsCard api={api}/>
 
     {!!v.entry && <Btn kind="danger" title="Delete this page" onPress={remove}/>}
     <Muted small>Your journal is private. Nothing is sent to the AI unless you tap Reflect, and it never goes into memory automatically.</Muted>

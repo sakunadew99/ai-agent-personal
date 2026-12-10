@@ -15,6 +15,7 @@ import { openInApp } from "../browser";
 import { msg } from "../errors";
 import { SectionNav, splitLabel } from "../SectionNav";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen, chip } from "../ui";
+import { Sheet } from "../sheet";
 import { LearnFeedScreen } from "./LearnFeedScreen";
 import { NewsScreen } from "./NewsScreen";
 
@@ -207,6 +208,7 @@ function SinhalaTab({ api, onError, onNotice }: Props) {
 function SavedTab({ api, onError, onNotice }: Props) {
   const [rows, setRows] = useState<Row[] | null>(() => peek("/feed/saved") as Row[] | null);
   const [q, setQ] = useState("");
+  const [quiz, setQuiz] = useState<Row | null>(null);
   const [lang, setLang] = useLang();
   const { open, save } = useActions(api, onNotice, onError);
   const load = useCallback(() => { api<Row[]>("/feed/saved").then(setRows).catch(e => onError(msg(e))); }, [api, onError]);
@@ -222,6 +224,7 @@ function SavedTab({ api, onError, onNotice }: Props) {
       <TouchableOpacity onPress={() => open(r)}><Text style={{ color: C.text, fontWeight: "800" }} numberOfLines={2}>{`${r.platform === "YouTube" ? "▶" : "📰"} ${r.title}`}</Text></TouchableOpacity>
       <Line><Muted small>{`${r.category ? `${CAT_ICON[r.category]} ` : ""}${r.platform} · ${new Date(String(r.created_at)).toLocaleDateString([], { day: "numeric", month: "short" })}`}</Muted>
         <View style={{ flex: 1 }}/>
+        <TouchableOpacity onPress={() => setQuiz(r)} hitSlop={6}><Text style={{ color: C.green, fontWeight: "800" }}>🧠 Quiz me</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => move(r)} hitSlop={6}><Text style={{ color: C.blue, fontWeight: "800" }}>{r.later ? "🔖 Keep" : "⏰ Later"}</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => remove(r)} hitSlop={6}><Text style={{ fontSize: 16 }}>🗑</Text></TouchableOpacity></Line>
     </View>) : <Muted small>{empty}</Muted>}
@@ -230,5 +233,37 @@ function SavedTab({ api, onError, onNotice }: Props) {
     <Filters q={q} setQ={setQ} lang={lang} setLang={setLang}/>
     {section("⏰ WATCH LATER", list.filter(r => r.later), "Tap ⏰ Later on anything in the feed.")}
     {section("🔖 SAVED", list.filter(r => !r.later), "Tap 🔖 Save on anything you want to keep.")}
+    {quiz && <QuizSheet api={api} item={quiz} onClose={() => setQuiz(null)} onError={onError} onNotice={onNotice} onOpen={() => open(quiz)}/>}
   </Screen>;
+}
+
+/** "Quiz me": answer 3 questions from memory, then check the source; your answers become review cards (deck "feed"). */
+function QuizSheet({ api, item, onClose, onError, onNotice, onOpen }: Props & { item: Row; onClose: () => void; onOpen: () => void }) {
+  const [quiz, setQuiz] = useState<Row | null>(null);
+  const [answers, setAnswers] = useState<string[]>(["", "", ""]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api<Row>(`/feed/saved/${item.id}/quiz`).then(setQuiz).catch(e => { onError(msg(e)); onClose(); }); }, [api, item.id, onClose, onError]);
+  const questions = (quiz?.questions || []) as string[];
+  async function save() {
+    setBusy(true);
+    try {
+      const r = await api<Row>(`/feed/saved/${item.id}/cards`, "POST", { answers: questions.map((question, i) => ({ question, answer: answers[i] || "" })) });
+      onNotice(r.created ? `🧠 ${r.created} card${r.created === 1 ? "" : "s"} added · first review tomorrow` : "These are already in your cards");
+      onClose();
+    } catch (e) { onError(msg(e)); } finally { setBusy(false); }
+  }
+  return <Sheet title="🧠 Quiz me" onClose={onClose} full>
+    <Text style={{ color: C.text, fontWeight: "900" }} numberOfLines={3}>{String(item.title)}</Text>
+    {!quiz ? <Muted>Writing questions…</Muted> : <View style={{ gap: 10 }}>
+      <Muted small>{quiz.how}</Muted>
+      {questions.map((q, i) => <View key={q} style={{ gap: 4 }}>
+        <Text style={{ color: C.text, fontWeight: "800" }}>{`${i + 1}. ${q}`}</Text>
+        <Field value={answers[i]} onChangeText={t => setAnswers(answers.map((x, j) => (j === i ? t : x)))} placeholder="From memory…" multiline/>
+      </View>)}
+      <Line><Btn kind="outline" title="Open to check" onPress={onOpen} style={{ flex: 1 }}/>
+        <Btn title="Add as cards" busy={busy} disabled={!answers.some(a => a.trim())} onPress={() => void save()} style={{ flex: 1 }}/></Line>
+      {quiz.already_cards > 0 && <Muted small>{`${quiz.already_cards} of these are already in your cards.`}</Muted>}
+      <Muted small>{quiz.source === "ai" ? "Questions written by AI from the title only." : "Testing yourself beats re-reading for what you still remember a week later."}</Muted>
+    </View>}
+  </Sheet>;
 }

@@ -552,6 +552,15 @@ class FeedSaveIn(BaseModel):
     channel_id: str | None = Field(default=None, max_length=40)
 
 
+class RecallAnswer(BaseModel):
+    question: str = Field(min_length=1, max_length=200)
+    answer: str = Field(default="", max_length=1000)
+
+
+class RecallCardsIn(BaseModel):
+    answers: list[RecallAnswer] = Field(min_length=1, max_length=3)
+
+
 class WakeEventIn(BaseModel):
     type: Literal["wake", "backup", "guard", "proof"]
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")

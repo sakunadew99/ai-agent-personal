@@ -16,6 +16,7 @@ export const GROUPS: Group[] = [
     { key: "Board", icon: "🗂", title: "Life board", hint: "Tasks Now/Next/Later, habit strength, goals", words: "board tasks todo to-do habits goals kanban now next later lists strength" },
     { key: "Day", icon: "⏱", title: "Day tracker", hint: "Hour by hour report", words: "time hours check-in" },
     { key: "Schedule", icon: "⏰", title: "My schedule", hint: "Office, gym, sleep times", words: "office work time gym time wake sleep routine shift hours" },
+    { key: "Progress", icon: "📈", title: "My progress", hint: "Life areas, balance targets, week, HQ and mood in one place", words: "progress dashboard overview compass areas balance targets trend mood patterns happy sad what lifts my mood stats monitor" },
     { key: "Review", icon: "🗓", title: "Review", hint: "Weekly review & about you", words: "week insights patterns about you reflect" },
     { key: "Balance", icon: "☀️", title: "Life balance", hint: "Target vs actual", words: "areas wheel" },
     { key: "Alarm", icon: "⏰", title: "Smart alarm", hint: "Wake-up challenges, morning brush & bath proof, bodim mode", words: "alarm wake up morning clock snooze sleep sunrise squats bath challenge get up early brush teeth proof shower towel bodim boarding shared room" },

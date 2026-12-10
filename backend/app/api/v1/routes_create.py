@@ -568,6 +568,20 @@ def feed_unsave(item_id: uuid.UUID, db: Session = Depends(get_db), user: User = 
     feed_hub.remove(db, user.id, item_id); db.commit()
 
 
+@router.get("/feed/saved/{item_id}/quiz")
+def feed_quiz(item_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Three recall questions about one saved item (AI from the title when available, fixed prompts otherwise)."""
+    from app.services import recall
+    out = recall.quiz(db, user.id, item_id); db.commit(); return out
+
+
+@router.post("/feed/saved/{item_id}/cards", status_code=201)
+def feed_quiz_cards(item_id: uuid.UUID, data: dto.RecallCardsIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Your answers become flashcards (deck "feed"), first due tomorrow. Same question twice is not added again."""
+    from app.services import recall
+    return recall.save_cards(db, user.id, item_id, [a.model_dump() for a in data.answers])
+
+
 # ---------------- sleep from phone use + "what did you do this hour?" gaps
 
 @router.post("/sleep/phone", status_code=201)
@@ -711,6 +725,20 @@ def today_view(db: Session = Depends(get_db), user: User = Depends(get_current_u
     out = consistency.today(db, user, _today(db, user))
     db.commit()
     return out
+
+
+@router.get("/mood/patterns")
+def mood_patterns_view(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """What goes with your better and worse mood days (journal + check-in moods vs sleep, steps, screen time, focus, workouts)."""
+    from app.services import mood_patterns
+    return mood_patterns.patterns(db, user.id, _today(db, user))
+
+
+@router.get("/progress/all")
+def progress_all(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """One "My progress" page: Compass areas, balance targets with trends, weekly review, HQ numbers and mood."""
+    from app.services import progress_page
+    return progress_page.page(db, user)
 
 
 @router.get("/review/week")
