@@ -86,6 +86,7 @@ class SakunaShieldModule : Module() {
       "exitAvailableAt" to ShieldStore.exitAvailableAt(ctx).toDouble(),
       "strictBlockedReason" to ShieldStore.strictBlockedReason(ctx, now),
       "blocksToday" to ShieldStore.blocksToday(ctx),
+      "pauseToday" to ShieldStore.pauseStats(ctx),          // shown / opened / skipped today
     )
   }
 

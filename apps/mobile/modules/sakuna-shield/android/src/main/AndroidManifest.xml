@@ -50,6 +50,15 @@
         android:taskAffinity="expo.modules.sakunashield.block"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
+    <!-- "Pause before opening": a breath and a choice over a distracting app (own task, so Sakuna itself doesn't come forward). -->
+    <activity
+        android:name="expo.modules.sakunashield.PauseActivity"
+        android:exported="false"
+        android:excludeFromRecents="true"
+        android:noHistory="true"
+        android:taskAffinity="expo.modules.sakunashield.pause"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
     <!-- "Sakuna today" home-screen widget: shows numbers the app saved; its buttons open Sakuna. -->
     <receiver
         android:name="expo.modules.sakunashield.SakunaWidget"

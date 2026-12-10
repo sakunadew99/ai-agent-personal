@@ -18,6 +18,8 @@ class ShieldAccessibilityService : AccessibilityService() {
   private var lastShortsCheckAt = 0L
   private var lastShortsToastAt = 0L
   private var lastBlockAt = 0L
+  private var lastPauseAt = 0L
+  private var lastPausePkg = ""
   private var browsers: Set<String> = emptySet()
   private var browsersCheckedAt = 0L
   private val installTimes = HashMap<String, Long>()
@@ -39,8 +41,10 @@ class ShieldAccessibilityService : AccessibilityService() {
     if (active.isEmpty()) return
 
     if (windowChanged) {
-      val list = active.firstOrNull { pkg in it.apps }
+      val list = active.firstOrNull { pkg in it.apps && !it.pause }   // a blocking list wins over a pause list
       if (list != null) { block("“${list.name}” is blocking this app right now.", goBack = false); return }
+      val soft = active.firstOrNull { pkg in it.apps && it.pause }
+      if (soft != null) { pause(pkg, soft.name, now); return }
 
       // Newly installed apps join the list that asked for it, then get blocked.
       active.firstOrNull { it.newApps && isNewSince(pkg, it.newAppsSince) }?.let { l ->
@@ -102,6 +106,21 @@ class ShieldAccessibilityService : AccessibilityService() {
     startActivity(
       Intent(this, BlockActivity::class.java)
         .putExtra(BlockActivity.EXTRA_REASON, reason)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+    )
+  }
+
+  /** "Pause before opening": a breathing screen over the app, then "not now" or "open anyway" (a 10-minute pass). */
+  private fun pause(pkg: String, listName: String, now: Long) {
+    if (ShieldStore.hasPass(this, pkg, now)) return
+    if (pkg == lastPausePkg && now - lastPauseAt < 4000) return // splash + main screen fire twice
+    lastPausePkg = pkg
+    lastPauseAt = now
+    ShieldStore.countPause(this, "shown")
+    startActivity(
+      Intent(this, PauseActivity::class.java)
+        .putExtra(PauseActivity.EXTRA_PKG, pkg)
+        .putExtra(PauseActivity.EXTRA_LIST, listName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
     )
   }

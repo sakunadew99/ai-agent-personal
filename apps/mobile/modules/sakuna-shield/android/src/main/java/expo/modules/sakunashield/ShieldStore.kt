@@ -69,6 +69,7 @@ object ShieldStore {
     val purchases: Boolean,
     val unsupportedBrowsers: Boolean,
     val shorts: Boolean = false,     // YouTube Shorts and Instagram Reels, while the rest of those apps keeps working
+    val pause: Boolean = false,      // "Pause before opening": a 5-second breath and a choice instead of a hard block
   ) {
     val hasWebRules get() = domains.isNotEmpty() || keywords.isNotEmpty() || adult
   }
@@ -104,6 +105,7 @@ object ShieldStore {
       purchases = o.optBoolean("purchases"),
       unsupportedBrowsers = o.optBoolean("unsupportedBrowsers"),
       shorts = o.optBoolean("shorts"),
+      pause = o.optBoolean("pause"),
     )
   }
 
@@ -115,7 +117,7 @@ object ShieldStore {
     } ?: JSONObject.NULL)
     put("apps", JSONArray(l.apps.sorted())); put("domains", JSONArray(l.domains.sorted())); put("keywords", JSONArray(l.keywords.sorted()))
     put("newApps", l.newApps); put("newAppsSince", l.newAppsSince); put("adult", l.adult)
-    put("purchases", l.purchases); put("unsupportedBrowsers", l.unsupportedBrowsers); put("shorts", l.shorts)
+    put("purchases", l.purchases); put("unsupportedBrowsers", l.unsupportedBrowsers); put("shorts", l.shorts); put("pause", l.pause)
   }
 
   fun listsJson(ctx: Context): String = JSONArray(lists(ctx).map { toJson(it) }).toString()
@@ -182,6 +184,7 @@ object ShieldStore {
     !new.keywords.containsAll(old.keywords) -> "keywords can be added but not removed."
     (old.newApps && !new.newApps) || (old.adult && !new.adult) || (old.purchases && !new.purchases) ||
       (old.unsupportedBrowsers && !new.unsupportedBrowsers) || (old.shorts && !new.shorts) -> "options can be switched on but not off."
+    !old.pause && new.pause -> "a list that blocks can't be switched to pause."
     old.mode == "always" && new.mode != "always" -> "an always-on list must stay on."
     old.mode == "schedule" && new.mode == "manual" -> "a scheduled list can't be switched off."
     old.mode == "schedule" && new.mode == "schedule" && old.schedule != new.schedule -> "the schedule can't be changed (you can switch the list to Always)."
@@ -415,4 +418,32 @@ object ShieldStore {
   }
 
   fun blocksToday(ctx: Context): Int = prefs(ctx).getInt("blocks_" + dayKey(), 0)
+
+  // ---------- Pause before opening ----------
+
+  const val PASS_MINUTES = 10
+
+  /** "Open anyway": the app is let through for PASS_MINUTES, so moving around inside it doesn't pause again. */
+  fun grantPass(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()) {
+    prefs(ctx).edit().putLong("pass_$pkg", now + PASS_MINUTES * 60_000L).apply()
+  }
+
+  fun hasPass(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()): Boolean = prefs(ctx).getLong("pass_$pkg", 0L) > now
+
+  /** outcome: "shown" (the pause appeared), "opened" (open anyway) or "skipped" (not now). Daily counts, plus opens per app. */
+  fun countPause(ctx: Context, outcome: String, pkg: String? = null) {
+    val day = dayKey()
+    val p = prefs(ctx)
+    val e = p.edit().putInt("pause_${outcome}_$day", p.getInt("pause_${outcome}_$day", 0) + 1)
+    if (pkg != null && outcome == "opened") e.putInt("opens_${day}_$pkg", p.getInt("opens_${day}_$pkg", 0) + 1)
+    e.apply()
+  }
+
+  fun opensToday(ctx: Context, pkg: String): Int = prefs(ctx).getInt("opens_${dayKey()}_$pkg", 0)
+
+  fun pauseStats(ctx: Context): Map<String, Int> {
+    val day = dayKey()
+    val p = prefs(ctx)
+    return listOf("shown", "opened", "skipped").associateWith { p.getInt("pause_${it}_$day", 0) }
+  }
 }

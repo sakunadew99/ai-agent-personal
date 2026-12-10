@@ -108,6 +108,11 @@ function ListEditor({ initial, isNew, strict, onClose, onSaved }: { initial: Blo
     if (!value && locked && orig[key]) { setError("Strict Mode is on: options can be switched on but not off."); return; }
     patch({ [key]: value } as Partial<BlockList>);
   };
+  /** Pause is softer than a block, so Strict Mode only allows switching it off. */
+  const setPause = (value: boolean) => {
+    if (value && locked && !orig.pause) { setError("Strict Mode is on: a list that blocks can't be switched to pause."); return; }
+    patch({ pause: value });
+  };
   function setMode(mode: ListMode) {
     patch({ mode, schedule: mode === "schedule" ? d.schedule ?? { days: [1, 2, 3, 4, 5], start: 9 * 60, end: 17 * 60 } : d.schedule });
   }
@@ -161,6 +166,7 @@ function ListEditor({ initial, isNew, strict, onClose, onSaved }: { initial: Blo
           hint="Blocks any web address that contains the word, e.g. “games” blocks store.epicgames.com. Works in supported browsers."/>}
 
         <Text style={s.section}>Extra options</Text>
+        <OptionCard icon="🫁" title="Pause instead of block" text="Apps on this list show one slow breath (5 seconds), then “Not now” or “Open anyway” for 10 minutes. A pause like this cut app openings by 57% in a study. Websites, Shorts and the other options still block." value={!!d.pause} onChange={setPause}/>
         <OptionCard icon="🎬" title="Block YouTube Shorts & Instagram Reels" text="Leaves the Shorts / Reels player as soon as it opens; the rest of YouTube and Instagram keeps working (best effort, apps change)." value={!!d.shorts} onChange={v => setOption("shorts", v)}/>
         <OptionCard icon="🆕" title="Block newly installed apps" text="Apps you install from now on are added to this list and blocked." value={d.newApps} onChange={v => setOption("newApps", v)}/>
         <OptionCard icon="🔞" title="Adult sites blocking" text="Known adult sites and adult words in the address are blocked in supported browsers." value={d.adult} onChange={v => setOption("adult", v)}/>

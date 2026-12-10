@@ -113,6 +113,7 @@ export function ShieldInsights({ status, lists, setLists, say }: ShieldCtx) {
           <Tile icon="✋" label="PICKUPS" value={`${day.pickups}×`} hint="Times you unlocked the phone"/>
           <Tile icon="⏰" label="PEAK TIME" value={day.peakHour == null ? "—" : `${String(day.peakHour).padStart(2, "0")}:00`} hint="Busiest hour"/>
           {daysAgo === 0 && <Tile icon="🛡" label="BLOCKED" value={`${status.blocksToday}×`} hint="Blocks today"/>}
+          {daysAgo === 0 && !!status.pauseToday?.shown && <Tile icon="🫁" label="PAUSED" value={`${status.pauseToday.skipped}/${status.pauseToday.shown}`} hint="Pauses where you chose “Not now”"/>}
         </View>
       </>}
 

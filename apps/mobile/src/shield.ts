@@ -20,6 +20,7 @@ export type ShieldStatus = {
   exitAvailableAt: number; // timer only: 0 = no early exit requested, else when it opens (ms)
   strictBlockedReason: string | null; // null = Strict Mode may be turned off now
   blocksToday: number;
+  pauseToday?: { shown: number; opened: number; skipped: number };
 };
 
 /** days: 1 = Monday … 7 = Sunday; start/end in minutes from midnight (start > end runs overnight). */
@@ -39,6 +40,7 @@ export type BlockList = {
   purchases: boolean;
   unsupportedBrowsers: boolean;
   shorts?: boolean;
+  pause?: boolean;          // "Pause before opening": a breath and a choice instead of a hard block
 };
 
 export type AppCategory = "social" | "games" | "entertainment" | "creativity" | "education" | "health" | "productivity" | "news" | "shopping" | "travel" | "other";
