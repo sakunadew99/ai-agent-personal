@@ -1098,3 +1098,76 @@ def week_coach(db: Session, user, use_ai: bool = False) -> dict:
                                               "4-sentence note ending with the tip. No judgement, no investment advice, keep every number exactly."},
                 {"role": "user", "content": "\n".join(lines) + f"\nTip: {tip}"}], 0.4)
     return {"currency": cur, "total": total, "previous": before, "lines": lines, "tip": tip, "ai_text": ai_text}
+
+
+# ------------------------------------------------------------------ save more on payday (pre-commit part of every future raise)
+
+SAVE_MORE_NOTE = ("A plan and a payday reminder: you move the money yourself (Sakuna never transfers, pays or buys). Idea from "
+                  "Save More Tomorrow (Thaler & Benartzi 2004): people who committed part of future raises in advance went from "
+                  "saving 3.5% to 13.6% of pay in under four years. They chose to join, so expect a smaller effect.")
+
+
+def _next_payday(day: int, today: date) -> date:
+    day = max(1, min(28, day))
+    this = today.replace(day=day)
+    if this >= today:
+        return this
+    return (today.replace(day=1) + timedelta(days=32)).replace(day=day)
+
+
+def save_more_set(db: Session, user_id, raise_pct: int, start_pct: int) -> dict:
+    """Commit now: save start_pct% of today's salary and raise_pct% of every future raise and extra income."""
+    p = _profile(db, user_id)
+    s = _setup(p)
+    if not s.get("salary"):
+        raise HTTPException(409, "Add your salary and payday in Money plan > Setup first")
+    prefs = dict(p.app_prefs or {})
+    old = prefs.get("save_more") or {}
+    prefs["save_more"] = {"raise_pct": int(raise_pct), "start_pct": int(start_pct), "currency": s.get("currency") or p.currency or "LKR",
+                          "base_salary": old.get("base_salary") or str(s["salary"]), "since": old.get("since") or now_utc().date().isoformat()}
+    p.app_prefs = prefs
+    db.flush()
+    return save_more_view(db, user_id)
+
+
+def save_more_stop(db: Session, user_id) -> None:
+    p = _profile(db, user_id)
+    prefs = dict(p.app_prefs or {})
+    prefs.pop("save_more", None)
+    p.app_prefs = prefs
+    db.flush()
+
+
+def save_more_view(db: Session, user_id, today: date | None = None) -> dict:
+    p = _profile(db, user_id)
+    tz = zone(p.timezone or "Asia/Colombo")
+    today = today or now_utc().astimezone(tz).date()
+    s, c = _setup(p), (p.app_prefs or {}).get("save_more")
+    if not c:
+        return {"committed": False, "has_salary": bool(s.get("salary")), "note": SAVE_MORE_NOTE}
+    cur = c["currency"]
+    salary = Decimal(str(s.get("salary") or c["base_salary"]))
+    base = Decimal(str(c["base_salary"]))
+    raised = max(ZERO, salary - base)
+    from_salary = (salary * c["start_pct"] / 100).quantize(Decimal("1"))
+    from_raise = (raised * c["raise_pct"] / 100).quantize(Decimal("1"))
+    lo, hi = _month_bounds(today.replace(day=1), tz)
+    income = sum((Decimal(i.amount) for i in db.scalars(select(Income).where(
+        Income.user_id == user_id, Income.currency == cur, Income.record_kind == "actual", Income.received_at >= lo, Income.received_at < hi)).all()), ZERO)
+    extra = max(ZERO, income - salary)                        # bonus, side income: anything above the usual salary this month
+    from_extra = (extra * c["raise_pct"] / 100).quantize(Decimal("1"))
+    total = from_salary + from_raise + from_extra
+    day = int(s.get("payday") or 25)
+    nxt = _next_payday(day, today)
+    parts = [{"label": f"{c['start_pct']}% of salary", "amount": from_salary}]
+    if raised:
+        parts.append({"label": f"{c['raise_pct']}% of your {cur} {raised:,.0f} raise", "amount": from_raise})
+    if extra:
+        parts.append({"label": f"{c['raise_pct']}% of {cur} {extra:,.0f} extra this month (bonus, side income)", "amount": from_extra})
+    days = (nxt - today).days
+    when = "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days"
+    return {"committed": True, "has_salary": True, "currency": cur, "raise_pct": c["raise_pct"], "start_pct": c["start_pct"], "since": c["since"],
+            "base_salary": base, "salary": salary, "raised": raised, "extra_this_month": extra, "parts": parts, "total": total,
+            "rate_pct": round(float(total / salary * 100), 1) if salary else None, "payday": nxt, "days_to_payday": days,
+            "message": f"Payday {when} ({nxt.strftime('%d %b')}): move {cur} {total:,.0f} to savings.",
+            "note": SAVE_MORE_NOTE}

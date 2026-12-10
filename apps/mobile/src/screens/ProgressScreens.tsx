@@ -7,7 +7,7 @@ import { Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Hero, Meter, Ring, StatTile, TileRow } from "../charts";
 import { msg } from "../errors";
-import { Badge, Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { Badge, Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const STATUS: Record<string, [string, "green" | "amber" | "red" | "muted"]> = {
@@ -25,7 +25,7 @@ function Trend({ values, target }: { values: number[]; target: number }) {
   </View>;
 }
 
-export function MyProgressScreen({ api, onError, onOpen }: { api: Api; onError: (m: string) => void; onOpen: (t: string) => void }) {
+export function MyProgressScreen({ api, onError, onNotice, onOpen }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void; onOpen: (t: string) => void }) {
   const [v, setV] = useState<Row | null>(null);
   const load = useCallback(() => { api<Row>("/progress/all").then(setV).catch(e => onError(msg(e))); }, [api, onError]);
   useEffect(() => { load(); }, [load]);
@@ -80,6 +80,7 @@ export function MyProgressScreen({ api, onError, onOpen }: { api: Api; onError: 
           <Muted small>{`${k.icon} ${k.label}`}</Muted><Text style={{ color: C.text, fontWeight: "900" }} numberOfLines={1}>{k.value}</Text></View>)}</View>
     </Card>}
 
+    <ExperimentCard api={api} onError={onError} onNotice={onNotice}/>
     <MoodPatternsCard api={api}/>
     <Muted small>Looking at your progress regularly is one of the strongest habits for reaching goals (138 studies). Numbers are for tracking, not medical or financial advice.</Muted>
   </Screen>;
@@ -106,5 +107,56 @@ export function MoodPatternsCard({ api }: { api: Api }) {
       {!!m.best_weekday && <Muted small>{`Best day: ${m.best_weekday} · hardest day: ${m.low_weekday}`}</Muted>}
     </>}
     <Muted small>{m.note}</Muted>
+  </Card>;
+}
+
+/** Weekly experiment: pick one small change, tick it each day, review it after 7 days (keep / tweak / drop). */
+export function ExperimentCard({ api, onError, onNotice }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void }) {
+  const [v, setV] = useState<Row | null>(null);
+  const [own, setOwn] = useState("");
+  const [note, setNote] = useState("");
+  const load = useCallback(() => { api<Row>("/experiment").then(setV).catch(() => setV(null)); }, [api]);
+  useEffect(() => { load(); }, [load]);
+  if (!v) return null;
+  const run = (p: Promise<Row>, ok: string) => void p.then(r => { setV(r); onNotice(ok); }).catch(e => onError(msg(e)));
+  const startIt = (title: string, why?: string | null) => run(api<Row>("/experiment", "POST", { title, why: why || null, target_days: 5 }), "🧪 Experiment started: 7 days");
+  const a = v.active as Row | null;
+  const finish = (verdict: string, make_habit = false) => run(api<Row>("/experiment/finish", "POST", { verdict, note: note.trim() || null, make_habit }),
+    make_habit ? "🔁 Kept and added to your habits" : "✓ Experiment reviewed");
+  return <Card style={{ gap: 8 }}>
+    <Kicker>{a ? `🧪 THIS WEEK'S EXPERIMENT · DAY ${a.day}/7` : "🧪 TRY ONE SMALL EXPERIMENT THIS WEEK"}</Kicker>
+    {a ? <>
+      <Text style={{ color: C.text, fontWeight: "900", fontSize: 16 }}>{a.title}</Text>
+      {!!a.why && <Muted small>{`Why: ${a.why}`}</Muted>}
+      <View style={{ flexDirection: "row", gap: 6 }}>{(a.week as Row[]).map((d, i) =>
+        <View key={String(d.date)} style={{ flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 10, backgroundColor: d.done ? C.green : d.done === false ? `${C.red}33` : C.panel2 }}>
+          <Text style={{ color: d.done ? C.greenDark : C.muted, fontWeight: "800", fontSize: 12 }}>{`D${i + 1}`}</Text></View>)}</View>
+      <Muted small>{`${a.done_days} of ${a.target_days} days done`}</Muted>
+      {!a.over && <Line>
+        <Btn title={a.checked_today ? "✓ Done today" : "Did it today ✓"} kind={a.checked_today ? "outline" : "primary"} style={{ flex: 1 }}
+          onPress={() => run(api<Row>("/experiment/check", "POST", { done: true }), "🧪 Ticked")}/>
+        {a.checked_today !== false && <Btn kind="outline" title="Not today" onPress={() => run(api<Row>("/experiment/check", "POST", { done: false }), "Noted, tomorrow counts too")}/>}
+      </Line>}
+      {(a.numbers as Row[]).map(n => <Line key={n.key}><Text style={{ color: C.text2, flex: 1 }}>{n.label}</Text>
+        <Text style={{ color: n.moved === "better" ? C.green : n.moved === "worse" ? C.amber : C.text, fontWeight: "800" }}>{`${n.before}${n.unit} → ${n.during}${n.unit}`}</Text></Line>)}
+      {(a.over || a.day >= 7) && <View style={{ gap: 6 }}>
+        <Text style={{ color: C.text, fontWeight: "900" }}>How did it go?</Text>
+        <Field value={note} onChangeText={setNote} placeholder="One line: what you noticed (optional)"/>
+        <Line><Btn title="Keep it" style={{ flex: 1 }} onPress={() => finish("keep", true)}/><Btn kind="outline" title="Tweak" onPress={() => finish("tweak")}/>
+          <Btn kind="outline" title="Drop" onPress={() => finish("drop")}/></Line>
+        <Muted small>Keep adds it to your habits. Tweak or drop just saves the result.</Muted>
+      </View>}
+      {!a.over && a.day < 7 && <Btn kind="link" title="Stop early" onPress={() => finish("drop")}/>}
+    </> : <>
+      {(v.suggestions as Row[]).map(s => <TouchableOpacity key={s.title} onPress={() => startIt(String(s.title), s.why)}
+        style={{ padding: 10, borderRadius: 14, backgroundColor: C.panel2, gap: 2 }}>
+        <Text style={{ color: C.text, fontWeight: "800" }}>{`${s.icon} ${s.title}`}</Text>
+        {!!s.why && <Muted small>{s.why}</Muted>}
+        <Text style={{ color: C.green, fontWeight: "800", fontSize: 12 }}>Start this ›</Text></TouchableOpacity>)}
+      <Line><View style={{ flex: 1 }}><Field value={own} onChangeText={setOwn} placeholder="Or your own: e.g. No phone in the first hour"/></View>
+        <Btn title="Start" disabled={own.trim().length < 3} onPress={() => { startIt(own.trim()); setOwn(""); }}/></Line>
+      {(v.history as Row[]).slice(0, 3).map(h => <Muted key={`${h.start}${h.title}`} small>{`${h.verdict === "keep" ? "✅" : h.verdict === "tweak" ? "🔧" : "✖"} ${h.title} · ${h.done_days}/${h.target_days} days`}</Muted>)}
+    </>}
+    <Muted small>{v.note}</Muted>
   </Card>;
 }

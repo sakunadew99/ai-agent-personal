@@ -38,6 +38,13 @@ SI_CHANNELS: list[tuple[str, str, str]] = [
     ("UCwf9kRSkencdPNMcN-nBR8g", "මනැස – Manesa", "psychology"),
 ]
 SI_NEWS: list[tuple[str, str]] = [("UC3780MVtSV3Huj4si_CQvlQ", "BBC News සිංහල")]
+# Sinhala text news (RSS), checked 11 Dec 2026: https, answers the app's reader without redirects, recent, 100% Sinhala titles.
+SI_TEXT_NEWS: list[tuple[str, str]] = [
+    ("BBC සිංහල", "https://feeds.bbci.co.uk/sinhala/rss.xml"),
+    ("Ada Derana සිංහල", "https://sinhala.adaderana.lk/rss.xml"),
+    ("දිනමිණ", "https://www.dinamina.lk/feed/"),
+    ("දිවයින", "https://www.divaina.lk/feed"),
+]
 # Sinhala words for things the learning filter hides (the English rules can't read Sinhala titles).
 SI_BLOCK = {"ගොසිප්": "gossip", "ප්‍රැන්ක්": "prank", "ප්රැන්ක්": "prank", "විහිළු": "comedy", "ටෙලිනාට්‍ය": "teledrama", "සින්දු": "music", "ගීතය": "music"}
 SINHALA = re.compile(r"[඀-෿]")
@@ -69,8 +76,49 @@ def blocked_why(title: str, about: str = "") -> str | None:
     return None
 
 
+_si_text_cache = None
+
+
+def sinhala_articles(limit: int = 30) -> dict:
+    """Latest Sinhala text news from SI_TEXT_NEWS (public data: shared 30-minute cache, safe fetch, defused XML).
+    Headlines are untrusted text: shown as plain titles and links only, never acted on."""
+    global _si_text_cache
+    from app.services import news, shared_cache
+    if _si_text_cache is None:
+        _si_text_cache = shared_cache.Store("si_text", 1800, 10)
+    hit = _si_text_cache.get("all")
+    if hit is not shared_cache.MISS:
+        return hit
+
+    def run(src: tuple[str, str]):
+        name, url = src
+        try:
+            return name, news.parse_feed(news._download(url))
+        except Exception:  # noqa: BLE001 - one feed down must not hide the others
+            return name, None
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        got = dict(pool.map(run, SI_TEXT_NEWS))
+    items, seen = [], set()
+    for name, rows in got.items():
+        for r in rows or []:
+            title, url = r["title"].strip(), r["url"]
+            key = re.sub(r"\W+", "", title)[:60]
+            if len(title) < 15 or not is_sinhala(title) or not url.startswith("https://") or key in seen or blocked_why(title):
+                continue
+            seen.add(key)
+            items.append({"title": title, "url": url, "source": name, "excerpt": r.get("excerpt") or "",
+                          "published": r["published_at"].isoformat() if r.get("published_at") else None, "lang": "si", "kind": "article"})
+    items.sort(key=lambda x: x["published"] or "", reverse=True)
+    down = [n for n, rows in got.items() if rows is None]
+    out = {"articles": items[:limit], "sources": [n for n, _u in SI_TEXT_NEWS],
+           "errors": [f"{len(down)} Sinhala news site(s) didn't answer right now."] if down else []}
+    if len(down) < len(SI_TEXT_NEWS):
+        _si_text_cache.put("all", out)
+    return out
+
+
 def sinhala() -> dict:
-    """Latest learning videos from the approved Sinhala channels, plus BBC News සිංහල clips."""
+    """Latest learning videos from the approved Sinhala channels, BBC News සිංහල clips and Sinhala text news."""
     feeds = _fetch_all([c for c, _n, _t in SI_CHANNELS] + [c for c, _n in SI_NEWS])
     topic = {cid: t for cid, _n, t in SI_CHANNELS}
     videos, hidden, down = [], 0, 0
@@ -94,10 +142,11 @@ def sinhala() -> dict:
                 news.append({**v, "kind": "youtube", "category": None, "lang": "si"})
     videos.sort(key=lambda v: v.get("published") or "", reverse=True)
     news.sort(key=lambda v: v.get("published") or "", reverse=True)
-    return {"videos": videos, "news": news[:10], "hidden_count": hidden,
+    text = sinhala_articles()
+    return {"videos": videos, "news": news[:10], "articles": text["articles"], "article_sources": text["sources"], "hidden_count": hidden,
             "counts": dict(Counter(v["category"] for v in videos)), "categories": learn_feed.CATS,
             "channels": [{"channel_id": c, "name": n, "category": t} for c, n, t in SI_CHANNELS] + [{"channel_id": c, "name": n, "category": "news"} for c, n in SI_NEWS],
-            "errors": [f"{down} Sinhala channel feed(s) didn't answer right now."] if down else []}
+            "errors": ([f"{down} Sinhala channel feed(s) didn't answer right now."] if down else []) + text["errors"]}
 
 
 def progress(db: Session, user_id) -> dict:

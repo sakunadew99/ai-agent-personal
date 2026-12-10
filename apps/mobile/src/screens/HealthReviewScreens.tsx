@@ -11,6 +11,7 @@ import { PatternsCard } from "./CoachCards";
 import { WeekReviewCard } from "./TodayBoardScreens";
 import { HistoryList } from "./HistoryList";
 import { ShareWeekCard } from "./QuickWins";
+import { ExperimentCard } from "./ProgressScreens";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const LAST_SYNC = "sakuna.lastHealthSync";
@@ -162,6 +163,7 @@ export function ReviewScreen({ api, onError, onNotice }: { api: Api; onError: (m
 
   return <Screen>
     <PatternsCard api={api} onNotice={onNotice} onError={onError}/>
+    <ExperimentCard api={api} onError={onError} onNotice={onNotice}/>
     <WeekReviewCard api={api}/>
     <H1>Weekly review</H1><Muted>Ten minutes: see what happened, notice one pattern, pick at most three changes.</Muted>
     <Card><Line>

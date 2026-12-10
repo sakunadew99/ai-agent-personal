@@ -30,6 +30,7 @@ def _fake_feeds(monkeypatch):
             raise brain_videos.FeedDown("down")
         return []
     monkeypatch.setattr(brain_videos, "_feed", fake)
+    monkeypatch.setattr(feed_hub, "sinhala_articles", lambda limit=30: {"articles": [], "sources": [], "errors": []})   # no network in tests
 
 
 def test_sinhala_feed_keeps_learning_videos_and_hides_gossip_and_shorts(monkeypatch):
@@ -72,3 +73,26 @@ def test_saved_and_watch_later_are_yours_only_and_deduped(monkeypatch):
         assert [m["id"] for m in a("GET", "/feed/saved").json()] == [other["id"]]
         assert a("POST", "/feed/saved", {**body, "url": "http://insecure.example.com/x"}).status_code == 422
         assert client.post("/api/v1/feed/saved", json=body).status_code == 401
+
+
+def test_sinhala_text_news_keeps_sinhala_https_headlines_and_survives_a_dead_site(monkeypatch):
+    from app.services import news
+    rss = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>
+      <item><title>බොරැල්ලේ ගිලා බැසීමට ලක්වූ මාර්ග කොටසේ අලුත්වැඩියා ඇරඹෙයි</title><link>https://sinhala.example.lk/a1</link>
+            <pubDate>Thu, 10 Dec 2026 08:00:00 +0530</pubDate></item>
+      <item><title>කාටූන්</title><link>https://sinhala.example.lk/a2</link></item>
+      <item><title>English only headline about roads today</title><link>https://sinhala.example.lk/a3</link></item>
+      <item><title>නළුවාගේ ගොසිප් කතාව ගැන අලුත්ම තොරතුරු මෙන්න</title><link>https://sinhala.example.lk/a4</link></item>
+      <item><title>ජාතික පාසල් විභාග කාලසටහන නිකුත් කෙරෙයි</title><link>http://sinhala.example.lk/a5</link></item>
+    </channel></rss>""".encode()
+
+    def fake_download(url):
+        if "divaina" in url:
+            raise ValueError("HTTP 503")
+        return rss
+    monkeypatch.setattr(news, "_download", fake_download)
+    monkeypatch.setattr(feed_hub, "_si_text_cache", None)
+    out = feed_hub.sinhala_articles()
+    titles = [a["title"] for a in out["articles"]]
+    assert titles == ["බොරැල්ලේ ගිලා බැසීමට ලක්වූ මාර්ග කොටසේ අලුත්වැඩියා ඇරඹෙයි"]   # short, English, gossip, http and repeats dropped
+    assert out["articles"][0]["published"].startswith("2026-12-10") and out["errors"] == ["1 Sinhala news site(s) didn't answer right now."]

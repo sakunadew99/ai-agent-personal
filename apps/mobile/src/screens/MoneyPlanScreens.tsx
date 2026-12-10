@@ -119,6 +119,7 @@ export function MoneyPlan({ api, onError, onNotice }: Props) {
       {!!v.payday_day && <Btn kind="outline" title="🔔 Remind me every payday" onPress={() => void schedulePayday(Number(v.payday_day),
         (v.payday.parts as Row[]).filter(p => !String(p.label).startsWith("needs")).map(p => `${p.label}: ${fmt(p.amount, cur)}`).join(" · ")).then(ok => ok ? onNotice(`🔔 Payday reminder set for day ${v.payday_day}, 09:00`) : onError("Allow notifications first"))}/>}
     </Card>
+    <SaveMoreCard api={api} onError={onError} onNotice={onNotice}/>
     {/* debt summary */}
     {(debt.debts as Row[]).length > 0 && <Card style={{ gap: 6, borderColor: C.red }}><Kicker>{`💳 DEBT · ${fmt(debt.total, cur)}`}</Kicker><Text style={{ color: C.text, lineHeight: 20 }}>{debt.advice}</Text>
       <Muted small>Open the 💳 Debt tab for the full payoff plan and to enter your real interest rate.</Muted></Card>}
@@ -265,4 +266,43 @@ export function IncomeTab({ api, onError, onNotice }: Props) {
         {!!check.explanation && <Text style={{ color: C.muted, lineHeight: 19 }}>{check.explanation}</Text>}</View>}
     </Card>
   </View>;
+}
+
+/** Save more on payday: commit a share of every future raise (and extra income) to savings. A reminder; you move the money. */
+function SaveMoreCard({ api, onError, onNotice }: Props) {
+  const [v, setV] = useState<Row | null>(null);
+  const [raisePct, setRaisePct] = useState(50);
+  const [startPct, setStartPct] = useState(0);
+  const [edit, setEdit] = useState(false);
+  const load = useCallback(() => { api<Row>("/money/save-more").then(r => { setV(r); if (r.committed) { setRaisePct(n(r.raise_pct)); setStartPct(n(r.start_pct)); } }).catch(() => setV(null)); }, [api]);
+  useEffect(() => { load(); }, [load]);
+  if (!v || !v.has_salary) return null;
+  const commit = () => void api<Row>("/money/save-more", "PUT", { raise_pct: raisePct, start_pct: startPct })
+    .then(r => { setV(r); setEdit(false); onNotice("💰 Commitment saved"); }).catch(e => onError(msg(e)));
+  const stop = () => Alert.alert("Stop the commitment?", "Your payday reminder stays; only this plan is removed.", [{ text: "Keep", style: "cancel" },
+    { text: "Stop", style: "destructive", onPress: () => void api("/money/save-more", "DELETE").then(load).catch(e => onError(msg(e))) }]);
+  const pick = (label: string, opts: number[], value: number, set: (x: number) => void) => <View style={{ gap: 4 }}>
+    <Muted small>{label}</Muted>
+    <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>{opts.map(o => <TouchableOpacity key={o} onPress={() => set(o)}
+      style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: value === o ? C.green : C.line }}>
+      <Text style={{ color: value === o ? C.green : C.text, fontWeight: "800" }}>{`${o}%`}</Text></TouchableOpacity>)}</View></View>;
+  const cur = String(v.currency || "LKR");
+  return <Card style={{ gap: 8, borderColor: v.committed ? C.green : C.line }}>
+    <Kicker>💰 SAVE MORE ON PAYDAY</Kicker>
+    {v.committed && !edit ? <>
+      <Text style={{ color: C.text, fontWeight: "900", fontSize: 16 }}>{v.message}</Text>
+      {(v.parts as Row[]).map(p => <Line key={p.label}><Text style={{ color: C.text2, flex: 1 }}>{p.label}</Text><Text style={{ color: C.text, fontWeight: "800" }}>{fmt(p.amount, cur)}</Text></Line>)}
+      {v.rate_pct != null && <Meter label={`Saving ${v.rate_pct}% of salary`} value={Math.min(100, n(v.rate_pct) / 30 * 100)} right="goal 30%"/>}
+      <Muted small>{`Since ${v.since}: ${v.raise_pct}% of every raise and extra income. Base salary ${fmt(v.base_salary, cur)}.`}</Muted>
+      <Line><Btn title="🔔 Payday reminder" style={{ flex: 1 }} onPress={() => void schedulePayday(Number(String(v.payday).slice(8, 10)), `Move ${fmt(v.total, cur)} to savings: ${(v.parts as Row[]).map(p => `${p.label} ${fmt(p.amount, cur)}`).join(" · ")}`)
+        .then(ok => ok ? onNotice("🔔 Payday reminder updated") : onError("Allow notifications first"))}/>
+        <Btn kind="link" title="Change" onPress={() => setEdit(true)}/><Btn kind="link" title="Stop" onPress={stop}/></Line>
+    </> : <>
+      <Text style={{ color: C.text }}>Decide now, while it costs nothing: when your pay goes up, part of the raise goes straight to savings.</Text>
+      {pick("Of every future raise or bonus, save", [25, 50, 75, 100], raisePct, setRaisePct)}
+      {pick("And from today's salary, save", [0, 5, 10, 15, 20], startPct, setStartPct)}
+      <Line><Btn title={v.committed ? "Save changes" : "Commit"} onPress={commit} style={{ flex: 1 }}/>{edit && <Btn kind="outline" title="Cancel" onPress={() => setEdit(false)}/>}</Line>
+    </>}
+    <Muted small>{v.note}</Muted>
+  </Card>;
 }

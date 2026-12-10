@@ -194,6 +194,11 @@ function SinhalaTab({ api, onError, onNotice }: Props) {
       <Kicker>🗞 BBC NEWS සිංහල</Kicker>
       {(v.news as Row[]).map(it => <FeedItem key={String(it.id)} it={it} open={open} save={save}/>)}
     </Card>}
+    {((v.articles || []) as Row[]).length > 0 && <Card style={{ gap: 2 }}>
+      <Kicker>{`📰 සිංහල පුවත් · ${((v.article_sources || []) as string[]).join(", ")}`}</Kicker>
+      {((v.articles as Row[]).filter(a => matches(q, a))).slice(0, 15).map(a => <FeedItem key={String(a.url)} open={open} save={save}
+        it={{ ...a, kind: "post", channel: a.source, published: a.published ? String(a.published).slice(0, 10) : null, summary: a.excerpt }}/>)}
+    </Card>}
     <Card style={{ gap: 4 }}>
       <Kicker>📺 CHANNELS</Kicker>
       {((v.channels || []) as Row[]).map(c => <Text key={String(c.channel_id)} style={{ color: C.text2 }}>{`${CAT_ICON[c.category] || "🗞"} ${c.name}`}</Text>)}

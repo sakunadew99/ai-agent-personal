@@ -52,3 +52,36 @@ def coach_patterns(db: Session = Depends(get_db), user: User = Depends(get_curre
 def coach_think(data: dto.ThinkIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     from app.services import life_coach
     out = life_coach.think(db, user, data.problem, data.method); db.commit(); return out
+
+
+# ---------------- weekly experiment: one small change for 7 days, ticked daily, then reviewed
+
+def _today(db: Session, user: User):
+    from app.services.wellbeing import _today as today
+    return today(db, user.id)
+
+
+@router.get("/experiment")
+def experiment_view(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The running experiment (days ticked, before/during numbers) or ideas for one, and past results."""
+    from app.services import experiments
+    return experiments.view(db, user.id, _today(db, user))
+
+
+@router.post("/experiment", status_code=201)
+def experiment_start(data: dto.ExperimentIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from app.services import experiments
+    out = experiments.start(db, user.id, _today(db, user), data.title, data.why, data.target_days); db.commit(); return out
+
+
+@router.post("/experiment/check")
+def experiment_check(data: dto.ExperimentCheckIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from app.services import experiments
+    out = experiments.check(db, user.id, _today(db, user), data.day, data.done); db.commit(); return out
+
+
+@router.post("/experiment/finish")
+def experiment_finish(data: dto.ExperimentFinishIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Keep / tweak / drop. "Keep" with make_habit adds it to your habits (your tap is the approval)."""
+    from app.services import experiments
+    out = experiments.finish(db, user.id, _today(db, user), data.verdict, data.note, data.make_habit); db.commit(); return out

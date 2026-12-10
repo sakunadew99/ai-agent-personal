@@ -37,6 +37,29 @@ def money_setup(data: dto.MoneySetupIn, db: Session = Depends(get_db), user: Use
     out = mp.setup(db, user, data.model_dump(mode="json")); db.commit(); return out
 
 
+@router.get("/money/save-more")
+def save_more_get(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Save more on payday: what to move to savings this payday from your commitment (a reminder; you move it yourself)."""
+    from app.services import money_plan as mp
+    return mp.save_more_view(db, user.id, _today(db, user))
+
+
+@router.put("/money/save-more")
+def save_more_put(data: dto.SaveMoreIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Commit a share of every future raise and extra income (and optionally of today's salary) to savings."""
+    from app.services import money_plan as mp
+    from app.services.audit import audit
+    out = mp.save_more_set(db, user.id, data.raise_pct, data.start_pct)
+    audit(db, user.id, "money.save_more", "user", user.id, {"raise_pct": data.raise_pct, "start_pct": data.start_pct})
+    db.commit(); return out
+
+
+@router.delete("/money/save-more", status_code=204)
+def save_more_delete(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from app.services import money_plan as mp
+    mp.save_more_stop(db, user.id); db.commit()
+
+
 @router.post("/money/checkin")
 def money_checkin(data: dto.MoneyCheckinIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     from app.services import money_plan as mp

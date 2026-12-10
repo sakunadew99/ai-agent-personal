@@ -379,6 +379,11 @@ class MoneySetupIn(BaseModel):
     envelopes: bool = True
 
 
+class SaveMoreIn(BaseModel):
+    raise_pct: int = Field(default=50, ge=10, le=100)     # share of every future raise / extra income that goes to savings
+    start_pct: int = Field(default=0, ge=0, le=60)        # share of today's salary saved from now
+
+
 class MoneyCheckinIn(BaseModel):
     spent: Decimal | None = Field(default=None, ge=0, lt=Decimal("1000000000"))
     income_action: bool = False
@@ -487,6 +492,23 @@ class HowToSaveIn(BaseModel):
 class CoachFeedbackIn(BaseModel):
     useful: bool
     style: Literal["short", "detailed"] | None = None
+
+
+class ExperimentIn(BaseModel):
+    title: str = Field(min_length=3, max_length=120)
+    why: str | None = Field(default=None, max_length=200)
+    target_days: int = Field(default=5, ge=3, le=7)
+
+
+class ExperimentCheckIn(BaseModel):
+    day: date | None = None
+    done: bool = True
+
+
+class ExperimentFinishIn(BaseModel):
+    verdict: Literal["keep", "tweak", "drop"]
+    note: str | None = Field(default=None, max_length=300)
+    make_habit: bool = False
 
 
 class ThinkIn(BaseModel):
