@@ -4,9 +4,9 @@ import { Linking, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } 
 import { peek, type ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { Hero, Ring, SplitBar } from "../charts";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const SECTIONS: [string, string][] = [["lanka", "🇱🇰 Sri Lanka and CSE markets"], ["tech", "🤖 AI and tech"], ["learn", "💡 Worth learning"]];
 const TOPICS = ["ai", "tech", "sri_lanka", "markets", "learning", "other"] as const;
 const ago = (iso: string) => { const h = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 3600000)); return h < 1 ? "just now" : h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`; };

@@ -2,17 +2,15 @@
 /* Planner board (week/month grid with layers), Inbox (move anything anywhere), Habit manager, Subscriptions,
    Job finder, Learning radar and the Rewards game hero. Everything is your own data or public feeds; nothing acts alone. */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { apiRequest as call, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest as call, patchJson, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Bars, Card, Donut, Hero, Meter, Ring, SERIES, short, Stat } from "./Charts";
 import { LinkedInLinks } from "./LifeOsPages3";
+import { isoDay as iso, DAYS } from "@/lib/dates";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const mondayOf = (d: Date) => addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -((d.getDay() + 6) % 7));
 const hhmm = (t?: string | null) => (t ? String(t).slice(0, 5) : "");
 const minutes = (t?: string | null) => (t ? Number(String(t).slice(0, 2)) * 60 + Number(String(t).slice(3, 5)) : null);
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function useNote() {
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);

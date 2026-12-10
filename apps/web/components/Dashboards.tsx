@@ -3,8 +3,10 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest as call, postJson, type JsonRecord as Row } from "@/lib/api";
 import { Bars, Card, Donut, Hero, LineChart, Meter, Ring, SERIES, short, Stat, WeekDots } from "./Charts";
 import { NetWorthCard } from "./SmartCards";
+import { dayLabel as day } from "@/lib/dates";
+import { formatMoney } from "@/lib/format";
 
-const money = (v: unknown, cur = "USD") => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(Number(v || 0)); } catch { return `${cur} ${Math.round(Number(v || 0))}`; } };
+const money = (v: unknown, cur = "USD") => formatMoney(v, cur, 0);
 const CAT_ICON: Record<string, string> = { food: "🍛", transport: "🚌", housing: "🏠", subscriptions: "🔁", shopping: "🛍️", health: "💊", education: "🎓", business: "💼", other: "📦" };
 
 function useData(path: string, token: string, version = 0) {
@@ -123,7 +125,6 @@ export function HealthDashboard({ token, version = 0 }: { token: string; version
 
 const FIELD_IDEAS = ["Data Science", "Computer Science", "Artificial Intelligence", "Software Engineering", "Business Analytics", "Information Systems", "Cyber Security", "Mechatronics", "Renewable Energy", "MBA"];
 const eur = (n: unknown) => `€${Math.round(Number(n || 0)).toLocaleString()}`;
-const day = (d?: string | null) => d ? new Date(`${d}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 /** Study in Germany: search DAAD by the fields you like; summary, costs, deadlines, documents, programmes. */
 export function GermanyFinder({ token, onSaved }: { token: string; onSaved?: () => void }) {

@@ -2,19 +2,18 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Hero, Ring } from "../charts";
-import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen, soft } from "../ui";
+import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen, inputStyle } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const HORIZONS: [string, string][] = [["week", "This week"], ["month", "This month"], ["year", "This year"], ["3y", "3 years"], ["5y", "5 years"], ["10y", "10 years"]];
 const H_COLOR: Record<string, string> = { today: C.green, week: C.green, month: C.blue, year: "#b48cff", "3y": C.amber, "5y": "#ff9ecf", "10y": C.red, unsorted: C.muted };
-const input = { color: C.text, backgroundColor: C.panel2, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.line, fontSize: 15 } as const;
 const EXAMPLES = ["I want to learn swimming", "I want to study in Germany", "I want to build $1 million net worth", "I want to start a new Fiverr gig", "I want to improve my leadership", "I want to visit Ella"];
 
 function ListEdit({ label, items, onChange }: { label: string; items: string[]; onChange: (v: string[]) => void }) {
   return <View style={{ gap: 6 }}><Kicker>{label}</Kicker>
     {items.map((x, i) => <View key={i} style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-      <TextInput style={[input, { flex: 1, padding: 9 }]} value={x} onChangeText={t => onChange(items.map((y, j) => j === i ? t : y))}/>
+      <TextInput style={[inputStyle(), { flex: 1, padding: 9 }]} value={x} onChangeText={t => onChange(items.map((y, j) => j === i ? t : y))}/>
       <TouchableOpacity onPress={() => onChange(items.filter((_, j) => j !== i))}><Text style={{ color: C.muted, fontSize: 18 }}>✕</Text></TouchableOpacity></View>)}
     <TouchableOpacity onPress={() => onChange([...items, ""])}><Text style={{ color: C.green, fontWeight: "800" }}>＋ Add</Text></TouchableOpacity></View>;
 }
@@ -38,7 +37,7 @@ export function DreamsScreen({ api, onError, onNotice }: { api: Api; onError: (m
     <Hero kicker="DREAMS & GOALS · TODAY TO 10 YEARS" title="Dream" accent="to action" color="#b48cff"
       sub={`${v.total} goals${(v.today_connects as Row[]).length ? ` · ${(v.today_connects as Row[]).length} tasks today move them forward` : ""}`}
       right={<Ring value={Math.min(100, v.total * 10)} size={86} color="#b48cff" label={`${v.total}`} sub="GOALS"/>}>
-      <TextInput style={input} value={dream} onChangeText={setDream} placeholder="I want to…" placeholderTextColor={C.muted} multiline/>
+      <TextInput style={inputStyle()} value={dream} onChangeText={setDream} placeholder="I want to…" placeholderTextColor={C.muted} multiline/>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{HORIZONS.map(([k, l]) => <TouchableOpacity key={k} onPress={() => setHorizon(k)}
         style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: horizon === k ? H_COLOR[k] : C.line, backgroundColor: horizon === k ? `${H_COLOR[k]}22` : "transparent" }}>
         <Text style={{ color: horizon === k ? H_COLOR[k] : C.muted, fontWeight: "800" }}>{l}</Text></TouchableOpacity>)}</View>
@@ -49,18 +48,18 @@ export function DreamsScreen({ api, onError, onNotice }: { api: Api; onError: (m
 
     {plan && <Card style={{ borderColor: "#b48cff88" }}>
       <Line><Kicker>{`PROPOSED PLAN · ${String(plan.horizon_label).toUpperCase()}${plan.source === "ai" ? " · AI" : ""}`}</Kicker></Line>
-      <TextInput style={[input, { fontSize: 18, fontWeight: "900" }]} value={plan.title} onChangeText={set("title")}/>
+      <TextInput style={[inputStyle(), { fontSize: 18, fontWeight: "900" }]} value={plan.title} onChangeText={set("title")}/>
       {(plan.related_goals as Row[]).length > 0 && <Muted small>{`Connects to: ${(plan.related_goals as Row[]).map(g => g.title).join(", ")}`}</Muted>}
-      <Kicker>WHY IT MATTERS</Kicker><TextInput style={input} value={plan.why} onChangeText={set("why")} multiline/>
-      <Kicker>WHAT SUCCESS LOOKS LIKE</Kicker><TextInput style={input} value={plan.success} onChangeText={set("success")} multiline/>
+      <Kicker>WHY IT MATTERS</Kicker><TextInput style={inputStyle()} value={plan.why} onChangeText={set("why")} multiline/>
+      <Kicker>WHAT SUCCESS LOOKS LIKE</Kicker><TextInput style={inputStyle()} value={plan.success} onChangeText={set("success")} multiline/>
       <View style={{ gap: 6 }}><Kicker>MILESTONES</Kicker>{(plan.milestones as Row[]).map((m, i) => <View key={i} style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
         <Text style={{ color: "#b48cff", fontWeight: "900", width: 18 }}>{i + 1}</Text>
-        <TextInput style={[input, { flex: 1, padding: 9 }]} value={m.title} onChangeText={t => set("milestones")((plan.milestones as Row[]).map((y, j) => j === i ? { ...y, title: t } : y))}/>
+        <TextInput style={[inputStyle(), { flex: 1, padding: 9 }]} value={m.title} onChangeText={t => set("milestones")((plan.milestones as Row[]).map((y, j) => j === i ? { ...y, title: t } : y))}/>
         <Text style={{ color: C.muted, fontSize: 11 }}>{m.due_date}</Text></View>)}</View>
       <ListEdit label="SKILLS YOU NEED" items={plan.skills} onChange={set("skills")}/>
       <ListEdit label="RESOURCES" items={plan.resources} onChange={set("resources")}/>
       <ListEdit label="CHALLENGES TO EXPECT" items={plan.challenges} onChange={set("challenges")}/>
-      <Kicker>FIRST STEP (BECOMES A TASK)</Kicker><TextInput style={input} value={plan.next_action} onChangeText={set("next_action")}/>
+      <Kicker>FIRST STEP (BECOMES A TASK)</Kicker><TextInput style={inputStyle()} value={plan.next_action} onChangeText={set("next_action")}/>
       <Line><Btn title="✓ Approve and add" busy={busy} onPress={accept} style={{ flex: 1 }}/><Btn kind="outline" title="Reject" onPress={() => setPlan(null)} style={{ flex: 1 }}/></Line>
       <Muted small>Nothing is saved until you approve. Edit anything first.</Muted>
     </Card>}
@@ -93,4 +92,3 @@ export function DreamsScreen({ api, onError, onNotice }: { api: Api; onError: (m
 
 // ------------------------------------------------------------------ companion card (Home)
 
-const FREQ_LABEL: Record<string, string> = { daily: "Daily", few_weekly: "Few times a week", useful: "Only when useful", off: "Don't ask" };

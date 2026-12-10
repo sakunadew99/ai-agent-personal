@@ -3,9 +3,9 @@ import { Switch, Text, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { PrivacyCard } from "./SmartCards";
 import { Btn, C, Card, Field, H2, Kicker, Muted, Progress, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (reason: unknown) => reason instanceof Error ? reason.message : "Something went wrong";
 const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 /** "Say it once": speak or type; clear commands are added with Undo, unclear ones get one question. */

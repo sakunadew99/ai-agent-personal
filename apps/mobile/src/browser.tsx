@@ -10,6 +10,7 @@ const WebView = RNWebView as unknown as React.ComponentType<{ ref?: React.Ref<We
   onShouldStartLoadWithRequest?: (r: { url: string }) => boolean; [key: string]: unknown }>;
 import type { ApiRecord as Row } from "./api";
 import { C } from "./ui";
+import { isoDay as iso, timeOfDay as hhmm } from "./dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 /** What to log when the page is closed (time is measured from opening to closing). */
@@ -23,8 +24,6 @@ export function openInApp(url?: string | null, title?: string, track?: Track) {
   if (listener) listener({ url, title, track }); else void Linking.openURL(url);
 }
 
-const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** Mount once near the root. Shows the in-app browser and logs tracked time when it closes. */
 export function BrowserHost({ api, onNotice }: { api: Api; onNotice: (m: string) => void }) {

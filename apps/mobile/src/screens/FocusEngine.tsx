@@ -6,12 +6,12 @@ import { cancelFocusEnd, scheduleFocusEnd } from "../notify";
 import { defaultMark, parseLists, Shield, type BlockList } from "../shield";
 import { Badge, Btn, C, Card, Empty, H2, Kicker, Muted, Progress, Row as Line, soft } from "../ui";
 import { MicButton, appendSpeech } from "../voice";
+import { msg } from "../errors";
+import { mmss as clock } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
 type Phase = "setup" | "countdown" | "focus" | "review" | "break";
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const clock = (sec: number) => `${String(Math.floor(Math.max(0, sec) / 60)).padStart(2, "0")}:${String(Math.max(0, sec) % 60).padStart(2, "0")}`;
 const RHYTHMS = { deep: { label: "50 / 10", work: 50, rest: 10 }, pomodoro: { label: "25 / 5", work: 25, rest: 5 } } as const;
 const RATING = ["😵", "😕", "🙂", "😊", "🔥"];
 

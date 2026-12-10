@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { apiRequest, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest, patchJson, postJson, type JsonRecord as Row, errorText } from "@/lib/api";
 import { Icon } from "./Icon";
 import { appendSpeech, VoiceButton } from "./VoiceButton";
 
@@ -13,7 +13,6 @@ const GRADES: { grade: string; label: string; hint: string; key: string }[] = [
   { grade: "good", label: "Good", hint: "normal", key: "3" },
   { grade: "easy", label: "Easy", hint: "longer", key: "4" },
 ];
-const errorText = (reason: unknown) => reason instanceof Error ? reason.message : "Something went wrong";
 
 /** Phase 4: flashcards with spaced repetition, plus the mistake notebook. All scheduling is plain code on the server. */
 export function LearningPage({ token }: { token: string }) {

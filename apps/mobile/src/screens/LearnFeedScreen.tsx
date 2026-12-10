@@ -4,9 +4,9 @@ import * as SecureStore from "expo-secure-store";
 import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen, soft } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const CH_KEY = "sakuna.watchChannels";            // shared with Watch, so your channels appear in both
 const OPT_KEY = "sakuna.learnFeedOpts";
 const TINT: Record<string, string> = { technology: "#4fd1c5", educational: C.blue, motivational: C.amber, psychology: "#b48cff" };

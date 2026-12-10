@@ -4,10 +4,10 @@ import { Alert, Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Bars, Hero, Ring, Segments } from "../charts";
 import { Badge, Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Upload = (path: string, file: { uri: string; name: string; type?: string | null }, fields?: Record<string, string>) => Promise<Row>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const tone = (s: number) => (s >= 75 ? C.green : s >= 50 ? C.amber : C.red);
 
 /** Speaking coach: talk for 1–2 minutes on a topic; pace, filler words, variety and tips (+ Whisper and AI feedback when on). */

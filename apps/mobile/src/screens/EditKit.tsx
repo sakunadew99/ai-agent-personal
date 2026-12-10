@@ -1,28 +1,15 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { KbScroll } from "../keyboard";
+import { Alert, Text, TextInput, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Segments } from "../charts";
 import { Btn, C, Card, Kicker, Muted, Row as Line, soft } from "../ui";
+import { msg } from "../errors";
+import { Sheet } from "../sheet";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const FEE = 0.0112;
 const rs = (n: number) => `Rs ${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 const num = (s: string) => Number(String(s).replace(/,/g, "")) || 0;
-
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return <Modal visible animationType="slide" transparent onRequestClose={onClose}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-    <View style={{ flex: 1, backgroundColor: "#000a", justifyContent: "flex-end" }}>
-      <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: "92%", borderTopWidth: 1, borderColor: C.line }}>
-        <View style={{ alignItems: "center", paddingTop: 8 }}><View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: C.line }}/></View>
-        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingVertical: 10 }}>
-          <Text style={{ color: C.text, fontSize: 20, fontWeight: "900", flex: 1 }}>{title}</Text>
-          <TouchableOpacity onPress={onClose}><Text style={{ color: C.muted, fontSize: 22 }}>✕</Text></TouchableOpacity></View>
-        <KbScroll contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 12, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">{children}</KbScroll>
-      </View></View>
-  </KeyboardAvoidingView></Modal>;
-}
 
 function BigInput({ label, value, onChange, color = C.text }: { label: string; value: string; onChange: (s: string) => void; color?: string }) {
   return <View style={{ flex: 1, gap: 4 }}><Text style={{ color: C.muted, fontSize: 11, fontWeight: "700" }}>{label}</Text>

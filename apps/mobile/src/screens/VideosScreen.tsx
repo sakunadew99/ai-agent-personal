@@ -4,9 +4,9 @@ import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
 import { Hero, PALETTE, Ring } from "../charts";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 
 /** Your own videos (Google Drive, YouTube or any link), in folders, played inside Sakuna; minutes watched are counted. */
 export function VideosScreen({ api, onError, onNotice }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void }) {

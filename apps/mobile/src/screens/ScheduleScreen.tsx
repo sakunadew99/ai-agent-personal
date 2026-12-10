@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
+import { hhmm as hm } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
-const hm = (v: unknown) => (v ? String(v).slice(0, 5) : "");
 const shift = (v: string, by: number) => {
   const [h, m] = (v || "09:00").split(":").map(Number);
   const t = (((h * 60 + m + by) % 1440) + 1440) % 1440;

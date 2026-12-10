@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiRequest, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { dayLabel as day } from "@/lib/dates";
 
 const KINDS: [string, string, string][] = [
   ["passport", "Passport", "🛂"], ["visa", "Visa / residence permit", "🪪"], ["national_id", "National ID", "🆔"], ["driving_license", "Driving licence", "🚗"],
@@ -10,7 +11,6 @@ const KINDS: [string, string, string][] = [
 ];
 const ICON = Object.fromEntries(KINDS.map(([k, , i]) => [k, i]));
 const STATUS: Record<string, string> = { expired: "Expired", renew_now: "Renew now", valid: "Valid", no_expiry: "No expiry" };
-const day = (d?: string | null) => d ? new Date(`${d}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 /** Document vault: details and expiry dates, never files. Numbers are encrypted; revealing one is logged. */
 export function VaultPage({ token }: { token: string }) {

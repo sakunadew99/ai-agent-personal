@@ -10,12 +10,13 @@ import { LineChart, Meter } from "../charts";
 import { schedulePayday } from "../notify";
 import { Badge, Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line } from "../ui";
 import { CalcButton } from "./MoneyPad";
+import { msg } from "../errors";
+import { formatMoney } from "../format";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const n = (v: unknown) => Number(v || 0);
-const fmt = (v: unknown, cur = "LKR") => `${cur} ${Math.round(n(v)).toLocaleString()}`;
+const fmt = (v: unknown, cur = "LKR") => formatMoney(n(v), cur);
 const AREA: Record<string, string> = { money: "💰", learn: "📚", earn: "💼", career: "🚀", health: "💪" };
 
 export function usePlan(api: Api, onError: (m: string) => void) {

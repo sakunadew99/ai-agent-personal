@@ -4,14 +4,12 @@ import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
 import { Hero, Ring, Segments } from "../charts";
-import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen, inputStyle, chip } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const PLAN_KEY = "sakuna.workoutPlan";
 const MEAL_KEY = "sakuna.mealPrefs";
-const input = { color: C.text, backgroundColor: C.panel2, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: C.line, fontSize: 15 } as const;
-const chip = (on: boolean) => ({ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: on ? C.green : C.line, backgroundColor: on ? C.greenSoft : "transparent" });
 
 function ExerciseCard({ e, open, onToggle }: { e: Row; open: boolean; onToggle: () => void }) {
   return <TouchableOpacity activeOpacity={0.85} onPress={onToggle}>
@@ -81,22 +79,22 @@ function Meals({ api, onError }: { api: Api; onError: (m: string) => void }) {
   const d: Row | null = plan ? plan.days[day] : null;
   return <View style={{ gap: 10 }}>
     <Card><Kicker>YOUR DETAILS</Kicker>
-      <Line><View style={{ flex: 1, gap: 4 }}><Muted small>Weight (kg)</Muted><TextInput style={input} value={String(prefs.weight_kg)} onChangeText={set("weight_kg")} keyboardType="decimal-pad"/></View>
-        <View style={{ flex: 1, gap: 4 }}><Muted small>Budget / day (LKR)</Muted><TextInput style={input} value={String(prefs.budget_lkr_day)} onChangeText={set("budget_lkr_day")} keyboardType="number-pad" placeholder="optional" placeholderTextColor={C.muted}/></View></Line>
+      <Line><View style={{ flex: 1, gap: 4 }}><Muted small>Weight (kg)</Muted><TextInput style={inputStyle()} value={String(prefs.weight_kg)} onChangeText={set("weight_kg")} keyboardType="decimal-pad"/></View>
+        <View style={{ flex: 1, gap: 4 }}><Muted small>Budget / day (LKR)</Muted><TextInput style={inputStyle()} value={String(prefs.budget_lkr_day)} onChangeText={set("budget_lkr_day")} keyboardType="number-pad" placeholder="optional" placeholderTextColor={C.muted}/></View></Line>
       <Line>{(["lose", "maintain", "gain"] as const).map(g => <TouchableOpacity key={g} onPress={() => set("goal")(g)} style={[chip(prefs.goal === g), { flex: 1, alignItems: "center" }]}>
         <Text style={{ color: prefs.goal === g ? C.green : C.muted, fontWeight: "800", textTransform: "capitalize" }}>{g === "lose" ? "Lose fat" : g === "gain" ? "Build muscle" : "Maintain"}</Text></TouchableOpacity>)}</Line>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{["vegetarian", "pescatarian", "no_egg", "no_dairy"].map(x => { const on = (prefs.diet as string[]).includes(x);
         return <TouchableOpacity key={x} onPress={() => set("diet")(on ? (prefs.diet as string[]).filter(y => y !== x) : [...prefs.diet, x])} style={chip(on)}>
           <Text style={{ color: on ? C.green : C.muted, fontWeight: "700" }}>{x.replace("_", " ")}</Text></TouchableOpacity>; })}</View>
-      <Line><TextInput style={[input, { flex: 1 }]} value={String(prefs.height_cm)} onChangeText={set("height_cm")} placeholder="Height cm" placeholderTextColor={C.muted} keyboardType="number-pad"/>
-        <TextInput style={[input, { flex: 1 }]} value={String(prefs.age)} onChangeText={set("age")} placeholder="Age" placeholderTextColor={C.muted} keyboardType="number-pad"/>
+      <Line><TextInput style={[inputStyle(), { flex: 1 }]} value={String(prefs.height_cm)} onChangeText={set("height_cm")} placeholder="Height cm" placeholderTextColor={C.muted} keyboardType="number-pad"/>
+        <TextInput style={[inputStyle(), { flex: 1 }]} value={String(prefs.age)} onChangeText={set("age")} placeholder="Age" placeholderTextColor={C.muted} keyboardType="number-pad"/>
         {(["male", "female"] as const).map(s => <TouchableOpacity key={s} onPress={() => set("sex")(prefs.sex === s ? "" : s)} style={chip(prefs.sex === s)}><Text style={{ color: prefs.sex === s ? C.green : C.muted }}>{s === "male" ? "♂" : "♀"}</Text></TouchableOpacity>)}</Line>
       <Muted small>Height, age and sex are optional; they make the calorie target more accurate.</Muted>
       <Muted small>Allergies (foods that usually contain them are removed):</Muted>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{["peanut", "egg", "milk", "fish", "gluten", "soy", "coconut"].map(x => { const al = (prefs.allergies || []) as string[]; const on = al.includes(x);
         return <TouchableOpacity key={x} onPress={() => set("allergies")(on ? al.filter(y => y !== x) : [...al, x])} style={chip(on)}>
           <Text style={{ color: on ? C.red : C.muted, fontWeight: "700" }}>{`${on ? "⚠ " : ""}${x}`}</Text></TouchableOpacity>; })}</View>
-      <TextInput style={input} value={String(prefs.have || "")} onChangeText={set("have")} placeholder="Already at home (rice, eggs, dhal…) — used first" placeholderTextColor={C.muted}/>
+      <TextInput style={inputStyle()} value={String(prefs.have || "")} onChangeText={set("have")} placeholder="Already at home (rice, eggs, dhal…) — used first" placeholderTextColor={C.muted}/>
       <Btn title="🥗 Make my week" disabled={!(Number(prefs.weight_kg) >= 30)} onPress={make}/>
     </Card>
     {plan && <>

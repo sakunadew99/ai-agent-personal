@@ -2,10 +2,9 @@
 /* Web versions of the phone's newer screens: Money pad (+ daily dashboard, bills, jars, report, CSV, bank import, coach),
    Life roadmap (reports + monitor), Guided routines (templates + step timer) and the Life coach. Same API as the app. */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiRequest as call, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest as call, patchJson, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Bars, Card, Donut } from "./Charts";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const fmt = (n: unknown, cur = "LKR") => `${cur} ${Math.round(Number(n || 0)).toLocaleString()}`;
 const CATS: [string, string][] = [["food", "🍛"], ["transport", "🚌"], ["housing", "🏠"], ["shopping", "🛍️"], ["health", "💊"], ["education", "🎓"], ["subscriptions", "🔁"], ["business", "💼"], ["savings", "🐷"], ["other", "📦"]];

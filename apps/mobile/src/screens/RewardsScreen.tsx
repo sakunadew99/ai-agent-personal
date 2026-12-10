@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Text, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Chips, Empty, Field, H2, Kicker, Muted, Progress, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (reason: unknown) => reason instanceof Error ? reason.message : "Something went wrong";
 const QUEST_EVENTS = ["focus", "task", "habit", "workout", "steps", "sleep"] as const;
 
 /** Points, level, streak, quests and treats (same as the web Rewards page). Pause any time. */

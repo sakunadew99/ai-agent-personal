@@ -1,11 +1,10 @@
 "use client";
 /* Today ring, sleep, water, mindset studio and life board for the web. */
 import { useCallback, useEffect, useState } from "react";
-import { apiRequest as call, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest as call, patchJson, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Card, Hero, Ring } from "./Charts";
+import { duration as hm } from "@/lib/dates";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
-const hm = (m: number) => `${Math.floor(m / 60)}h ${m % 60}m`;
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 function GapFill({ token, onSaved }: { token: string; onSaved?: () => void }) {

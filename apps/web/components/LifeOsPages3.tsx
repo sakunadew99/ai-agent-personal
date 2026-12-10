@@ -2,10 +2,9 @@
 /* Brain gym (free games, BrainGymmer games, body / memory / focus exercise sets with guided routines, YouTube videos and
    scored drills), Watch (YouTube channel feeds) and LinkedIn quick searches. */
 import { useCallback, useEffect, useState } from "react";
-import { apiRequest as call, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest as call, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Card, Hero, Ring, SERIES, WeekDots } from "./Charts";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 const SKILL_COLOR: Record<string, string> = { Memory: "var(--d-amber)", Concentration: "var(--d-blue)", Logic: "var(--d-red)", Speed: "var(--d-green)", Perception: "var(--d-violet)" };
 
 export function BrainGymPage({ token }: { token: string }) {

@@ -1,30 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { KbScroll } from "../keyboard";
+import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { readAsStringAsync } from "expo-file-system/legacy";
 import type { ApiRecord as Row } from "../api";
 import { LineChart, Meter, Ring, StatTile, TileRow } from "../charts";
 import { openInApp } from "../browser";
 import { Badge, Btn, C, Card, Empty, H2, Kicker, Muted, Row as Line } from "../ui";
+import { msg } from "../errors";
+import { Sheet } from "../sheet";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Upload = (path: string, file: { uri: string; name: string; type?: string | null }) => Promise<Row>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const rs = (v: unknown, d = 0) => (v == null ? "—" : `Rs ${Number(v).toLocaleString(undefined, { maximumFractionDigits: d })}`);
 const sg = (v: unknown, suffix = "", d = 2) => (v == null ? "—" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toLocaleString(undefined, { maximumFractionDigits: d })}${suffix}`);
 const col = (v: unknown) => (v == null ? C.muted : Number(v) >= 0 ? C.green : C.red);
 const root = (s: string) => { const [r, c] = String(s).split("."); return c && c[0] !== "N" ? `${r}.${c[0]}` : r; };
-
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return <Modal visible animationType="slide" onRequestClose={onClose}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <View style={{ flexDirection: "row", alignItems: "center", padding: 14, borderBottomColor: C.line, borderBottomWidth: 1 }}>
-        <TouchableOpacity onPress={onClose} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.panel2, alignItems: "center", justifyContent: "center" }}><Text style={{ color: C.text, fontSize: 18 }}>✕</Text></TouchableOpacity>
-        <Text style={{ color: C.text, fontSize: 18, fontWeight: "900", marginLeft: 12 }}>{title}</Text></View>
-      <KbScroll contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">{children}</KbScroll>
-    </View></KeyboardAvoidingView></Modal>;
-}
 
 /** One holding row: value, today, unrealised (Rs and %), after-fee value and break-even price, weight. */
 export function HoldingRow({ h, onPress, onEdit }: { h: Row; onPress: () => void; onEdit?: () => void }) {
@@ -72,7 +62,7 @@ export function ImportPortfolio({ api, upload, onClose, onDone, onError }: { api
     try { const v = await api<Row>("/invest/portfolio/import", "POST", { rows: rows.filter(r => r.avg_price).map(r => ({ symbol: r.symbol, quantity: r.quantity, avg_price: r.avg_price })), replace: true }); onDone(v); }
     catch (e) { onError(msg(e)); } finally { setBusy(false); }
   }
-  return <Sheet title="Import my portfolio" onClose={onClose}>
+  return <Sheet full title="Import my portfolio" onClose={onClose}>
     <Card accent><Kicker>FROM ATRAD (OR ANY BROKER)</Kicker>
       <Muted>In ATrad: Portfolio → Print → Save as PDF. Pick that file here. Sakuna reads symbol, quantity and average price, shows them, and saves only when you confirm.</Muted>
       <Btn title={busy && !rows ? "Reading…" : "📄 Choose PDF / CSV"} busy={busy && !rows} onPress={() => void pick()}/></Card>
@@ -91,7 +81,7 @@ const inp = { width: 82, color: C.text, borderColor: C.line, borderWidth: 1, bor
 
 export function AddHolding({ api, onClose, onDone, onError, picker }: { api: Api; onClose: () => void; onDone: (v: Row) => void; onError: (m: string) => void; picker: (v: string, set: (s: string) => void) => React.ReactNode }) {
   const [sym, setSym] = useState(""); const [qty, setQty] = useState(""); const [avg, setAvg] = useState("");
-  return <Sheet title="Add a share I own" onClose={onClose}>
+  return <Sheet full title="Add a share I own" onClose={onClose}>
     <Card><Kicker>SHARE</Kicker>{picker(sym, setSym)}
       <Line><View style={{ flex: 1, gap: 4 }}><Muted small>Quantity</Muted><TextInput style={[inp, { width: "100%" }]} keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="e.g. 350" placeholderTextColor={C.muted}/></View>
         <View style={{ flex: 1, gap: 4 }}><Muted small>Average cost (Rs)</Muted><TextInput style={[inp, { width: "100%" }]} keyboardType="decimal-pad" value={avg} onChangeText={setAvg} placeholder="e.g. 161.24" placeholderTextColor={C.muted}/></View></Line>
@@ -110,7 +100,7 @@ export function PortfolioReview({ api, onClose, onError }: { api: Api; onClose: 
   const load = (ai = false) => { setBusy(true); api<Row>(`/invest/review${ai ? "?ai=true" : ""}`).then(setR).catch(e => onError(msg(e))).finally(() => setBusy(false)); };
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const m: Row = r?.market || {};
-  return <Sheet title="Portfolio review" onClose={onClose}>
+  return <Sheet full title="Portfolio review" onClose={onClose}>
     {r && !(r.holdings as Row[]).length && <Card accent><Kicker>NO SHARES SAVED YET</Kicker>
       <Muted>Your portfolio is empty, so values show Rs 0. Close this and tap “📄 Import ATrad PDF” (or “＋ Share I own”) on the Invest screen, then run the review again.</Muted></Card>}
     {!r ? <Empty>{busy ? "Reading a year of CSE prices, oil, rupee and news… (first time ~20 s)" : "No data"}</Empty> : <>

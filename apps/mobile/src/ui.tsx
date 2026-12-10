@@ -35,6 +35,12 @@ export const H2 = ({ children }: { children: ReactNode }) => <Text style={u.h2}>
 export const Muted = ({ children, small }: { children: ReactNode; small?: boolean }) => <Text style={small ? u.small : u.muted}>{children}</Text>;
 export const Empty = ({ children }: { children: ReactNode }) => <View style={u.empty}><Text style={[u.muted, { textAlign: "center" }]}>{children}</Text></View>;
 
+/** Shared text-box style for screens that draw their own inputs (computed when drawn, so it follows theme changes). */
+export const inputStyle = () => ({ color: C.text, backgroundColor: C.panel2, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.line, fontSize: 15 }) as const;
+/** Shared pill-chip style: outlined, tinted when on. */
+export const chip = (on: boolean, color: string = C.green) => ({ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1,
+  borderColor: on ? color : C.line, backgroundColor: on ? `${color}26` : "transparent" });
+
 export function Btn({ title, onPress, kind = "primary", disabled, busy, style }: { title: string; onPress: () => void; kind?: "primary" | "outline" | "danger" | "link"; disabled?: boolean; busy?: boolean; style?: StyleProp<ViewStyle> }) {
   const s = kind === "primary" ? [u.btnPrimary, fx.accent(), !(disabled || busy) && fx.glow()] : kind === "outline" ? u.btnOutline : kind === "danger" ? u.btnDanger : u.btnLink;
   const t = kind === "primary" ? u.btnPrimaryText : kind === "danger" ? u.btnDangerText : kind === "link" ? u.btnLinkText : u.btnOutlineText;

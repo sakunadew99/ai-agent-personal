@@ -1,22 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import type { ApiRecord as Row } from "../api";
 import { Bars, Hero, Meter, PALETTE, Ring, Segments, SplitBar, StatTile, TileRow } from "../charts";
 import { DateField, isoDate, TimeField } from "../pickers";
-import { Badge, Btn, C, Card, Empty, Field, H2, Kicker, Muted, Row as Line, Screen, soft } from "../ui";
-import { syncHabitReminders } from "../notify";
+import { Badge, Btn, C, Card, Empty, Field, H2, Kicker, Muted, Row as Line, Screen, soft, chip } from "../ui";
 import { openInApp, type Track } from "../browser";
 import { LinkedInCard } from "./LifeOs3Screens";
 import { SectionNav, splitLabel } from "../SectionNav";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const hhmm = (t?: string | null) => (t ? String(t).slice(0, 5) : "");
 const short = (n: number) => Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : Math.abs(n) >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(Math.round(n));
 const open = (url?: string, title?: string, track?: Track) => openInApp(url, title, track);
-const chip = (on: boolean, color = C.green) => ({ borderColor: on ? color : C.line, borderWidth: 1, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: on ? `${color}33` : "transparent" });
 
 /** Two views of one screen (e.g. "Find jobs | My tracker"). */
 export function Switcher<T extends string>({ options, labels, render, initial }: { options: readonly T[]; labels: Record<T, string>; render: (v: T) => React.ReactNode; initial?: T }) {
@@ -93,7 +90,6 @@ export function InboxScreen({ api, onError, onNotice, top }: Props & { top?: Rea
 // HABITS: edit, delete, icon, reminder time, times per week (used in My life → habits)
 // =====================================================================================================================
 
-const HABIT_ICONS = ["💪", "📚", "🧘", "💧", "🏃", "🥗", "😴", "🇩🇪", "🇬🇧", "✍️", "🙏", "🚭", "📵", "💊", "🎯"];
 
 // =====================================================================================================================
 // PLANNER BOARD (Plan tab → Board): week strip with layers + agenda

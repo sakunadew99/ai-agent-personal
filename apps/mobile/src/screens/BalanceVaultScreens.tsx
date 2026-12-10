@@ -3,9 +3,9 @@ import { Alert, Text, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Chips, Empty, Field, H2, Kicker, Muted, Progress, Row as Line, Screen } from "../ui";
 import { DateField } from "../pickers";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => r instanceof Error ? r.message : "Something went wrong";
 const ICON: Record<string, string> = { work: "💼", money: "💰", health: "💪", learning: "📚", relationships: "🤝", rest: "🌿", home: "🏠" };
 const day = (d?: string | null) => d ? new Date(`${d}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "—";
 

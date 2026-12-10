@@ -1,14 +1,13 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { apiRequest, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest, patchJson, postJson, type JsonRecord as Row, errorText } from "@/lib/api";
 
 const EVENT_LABEL: Record<string, string> = {
   focus: "Focus block (per 25 min)", task: "Finished task (by size)", habit: "Habit done", sleep: "Slept in your window",
   steps: "Steps target reached", workout: "Workout", weekly_review: "Weekly review", quest: "Quest bonus", balance_bonus: "Balance bonus",
 };
 const QUEST_EVENTS = ["focus", "task", "habit", "sleep", "steps", "workout", "weekly_review"];
-const errorText = (reason: unknown) => reason instanceof Error ? reason.message : "Something went wrong";
 
 /** Game and rewards (guide 30): effort and balance earn points; treats are yours. Pause any time. */
 export function RewardsPage({ token }: { token: string }) {

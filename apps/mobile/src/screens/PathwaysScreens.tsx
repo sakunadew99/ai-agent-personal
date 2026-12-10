@@ -3,9 +3,9 @@ import { Alert, Linking, Share, Text, TouchableOpacity, View } from "react-nativ
 import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const lkr = (n: number) => `LKR ${Math.round(n).toLocaleString()}`;
 
 function Pill({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {

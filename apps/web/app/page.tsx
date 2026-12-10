@@ -47,6 +47,7 @@ import { DreamsPage, DrillPage, HealthAdvicePanel, MedicinesPage, ReceiptPage, R
 import { DayPage, GymPage, LanguagesPage, ProgressPage } from "@/components/LifeOsPages4";
 import { NudgeBanner, TodayPlanCard } from "@/components/SmartCards";
 import { HqPage } from "@/components/HqPage";
+import { formatMoney } from "@/lib/format";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 type Row = JsonRecord;
@@ -163,11 +164,7 @@ function repeatLabel(rule: unknown) {
   return rule ? `↻ ${found ? found[0].replaceAll("_", " ") : "repeats"}` : "";
 }
 function toList(data: unknown): Row[] { return Array.isArray(data) ? data as Row[] : []; }
-function money(value: unknown, currency = "USD") {
-  const amount = Number(value || 0);
-  try { return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 2 }).format(amount); }
-  catch { return `${currency} ${amount.toFixed(2)}`; }
-}
+const money = (value: unknown, currency = "USD") => formatMoney(value, currency, 2);
 function niceDate(value: unknown) {
   if (!value) return "Not scheduled";
   const date = new Date(String(value));

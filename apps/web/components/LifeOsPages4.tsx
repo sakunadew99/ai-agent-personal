@@ -2,12 +2,11 @@
 /* Gym, Day tracker (hour by hour + report), Languages (today's German/English plan + daily cards) and Progress
    (courses + LeetCode/HackerRank/GitHub/Codeforces). */
 import { useCallback, useEffect, useState } from "react";
-import { apiRequest as call, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest as call, patchJson, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Bars, Card, Donut, Hero, LineChart, Meter, Ring, SERIES, Stat } from "./Charts";
 import { WeekInsightsCard } from "./SmartCards";
+import { isoDay as iso } from "@/lib/dates";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const putJson = (body: unknown): RequestInit => ({ method: "PUT", body: JSON.stringify(body) });
 
 function useNote() {

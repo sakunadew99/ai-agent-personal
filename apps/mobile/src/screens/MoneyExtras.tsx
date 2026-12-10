@@ -10,11 +10,12 @@ import type { ApiRecord as Row } from "../api";
 import { Bars, SplitBar } from "../charts";
 import { Btn, C, Card, Field, Kicker, Muted } from "../ui";
 import { SPEND_CATS } from "./MoneyPad";
+import { msg } from "../errors";
+import { formatMoney } from "../format";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void; onChanged?: () => void };
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const fmt = (n: unknown, cur = "LKR") => `${cur} ${Math.round(Number(n || 0)).toLocaleString()}`;
+const fmt = (n: unknown, cur = "LKR") => formatMoney(n, cur);
 const icon = (c: string) => SPEND_CATS.find(x => x[0] === c)?.[1] || "📦";
 
 // ------------------------------------------------------------------ weekly money coach

@@ -5,10 +5,10 @@ import type { ApiRecord as Row } from "../api";
 import { Bars, Hero, Ring } from "../charts";
 import { Shield } from "../shield";
 import { Btn, C, Card, Empty, Kicker, Muted, Screen } from "../ui";
+import { msg } from "../errors";
+import { isoDay as iso } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const SENT_KEY = "sakuna.sleepSent";
 
 /** Send last night's (and the night before's) phone-based sleep estimate. Safe to call often: same night = update. */

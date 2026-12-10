@@ -3,9 +3,9 @@ import React, { useEffect, useState } from "react";
 import { Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Btn, C, Card, Chips, Kicker, Muted } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 
 /** Under a saved journal page: suggested tasks, habits, routines and screens. Nothing is added until you tap ＋. */
 export function JournalSuggestions({ api, day, firstProblem, onOpen, onNotice, onError }: { api: Api; day: string; firstProblem?: string;

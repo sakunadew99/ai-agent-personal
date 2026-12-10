@@ -4,9 +4,9 @@ import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
 import { Bars, Hero, Ring } from "../charts";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen, soft } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const NOTE_BG: Record<string, string> = { default: C.panel2, green: C.greenSoft, blue: soft(C.blue), amber: soft(C.amber), red: soft(C.red), violet: soft("#b48cff"), pink: soft("#ff9ecf"), teal: soft("#4fd1c5") };
 const NOTE_DOT: Record<string, string> = { default: C.muted, green: C.green, blue: C.blue, amber: C.amber, red: C.red, violet: "#b48cff", pink: "#ff9ecf", teal: "#4fd1c5" };
 

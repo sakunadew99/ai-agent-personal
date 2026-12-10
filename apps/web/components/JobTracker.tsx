@@ -1,13 +1,12 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { apiRequest, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest, patchJson, postJson, type JsonRecord as Row, errorText } from "@/lib/api";
 import { appendSpeech, VoiceButton } from "./VoiceButton";
 
 export const JOB_STAGES = ["draft", "applied", "interview", "offer", "accepted", "rejected", "withdrawn"] as const;
 const STAGE_LABEL: Record<string, string> = { draft: "Saved", applied: "Applied", interview: "Interview", offer: "Offer", accepted: "Accepted", rejected: "Rejected", withdrawn: "Withdrawn" };
 const BOARD = ["draft", "applied", "interview", "offer"];
-const errorText = (reason: unknown) => reason instanceof Error ? reason.message : "Something went wrong";
 
 /** Job pipeline (Phase 4). Tracking only: Sakuna never applies, sends or scrapes anything. */
 export function JobTracker({ token }: { token: string }) {

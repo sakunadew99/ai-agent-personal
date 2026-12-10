@@ -3,6 +3,7 @@ import { Alert, Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Chips, Empty, Field, H2, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { DateField } from "../pickers";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
@@ -13,7 +14,6 @@ const GRADES = [
   { grade: "again", label: "Again", color: C.red }, { grade: "hard", label: "Hard", color: C.amber },
   { grade: "good", label: "Good", color: C.green }, { grade: "easy", label: "Easy", color: C.blue },
 ] as const;
-const msg = (reason: unknown) => reason instanceof Error ? reason.message : "Something went wrong";
 
 /** Flashcards (spaced repetition) and the mistake notebook, same data as the web Learning page. */
 export function LearningScreen({ api, onError, onNotice }: Props) {

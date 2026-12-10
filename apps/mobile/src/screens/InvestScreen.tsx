@@ -2,18 +2,18 @@ import * as DocumentPicker from "expo-document-picker";
 import { InvestInsights } from "./InvestInsights";
 import { EditHolding } from "./EditKit";
 import React, { useCallback, useEffect, useState } from "react";
-import { KeyboardAvoidingView, Linking, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { KbScroll } from "../keyboard";
+import { Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 import { peek, type ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Empty, H2, Kicker, Muted, Progress, Row as Line, Screen } from "../ui";
 import { DateField } from "../pickers";
 import { AddHolding, HoldingRow, ImportPortfolio, PortfolioReview } from "./InvestPlus";
+import { msg } from "../errors";
+import { Sheet } from "../sheet";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Upload = (path: string, file: { uri: string; name: string; type?: string | null }) => Promise<Row>;
 type Props = { api: Api; upload: Upload; onError: (m: string) => void; onNotice: (m: string) => void };
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const lkr = (v: unknown) => (v == null ? "—" : `Rs ${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
 const signed = (v: unknown, suffix = "") => (v == null ? "—" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })}${suffix}`);
 const tone = (v: unknown) => (v == null ? C.muted : Number(v) >= 0 ? C.green : C.red);
@@ -142,18 +142,9 @@ export function InvestScreen({ api, upload, onError, onNotice }: Props) {
   </Screen>;
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return <Modal visible animationType="slide" onRequestClose={onClose}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-    <View style={s.modal}>
-      <View style={s.modalTop}><TouchableOpacity style={s.close} onPress={onClose}><Text style={s.closeText}>✕</Text></TouchableOpacity><Text style={s.modalTitle}>{title}</Text><View style={{ width: 40 }}/></View>
-      <KbScroll contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">{children}</KbScroll>
-    </View>
-  </KeyboardAvoidingView></Modal>;
-}
-
 function TradeModal({ api, onClose, onSaved, onError }: { api: Api; onClose: () => void; onSaved: (v: Row) => void; onError: (m: string) => void }) {
   const [t, setT] = useState({ symbol: "", side: "buy", quantity: "", price: "", fees: "", trade_date: today() });
-  return <Sheet title="Record a trade" onClose={onClose}>
+  return <Sheet full title="Record a trade" onClose={onClose}>
     <View style={s.pills}>{(["buy", "sell", "dividend"] as const).map(x => <TouchableOpacity key={x} style={[s.pill, t.side === x && s.pillOn]} onPress={() => setT({ ...t, side: x })}>
       <Text style={[s.pillText, t.side === x && { color: C.green }]}>{x}</Text></TouchableOpacity>)}</View>
     <SymbolPicker api={api} value={t.symbol} onChange={symbol => setT({ ...t, symbol })}/>
@@ -169,7 +160,7 @@ function TradeModal({ api, onClose, onSaved, onError }: { api: Api; onClose: () 
 
 function PasteModal({ api, onClose, onSaved, onError }: { api: Api; onClose: () => void; onSaved: (text: string) => void; onError: (m: string) => void }) {
   const [text, setText] = useState("");
-  return <Sheet title="Paste from Excel" onClose={onClose}>
+  return <Sheet full title="Paste from Excel" onClose={onClose}>
     <Muted>Copy the rows (with the header row) in Excel or Google Sheets and paste them here. Prices need Symbol + Close/Price/LTP; trades need Date, Symbol, Buy/Sell, Qty, Price.</Muted>
     <TextInput style={[s.input, { minHeight: 200, textAlignVertical: "top" }]} multiline value={text} onChangeText={setText} placeholder={"Symbol\tLTP\nJKH\t21.50"} placeholderTextColor={C.muted}/>
     <Btn title="Import" disabled={text.trim().length < 5} onPress={() => void api<Row>("/invest/import-text", "POST", { text })
@@ -192,7 +183,7 @@ function SymbolSheet({ api, symbol, watch, holding, onClose, onError, onNotice }
   };
   const field = (k: string, label: string) => <View style={{ flex: 1, gap: 4 }}><Text style={s.label}>{label}</Text>
     <TextInput style={s.input} value={rules[k]} onChangeText={x => setRules({ ...rules, [k]: x })} keyboardType={k === "sector" ? "default" : "decimal-pad"} placeholderTextColor={C.muted} placeholder="—"/></View>;
-  return <Sheet title={root(symbol)} onClose={onClose}>
+  return <Sheet full title={root(symbol)} onClose={onClose}>
     {holding && <Card><Kicker>YOUR HOLDING</Kicker><H2>{`${Number(holding.quantity).toLocaleString()} shares · ${lkr(holding.value)}`}</H2>
       <Muted small>{`Avg cost ${holding.avg_cost} · unrealised ${signed(holding.unrealised)} (${signed(holding.unrealised_pct, "%")}) · dividends ${lkr(holding.dividends)}`}</Muted></Card>}
     {hist.length > 1 && <Card><Kicker>{`PRICE · LAST ${hist.length} DAYS`}</Kicker>

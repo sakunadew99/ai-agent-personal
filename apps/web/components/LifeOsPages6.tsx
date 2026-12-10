@@ -1,10 +1,10 @@
 "use client";
 /* Web versions of the newest phone features: Speaking coach, My schedule (detected times), and the what-if share calculator. */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiRequest as call, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest as call, patchJson, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Bars, Card, Hero, Ring, Stat } from "./Charts";
+import { hhmm as hm, DAYS } from "@/lib/dates";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 const API_ORIGIN = process.env.NEXT_PUBLIC_API_URL || "";
 const tone = (s: number) => (s >= 75 ? "var(--d-green)" : s >= 50 ? "var(--d-amber)" : "var(--d-red)");
 
@@ -112,8 +112,6 @@ export function SpeakingPage({ token }: { token: string }) {
 }
 
 /* ---------------------------------------------------------------- My schedule */
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const hm = (v: unknown) => (v ? String(v).slice(0, 5) : "");
 
 function DayPick({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
   return <div className="d-chips">{DAYS.map((d, i) => <button key={d} className={`d-chip ${value.includes(i + 1) ? "on" : ""}`} onClick={() => onChange(value.includes(i + 1) ? value.filter(x => x !== i + 1) : [...value, i + 1].sort())}>{d}</button>)}</div>;

@@ -4,9 +4,9 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { peek, type ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Empty, H2, Kicker, Muted, Progress, Row as Line, Screen } from "../ui";
 import { Bars, Hero, Meter, PALETTE, Ring, StatTile, TileRow } from "../charts";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const EVIDENCE: Record<string, "green" | "amber" | "muted"> = { strong: "green", some: "amber", early: "muted" };
 const short = (day: string) => day.slice(0, 3);
 

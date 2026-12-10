@@ -2,17 +2,15 @@
 /* Web versions of the phone-only Life OS screens: My day (routines + food diary), Journal, Exam coach, AI team,
    Invest (CSE), News digest and About you. Same API as the phone; nothing here acts on its own. */
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { apiRequest as call, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest as call, patchJson, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Bars, Card, Donut, Hero, LineChart, Meter, Ring, SERIES, Stat, WeekDots } from "./Charts";
 import { HoldingsTable, PortfolioInsights, PortfolioTools } from "./LifeOsPages5";
 import { WhatIfCard } from "./LifeOsPages6";
+import { isoDay as iso, DAY_2 as DAYS } from "@/lib/dates";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 const hhmm = (t?: string | null) => (t ? String(t).slice(0, 5) : "");
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const shiftDay = (day: string, n: number) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return iso(d); };
 const pretty = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
-const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const putJson = (body: unknown): RequestInit => ({ method: "PUT", body: JSON.stringify(body) });
 
 /** Shared notice/error line for a page. */

@@ -5,10 +5,11 @@ import type { ApiRecord as Row } from "../api";
 import { openInApp, type Track } from "../browser";
 import { Hero, PALETTE, Ring, Segments, WeekDots } from "../charts";
 import { Badge, Btn, C, Card, Empty, Field, H2, Kicker, Muted, Row as Line, Screen, soft } from "../ui";
+import { msg } from "../errors";
+import { mmss as clock } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const open = (url?: string, title?: string, track?: Track) => openInApp(url, title, track);
 const SKILL_COLOR: Record<string, string> = { Memory: C.amber, Concentration: C.blue, Logic: C.red, Speed: C.green, Perception: "#b48cff" };
 
@@ -57,7 +58,6 @@ export function BrainGymScreen({ api, onError, onNotice }: Props) {
   </Screen>;
 }
 
-const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
 
 const BEST = "sakuna.brainBest.";
 const getBest = async (k: string) => { const x = await SecureStore.getItemAsync(BEST + k).catch(() => null); return x ? Number(x) : null; };

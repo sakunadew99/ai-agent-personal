@@ -1,10 +1,9 @@
 "use client";
 /* Role-play coach (soft-skills academy) and the next vision pages for the web. */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiRequest as call, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest as call, patchJson, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Card, Hero, Ring } from "./Charts";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 const tone = (s: number) => (s >= 75 ? "var(--d-green)" : s >= 50 ? "var(--d-amber)" : "var(--d-red)");
 
 export function RolePlayPage({ token }: { token: string }) {

@@ -5,13 +5,13 @@ import { WebView as RNWebView } from "react-native-webview";
 import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
 import { C } from "../ui";
+import { msg } from "../errors";
 
 // Same typing workaround as browser.tsx (react-native-webview 14 props collapse to `never` with RN 0.88 types).
 const WebView = RNWebView as unknown as React.ComponentType<{ source: { uri: string } | { html: string; baseUrl?: string }; style?: object;
   onMessage?: (e: { nativeEvent: { data: string } }) => void; [key: string]: unknown }>;
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const CH_KEY = "sakuna.watchChannels";
 const TINT: Record<string, string> = { technology: "#4fd1c5", educational: C.blue, motivational: C.amber, psychology: "#b48cff" };
 const LABEL: Record<string, string> = { technology: "💻 Technology", educational: "📚 Educational", motivational: "🔥 Motivation", psychology: "🧠 Psychology" };

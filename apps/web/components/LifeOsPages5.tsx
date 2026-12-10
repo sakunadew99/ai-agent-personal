@@ -1,10 +1,9 @@
 "use client";
 /* CSE portfolio tools (ATrad import, add a share you own, daily review) and your video library (Drive / YouTube). */
 import { useCallback, useEffect, useState } from "react";
-import { apiRequest as call, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest as call, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Card, Hero, LineChart, Ring, Stat } from "./Charts";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 const rs = (v: unknown) => (v == null ? "—" : `Rs ${Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 })}`);
 const sg = (v: unknown, s = "") => (v == null ? "—" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })}${s}`);
 const col = (v: unknown) => (v == null ? "var(--d-muted)" : Number(v) >= 0 ? "var(--d-green)" : "var(--d-red)");

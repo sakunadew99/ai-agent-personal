@@ -7,11 +7,10 @@ import { GapCards } from "./SleepDayScreens";
 import { MicButton } from "../voice";
 import { askAssistant } from "./ChatScreen";
 import { HowToSheet } from "./HowToSheet";
+import { msg } from "../errors";
+import { isoDay as iso, duration as hm } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const hm = (m: number) => `${Math.floor(m / 60)}h ${m % 60}m`;
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const NAME: Record<string, string> = { sleep: "Sleep", work: "Work", deep_work: "Deep work", meeting: "Meetings", study: "Study", exercise: "Exercise", commute: "Travel",
   chores: "Chores", family: "Family", social: "Friends", rest: "Rest", entertainment: "Fun", wasted: "Time waste", other: "Other", focus: "Focus", unknown: "Not logged" };
 

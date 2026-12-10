@@ -9,14 +9,12 @@ import { GuidedPlay } from "./GuidedPlay";
 import { TemplatePicker } from "./CoachCards";
 import { DateField, TimeField } from "../pickers";
 import { Badge, Btn, C, Card, Chips, Empty, H2, Kicker, Muted, Progress, Row as Line, soft } from "../ui";
+import { msg } from "../errors";
+import { isoDay as iso, hhmm, DAY_SHORT } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const hhmm = (t?: string | null) => (t ? String(t).slice(0, 5) : "");
 const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`);
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const shift = (day: string, n: number) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return iso(d); };
 const pretty = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: "long", day: "numeric", month: "short" });
 const minutesOf = (t?: string | null) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : null);

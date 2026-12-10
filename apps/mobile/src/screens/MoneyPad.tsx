@@ -11,10 +11,11 @@ import { DateField, isoDate } from "../pickers";
 import { Bars, SplitBar } from "../charts";
 import { budgetCheck } from "../notify";
 import { Btn, C, Card, Field, Kicker, Muted } from "../ui";
+import { msg } from "../errors";
+import { formatMoney } from "../format";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const fmt = (n: number | null | undefined, cur = "LKR") => n == null || !isFinite(Number(n)) ? "—" : `${cur} ${Math.round(Number(n)).toLocaleString()}`;
+const fmt = (n: number | null | undefined, cur = "LKR") => formatMoney(n, cur);
 
 export const SPEND_CATS: [string, string, string][] = [["food", "🍛", "Food"], ["transport", "🚌", "Transport"], ["housing", "🏠", "Boarding"], ["shopping", "🛍️", "Shopping"],
   ["health", "💊", "Health"], ["education", "🎓", "Learning"], ["subscriptions", "🔁", "Bills & subs"], ["business", "💼", "Business"], ["savings", "🐷", "Savings"], ["other", "📦", "Other"]];

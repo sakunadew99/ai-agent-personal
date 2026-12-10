@@ -3,11 +3,10 @@ import { Alert, Linking, Text, TextInput, TouchableOpacity, View } from "react-n
 import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
 import { Hero, Ring } from "../charts";
-import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen, chip } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const chip = (on: boolean, col = C.green) => ({ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: on ? col : C.line, backgroundColor: on ? `${col}22` : "transparent" });
 const STATUS_COL: Record<string, string> = { idea: C.muted, scripted: C.blue, recorded: C.amber, published: C.green };
 const NEXT: Record<string, string> = { idea: "scripted", scripted: "recorded", recorded: "published" };
 const PLAT_ICON: Record<string, string> = { short: "📱", linkedin: "💼", youtube: "▶️", carousel: "🗂" };

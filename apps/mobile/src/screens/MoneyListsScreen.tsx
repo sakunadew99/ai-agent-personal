@@ -4,12 +4,13 @@ import type { ApiRecord as Row } from "../api";
 import { DateField } from "../pickers";
 import { Hero, Meter, PALETTE, Ring, Segments, SplitBar, StatTile, TileRow } from "../charts";
 import { Badge, Btn, C, Card, Chips, Empty, Field, H2, Kicker, Muted, Progress, Row as Line, Screen, soft } from "../ui";
+import { msg } from "../errors";
+import { formatMoney } from "../format";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
 const TABS = ["balance", "wishes", "buy"] as const;
-const msg = (reason: unknown) => reason instanceof Error ? reason.message : "Something went wrong";
-const fmt = (value: unknown, cur?: string) => value === null || value === undefined ? "—" : `${cur ? `${cur} ` : ""}${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+const fmt = (value: unknown, cur?: string) => formatMoney(value, cur, 2);
 const clean = (v: string) => v.replace(/,/g, "").trim();
 
 /** Balances, envelopes, wish list (cooling-off) and buy list. Manual only: never pays or transfers. */

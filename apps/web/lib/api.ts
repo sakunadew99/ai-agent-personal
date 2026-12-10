@@ -81,3 +81,6 @@ export async function apiRequest<T = JsonRecord>(path: string, token: string, in
 
 export const postJson = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 export const patchJson = (body: unknown): RequestInit => ({ method: "PATCH", body: JSON.stringify(body) });
+
+/** The text to show for a failed action (one copy for every page). */
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");

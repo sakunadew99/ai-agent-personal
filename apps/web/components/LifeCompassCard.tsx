@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, postJson, type JsonRecord as Row } from "@/lib/api";
+import { duration as hm } from "@/lib/dates";
 
 const STATUS: Record<string, string> = { done: "target met", on_track: "on track", behind: "behind", no_data: "not tracked" };
 // API screen names -> pages that exist on the web (Exam coach is phone-only for now).
 const PAGE: Record<string, string> = { Plan: "Planner", Focus: "Focus", Money: "Finance", Life: "My life" };
-const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 
 /** Home: the seven life areas this week (from every feature), today in numbers, and the next best actions. */
 export function LifeCompassCard({ token, onNavigate }: { token: string; onNavigate: (page: string) => void }) {

@@ -5,9 +5,9 @@ import { Hero, LineChart, Ring, Segments } from "../charts";
 import { SectionNav } from "../SectionNav";
 import { DebtTab, IncomeTab, MoneyPlan } from "./MoneyPlanScreens";
 import { Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const usd = (n: number) => `$${Math.round(n).toLocaleString()}`;
 const short = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}k` : `$${Math.round(n)}`);
 const SC_COLOR: Record<string, string> = { conservative: C.blue, realistic: C.green, ambitious: C.amber };

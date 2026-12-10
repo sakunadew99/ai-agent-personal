@@ -4,9 +4,9 @@ import * as SecureStore from "expo-secure-store";
 import type { ApiRecord as Row } from "../api";
 import { Hero, Segments, SplitBar, StatTile, TileRow } from "../charts";
 import { Badge, Btn, C, Card, Field, H2, Kicker, Muted, Row as Line } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => r instanceof Error ? r.message : "Something went wrong";
 const day = (d?: string | null) => d ? new Date(`${d}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short", year: "2-digit" }) : "—";
 const FIELD_IDEAS = ["Data Science", "Computer Science", "Artificial Intelligence", "Software Engineering", "Business Analytics", "Information Systems", "Cyber Security", "Mechatronics", "Renewable Energy", "MBA"];
 const FIELDS_KEY = "sakuna.studyFields";

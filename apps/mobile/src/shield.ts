@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo-modules-core";
+import { DAY_SHORT } from "./dates";
 
 /** Typed wrapper around the native Sakuna Shield module (Android only; null elsewhere, e.g. Expo Go). */
 export type StrictMethod = "timer" | "schedule" | "charger" | "partner";
@@ -103,11 +104,7 @@ export function defaultMark(category: AppCategory): Mark {
   return "neutral";
 }
 
-export const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-export function hm(minutes: number) {
-  const m = Math.round(minutes);
-  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
-}
+export { DAY_SHORT, duration as hm } from "./dates";
 export function clockMin(min: number) {
   const h = Math.floor(min / 60) % 24, m = min % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;

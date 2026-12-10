@@ -20,3 +20,6 @@ export async function errorReport(): Promise<string> {
   return head + (list.length ? list.map(e => `\n[${e.at}] ${e.where}: ${e.message}`).join("") : "\nNo errors recorded. 🎉");
 }
 
+
+/** The text to show for a failed action (one copy for every screen). */
+export const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");

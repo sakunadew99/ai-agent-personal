@@ -4,11 +4,10 @@ import { StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import { peek, type ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { TimeField } from "../pickers";
+import { msg } from "../errors";
+import { hhmm, DAY_2 as DAY_SHORT } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const hhmm = (t?: string | null) => (t ? String(t).slice(0, 5) : "");
-const DAY_SHORT = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
 /** Home card: today's notes from the AI team. Actions are the note's own (open a screen, add a task, move leftovers). */
 export function TeamTodayCard({ api, onError, onNotice, onOpen }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void; onOpen: (target: string) => void }) {

@@ -6,15 +6,14 @@ import { openInApp } from "../browser";
 import { Bars, Hero, LineChart, Meter, PALETTE, Ring, Segments, SplitBar, StatTile, TileRow } from "../charts";
 import { scheduleHourlyCheckins, scheduleSmartCheckins } from "../notify";
 import { Shield, defaultMark, type BlockList, type Mark } from "../shield";
-import { Badge, Btn, C, Card, Empty, Field, H2, IconBubble, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { Badge, Btn, C, Card, Empty, Field, H2, IconBubble, Kicker, Muted, Row as Line, Screen, chip } from "../ui";
 import { WeekInsightsCard } from "./SmartCards";
 import { GapCards } from "./SleepDayScreens";
+import { msg } from "../errors";
+import { isoDay as iso } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const chip = (on: boolean, color = C.green) => ({ borderColor: on ? color : C.line, borderWidth: 1, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: on ? `${color}33` : "transparent" });
 
 // =====================================================================================================================
 // GYM

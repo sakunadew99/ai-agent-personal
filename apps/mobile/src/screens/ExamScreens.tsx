@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { KbScroll } from "../keyboard";
+import { StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 import { peek, type ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Empty, H2, Kicker, Muted, Progress, Row as Line, Screen } from "../ui";
 import { appendSpeech, MicButton } from "../voice";
 import { DateField, TimeField } from "../pickers";
+import { msg } from "../errors";
+import { DAY_2 as DAY_SHORT } from "../dates";
+import { Sheet } from "../sheet";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
-const DAY_SHORT = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const STATUS: Record<string, { tone: "green" | "amber" | "red" | "muted"; label: string }> = {
   on_track: { tone: "green", label: "on track" }, met: { tone: "green", label: "target met" }, behind: { tone: "red", label: "behind" },
   no_data: { tone: "muted", label: "no scores yet" }, past: { tone: "muted", label: "exam passed" },
@@ -103,15 +103,6 @@ export function ExamScreen({ api, onError, onNotice }: Props) {
   </Screen>;
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return <Modal visible animationType="slide" onRequestClose={onClose}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-    <View style={s.modal}>
-      <View style={s.modalTop}><TouchableOpacity style={s.close} onPress={onClose}><Text style={s.closeText}>✕</Text></TouchableOpacity><Text style={s.modalTitle}>{title}</Text><View style={{ width: 40 }}/></View>
-      <KbScroll contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">{children}</KbScroll>
-    </View>
-  </KeyboardAvoidingView></Modal>;
-}
-
 function Pills<T extends string>({ options, value, onChange, labels }: { options: T[]; value: T; onChange: (v: T) => void; labels?: Record<string, string> }) {
   return <View style={s.pills}>{options.map(o => <TouchableOpacity key={o} style={[s.pill, value === o && s.pillOn]} onPress={() => onChange(o)}>
     <Text style={[s.pillText, value === o && s.pillTextOn]}>{labels?.[o] ?? o}</Text></TouchableOpacity>)}</View>;
@@ -123,7 +114,7 @@ function ScoreModal({ p, api, onClose, onSaved, onError }: { p: Row; api: Api; o
   const [score, setScore] = useState("");
   const [source, setSource] = useState<"mock" | "practice" | "real">("mock");
   const labels = Object.fromEntries((p.skills as Row[]).map(x => [x.skill, `${x.icon} ${x.label}`]));
-  return <Sheet title="Add a score" onClose={onClose}>
+  return <Sheet full title="Add a score" onClose={onClose}>
     <Pills options={skills} value={skill} onChange={setSkill} labels={labels}/>
     <TextInput style={s.input} value={score} onChangeText={setScore} keyboardType="decimal-pad" placeholder={p.exam === "ielts" ? "Band, e.g. 6.5" : "Points 0-100, e.g. 72"} placeholderTextColor={C.muted}/>
     <Pills options={["mock", "practice", "real"]} value={source} onChange={setSource} labels={{ mock: "Mock test", practice: "Practice", real: "Real exam" }}/>
@@ -139,7 +130,7 @@ function SettingsModal({ p, api, onClose, onSaved, onError }: { p: Row; api: Api
   const shiftTime = (m: number) => { const [h, mi] = String(d.study_time).split(":").map(Number); const t = ((h * 60 + mi + m) % 1440 + 1440) % 1440; setD({ ...d, study_time: `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}` }); };
   const save = () => api<Row>(`/exams/${p.id}`, "PATCH", { ...d, target_score: Number(d.target_score), exam_date: d.exam_date !== p.exam_date ? d.exam_date : undefined })
     .then(onSaved).catch(e => onError(msg(e)));
-  return <Sheet title={`${p.name} plan`} onClose={onClose}>
+  return <Sheet full title={`${p.name} plan`} onClose={onClose}>
     <Text style={s.label}>{p.exam === "ielts" ? "Test type" : "Level"}</Text>
     <Pills options={p.variants as string[]} value={d.variant} onChange={v => setD({ ...d, variant: v })}/>
     <Text style={s.label}>{p.exam === "ielts" ? "Target band" : "Target points per module (60 = pass)"}</Text>
@@ -178,7 +169,7 @@ function PracticeModal({ p, mode, api, onClose, onError }: { p: Row; mode: "writ
     catch (e) { onError(msg(e)); } finally { setBusy(false); }
   }
   const words = answer.trim() ? answer.trim().split(/\s+/).length : 0;
-  return <Sheet title={mode === "writing" ? "✍️ Writing practice" : "🗣 Speaking practice"} onClose={onClose}>
+  return <Sheet full title={mode === "writing" ? "✍️ Writing practice" : "🗣 Speaking practice"} onClose={onClose}>
     <Card><Line><Kicker>{`TASK ${i + 1}/${prompts.length}`}</Kicker><View style={{ flex: 1 }}/><Btn kind="link" title="Next topic ›" onPress={() => { setI((i + 1) % prompts.length); setResult(null); setAnswer(""); setSeconds(0); }}/></Line>
       <Text style={s.prompt}>{prompts[i]}</Text></Card>
     {mode === "writing" && p.exam === "ielts" && <Pills options={["task1", "task2"]} value={task} onChange={setTask} labels={{ task1: "Task 1 (150+)", task2: "Task 2 (250+)" }}/>}

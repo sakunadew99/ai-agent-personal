@@ -3,12 +3,13 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiRequest, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
 import { GermanyFinder } from "./Dashboards";
+import { dayLabel as day } from "@/lib/dates";
+import { formatMoney } from "@/lib/format";
 
 const STAGES = ["explore", "shortlist", "requirements", "prepare", "apply", "offer", "visa", "move", "dropped"];
 const COST_ITEMS = ["application_fee", "test_fee", "translation", "travel", "visa_fee", "deposit", "first_month", "tuition", "living", "insurance", "other"];
 const err = (r: unknown) => r instanceof Error ? r.message : "Something went wrong";
-const money = (v: unknown, c?: string) => v === null || v === undefined ? "—" : `${c ? `${c} ` : ""}${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
-const day = (d?: string | null) => d ? new Date(`${d}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "—";
+const money = (v: unknown, c?: string) => formatMoney(v, c, 2);
 
 /** Study-abroad planner (guide 39). Organises; never submits, pays or contacts anyone. */
 export function StudyPage({ token }: { token: string }) {

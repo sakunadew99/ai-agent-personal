@@ -1,12 +1,11 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { apiRequest, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest, patchJson, postJson, type JsonRecord as Row, errorText } from "@/lib/api";
 import { appendSpeech, VoiceButton } from "./VoiceButton";
 
 type Tab = "Balance" | "Wish list" | "Buy list";
 const EXPENSE_CATS = ["food", "transport", "housing", "subscriptions", "shopping", "health", "education", "business", "savings", "other"];
-const errorText = (reason: unknown) => reason instanceof Error ? reason.message : "Something went wrong";
 const fmt = (value: unknown, cur?: string) => value === null || value === undefined ? "—"
   : `${cur ? `${cur} ` : ""}${Number(value).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 

@@ -4,9 +4,9 @@ import { Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Segments } from "../charts";
 import { C, Card, Empty, Kicker, Muted, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 
 /** "Say it" drill: read a sentence aloud; the phone's recogniser hears you and each word turns green or red. */
 export function DrillScreen({ api, onError }: { api: Api; onError: (m: string) => void }) {

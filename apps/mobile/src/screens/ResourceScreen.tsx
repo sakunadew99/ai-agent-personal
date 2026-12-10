@@ -4,9 +4,9 @@ import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
 import { Hero } from "../charts";
 import { Btn, C, Card, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const ICON: Record<string, string> = { "Best beginner video": "▶️", "Best practical tutorial": "🛠", "Best educational post": "📰", "Best free resource": "🎁", "More to explore": "🧭" };
 const SUGGEST = ["Python for data science", "German A1 grammar", "Swimming for adults", "Public speaking", "Stock market investing", "Guitar chords", "Kegel exercises", "RAG with LLMs"];
 

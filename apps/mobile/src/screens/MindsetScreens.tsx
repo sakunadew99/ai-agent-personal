@@ -6,9 +6,9 @@ import { openInApp } from "../browser";
 import { Bars } from "../charts";
 import { scheduleWaterReminders } from "../notify";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen, soft } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const WATER = "#4fc3f7";
 const GRAD: Record<string, string> = { confidence: "#ff8a65", discipline: "#7c4dff", health: "#43a047", money: "#fbc02d", calm: "#26a69a", study: "#42a5f5", custom: "#ec407a" };
 

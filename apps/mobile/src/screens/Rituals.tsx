@@ -1,25 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
-import { Btn, C, Kicker, Muted, soft } from "../ui";
+import { Btn, C, Kicker, Muted, soft, inputStyle } from "../ui";
 import { Trainer, type TrainerResult } from "./Trainer";
+import { msg } from "../errors";
+import { Sheet } from "../sheet";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const FACES = ["😫", "😕", "😐", "🙂", "😄"];
 const ENERGY = ["🪫", "😴", "⚡", "⚡⚡", "🚀"];
-const input = { color: C.text, backgroundColor: C.panel2, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.line, fontSize: 15 } as const;
-
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return <Modal visible animationType="slide" transparent onRequestClose={onClose}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-    <View style={{ flex: 1, backgroundColor: "#000a", justifyContent: "flex-end" }}>
-      <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: "94%", borderTopWidth: 1, borderColor: C.line }}>
-        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingVertical: 14 }}>
-          <Text style={{ color: C.text, fontSize: 21, fontWeight: "900", flex: 1 }}>{title}</Text>
-          <TouchableOpacity onPress={onClose}><Text style={{ color: C.muted, fontSize: 22 }}>✕</Text></TouchableOpacity></View>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 12, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-      </View></View></KeyboardAvoidingView></Modal>;
-}
 
 function Scale({ value, onChange, icons, color }: { value: number; onChange: (n: number) => void; icons: string[]; color: string }) {
   return <View style={{ flexDirection: "row", gap: 8 }}>{icons.map((ic, i) => <TouchableOpacity key={i} onPress={() => onChange(i + 1)}
@@ -40,7 +29,7 @@ function Morning({ api, onClose, onDone, onError }: { api: Api; onClose: () => v
       <Kicker>ENERGY</Kicker><Scale value={energy} onChange={setEnergy} icons={ENERGY} color={C.amber}/>
       <Kicker>MOOD</Kicker><Scale value={mood} onChange={setMood} icons={FACES} color={C.green}/>
       <Kicker>ONE FOCUS FOR TODAY</Kicker>
-      <TextInput style={input} value={focus} onChangeText={setFocus} placeholder="The one thing that makes today a win" placeholderTextColor={C.muted}/>
+      <TextInput style={inputStyle()} value={focus} onChangeText={setFocus} placeholder="The one thing that makes today a win" placeholderTextColor={C.muted}/>
       {(d.tasks as Row[]).length > 1 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{(d.tasks as Row[]).map(t => <TouchableOpacity key={t.id} onPress={() => setFocus(t.title)}
         style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: focus === t.title ? C.green : C.line }}><Text style={{ color: focus === t.title ? C.green : C.muted }}>{t.title}</Text></TouchableOpacity>)}</View>}
       <Btn title="✓ Start my day" onPress={save}/>
@@ -66,11 +55,11 @@ function Evening({ api, onClose, onDone, onError }: { api: Api; onClose: () => v
       {!!d.morning_focus && <Text style={{ color: C.amber, fontWeight: "700" }}>{`This morning's focus: ${d.morning_focus}`}</Text>}
       <Kicker>HOW WAS TODAY?</Kicker><Scale value={mood} onChange={setMood} icons={FACES} color={C.green}/>
       <Kicker>TWO WINS (EVEN SMALL)</Kicker>
-      {wins.map((w, i) => <TextInput key={i} style={input} value={w} onChangeText={t => setWins(x => x.map((y, j) => j === i ? t : y))} placeholder={i ? "Another win" : "e.g. Finished the report draft"} placeholderTextColor={C.muted}/>)}
+      {wins.map((w, i) => <TextInput key={i} style={inputStyle()} value={w} onChangeText={t => setWins(x => x.map((y, j) => j === i ? t : y))} placeholder={i ? "Another win" : "e.g. Finished the report draft"} placeholderTextColor={C.muted}/>)}
       <Kicker>ONE LESSON</Kicker>
-      <TextInput style={input} value={lesson} onChangeText={setLesson} placeholder="What would you do differently?" placeholderTextColor={C.muted}/>
+      <TextInput style={inputStyle()} value={lesson} onChangeText={setLesson} placeholder="What would you do differently?" placeholderTextColor={C.muted}/>
       <Kicker>TOMORROW'S TOP 3</Kicker>
-      {tomorrow.map((t, i) => <TextInput key={i} style={input} value={t} onChangeText={v => setTomorrow(x => x.map((y, j) => j === i ? v : y))} placeholder={`${i + 1}. ${i === 0 ? "Most important" : "Next"}`} placeholderTextColor={C.muted}/>)}
+      {tomorrow.map((t, i) => <TextInput key={i} style={inputStyle()} value={t} onChangeText={v => setTomorrow(x => x.map((y, j) => j === i ? v : y))} placeholder={`${i + 1}. ${i === 0 ? "Most important" : "Next"}`} placeholderTextColor={C.muted}/>)}
       {(d.open_tasks as Row[]).length > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{(d.open_tasks as Row[]).map(t => <TouchableOpacity key={t.id}
         onPress={() => setTomorrow(x => { const i = x.findIndex(y => !y.trim()); return i < 0 ? x : x.map((y, j) => j === i ? t.title : y); })}
         style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: C.line }}><Text style={{ color: C.muted }}>{`＋ ${t.title}`}</Text></TouchableOpacity>)}</View>}
@@ -132,17 +121,17 @@ export function QuickAdd({ api, onClose, onOpen, onNotice, onError }: { api: Api
       <TouchableOpacity key={l} onPress={f} style={{ width: "31.5%", alignItems: "center", gap: 6, paddingVertical: 16, borderRadius: 18, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line }}>
         <Text style={{ fontSize: 28 }}>{i}</Text><Text style={{ color: C.text, fontWeight: "800" }}>{l}</Text></TouchableOpacity>)}</View>}
     {mode === "expense" && <>
-      <TextInput style={[input, { fontSize: 28, fontWeight: "900" }]} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={C.muted} autoFocus/>
+      <TextInput style={[inputStyle(), { fontSize: 28, fontWeight: "900" }]} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={C.muted} autoFocus/>
       <View style={{ flexDirection: "row", gap: 6 }}>{["LKR", "USD", "EUR"].map(c => <TouchableOpacity key={c} onPress={() => setCur(c)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: cur === c ? C.green : C.line }}>
         <Text style={{ color: cur === c ? C.green : C.muted, fontWeight: "800" }}>{c}</Text></TouchableOpacity>)}</View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{CATS.map(c => <TouchableOpacity key={c} onPress={() => setCat(c)}
         style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, borderWidth: 1, borderColor: cat === c ? C.green : C.line, backgroundColor: cat === c ? C.greenSoft : "transparent" }}>
         <Text style={{ color: cat === c ? C.green : C.muted, fontWeight: "700", textTransform: "capitalize" }}>{`${CAT_ICON[c]} ${c}`}</Text></TouchableOpacity>)}</View>
-      <TextInput style={input} value={note} onChangeText={setNote} placeholder="Note (optional)" placeholderTextColor={C.muted}/>
+      <TextInput style={inputStyle()} value={note} onChangeText={setNote} placeholder="Note (optional)" placeholderTextColor={C.muted}/>
       <Btn title="💾 Save expense" disabled={!(Number(amount) > 0)} onPress={saveExpense}/>
     </>}
     {mode === "task" && <>
-      <TextInput style={input} value={title} onChangeText={setTitle} placeholder="What needs doing?" placeholderTextColor={C.muted} autoFocus/>
+      <TextInput style={inputStyle()} value={title} onChangeText={setTitle} placeholder="What needs doing?" placeholderTextColor={C.muted} autoFocus/>
       <View style={{ flexDirection: "row", gap: 6 }}>{["high", "medium", "low"].map(p => <TouchableOpacity key={p} onPress={() => setPrio(p)} style={{ flex: 1, alignItems: "center", paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: prio === p ? C.green : C.line }}>
         <Text style={{ color: prio === p ? C.green : C.muted, fontWeight: "800", textTransform: "capitalize" }}>{p}</Text></TouchableOpacity>)}</View>
       <Btn title="＋ Add task" disabled={!title.trim()} onPress={saveTask}/>

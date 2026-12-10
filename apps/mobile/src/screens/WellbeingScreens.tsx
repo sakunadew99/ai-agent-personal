@@ -1,29 +1,17 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, KeyboardAvoidingView, Modal, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { KbScroll } from "../keyboard";
+import { Alert, Text, TextInput, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Bars, Hero, Ring } from "../charts";
 import { syncMedicineReminders } from "../notify";
-import { Badge, Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen, soft } from "../ui";
+import { Badge, Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen, soft, inputStyle, chip } from "../ui";
 import { TimeField } from "../pickers";
 import { Trainer, type TrainerResult } from "./Trainer";
+import { msg } from "../errors";
+import { Sheet } from "../sheet";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return <Modal visible animationType="slide" transparent onRequestClose={onClose}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-    <View style={{ flex: 1, backgroundColor: "#000a", justifyContent: "flex-end" }}>
-      <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: "92%", borderTopWidth: 1, borderColor: C.line }}>
-        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingVertical: 14 }}>
-          <Text style={{ color: C.text, fontSize: 20, fontWeight: "900", flex: 1 }}>{title}</Text>
-          <TouchableOpacity onPress={onClose}><Text style={{ color: C.muted, fontSize: 22 }}>✕</Text></TouchableOpacity></View>
-        <KbScroll contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 12, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">{children}</KbScroll>
-      </View></View></KeyboardAvoidingView></Modal>;
-}
-const input = { color: C.text, backgroundColor: C.panel2, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.line, fontSize: 15 } as const;
-const chip = (on: boolean, color = C.green) => ({ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, borderWidth: 1, borderColor: on ? color : C.line, backgroundColor: on ? `${color}22` : "transparent" });
 
 // ------------------------------------------------------------------ medicines
 
@@ -39,8 +27,8 @@ function MedicineForm({ api, m, onClose, onSaved, onError }: { api: Api; m: Row 
     try { await (m ? api(`/medicines/${m.id}`, "PATCH", body) : api("/medicines", "POST", body)); onSaved(); } catch (e) { onError(msg(e)); }
   }
   return <Sheet title={m ? `✎ ${m.name}` : "＋ Add medicine"} onClose={onClose}>
-    <TextInput style={input} value={name} onChangeText={setName} placeholder="Name, e.g. Vitamin D" placeholderTextColor={C.muted}/>
-    <TextInput style={input} value={dose} onChangeText={setDose} placeholder="Dose as on the label, e.g. 1000 IU, 1 tablet" placeholderTextColor={C.muted}/>
+    <TextInput style={inputStyle()} value={name} onChangeText={setName} placeholder="Name, e.g. Vitamin D" placeholderTextColor={C.muted}/>
+    <TextInput style={inputStyle()} value={dose} onChangeText={setDose} placeholder="Dose as on the label, e.g. 1000 IU, 1 tablet" placeholderTextColor={C.muted}/>
     <Kicker>TIMES</Kicker>
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{times.map(t => <TouchableOpacity key={t} onPress={() => times.length > 1 && setTimes(times.filter(x => x !== t))} style={chip(true)}>
       <Text style={{ color: C.green, fontWeight: "800" }}>{`${t}  ✕`}</Text></TouchableOpacity>)}</View>
@@ -52,9 +40,9 @@ function MedicineForm({ api, m, onClose, onSaved, onError }: { api: Api; m: Row 
       {DAYS.map((d, i) => { const on = !!days?.includes(i + 1); return <TouchableOpacity key={i} onPress={() => setDays(on ? (days || []).filter(x => x !== i + 1) : [...(days || []), i + 1].sort())} style={chip(on)}>
         <Text style={{ color: on ? C.green : C.muted, fontWeight: "800" }}>{d}</Text></TouchableOpacity>; })}</Line>
     <TouchableOpacity onPress={() => setFood(!food)} style={chip(food, C.amber)}><Text style={{ color: food ? C.amber : C.muted, fontWeight: "800" }}>{food ? "🍽 Take with food" : "Take with food?"}</Text></TouchableOpacity>
-    <Line><TextInput style={[input, { flex: 1 }]} value={stock} onChangeText={setStock} keyboardType="number-pad" placeholder="Pills left (optional)" placeholderTextColor={C.muted}/>
-      <TextInput style={[input, { width: 110 }]} value={per} onChangeText={setPer} keyboardType="number-pad" placeholder="Per dose" placeholderTextColor={C.muted}/></Line>
-    <TextInput style={input} value={notes} onChangeText={setNotes} placeholder="Notes (doctor, purpose)" placeholderTextColor={C.muted}/>
+    <Line><TextInput style={[inputStyle(), { flex: 1 }]} value={stock} onChangeText={setStock} keyboardType="number-pad" placeholder="Pills left (optional)" placeholderTextColor={C.muted}/>
+      <TextInput style={[inputStyle(), { width: 110 }]} value={per} onChangeText={setPer} keyboardType="number-pad" placeholder="Per dose" placeholderTextColor={C.muted}/></Line>
+    <TextInput style={inputStyle()} value={notes} onChangeText={setNotes} placeholder="Notes (doctor, purpose)" placeholderTextColor={C.muted}/>
     <Btn title="💾 Save" disabled={!name.trim() || !times.length} onPress={() => void save()}/>
     {m && <Btn kind="danger" title="🗑 Delete medicine" onPress={() => Alert.alert(`Delete ${m.name}?`, "Its history is removed too.", [{ text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: () => void api(`/medicines/${m.id}`, "DELETE").then(onSaved).catch(e => onError(msg(e))) }])}/>}
@@ -187,7 +175,7 @@ export function SkillsScreen({ api, onError, onNotice, onOpen }: { api: Api; onE
     <Card><Kicker>ADD A SKILL</Kicker>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{(v.templates as Row[]).map(t => <TouchableOpacity key={t.name} onPress={() => add(t)} style={[chip(false), { flexDirection: "row", gap: 6, alignItems: "center" }]}>
         <Text>{t.icon}</Text><Text style={{ color: C.text, fontWeight: "700" }}>{t.name}</Text>{t.trainer && <Text style={{ color: "#b48cff", fontSize: 11 }}>{t.trainer === "pitch" ? "🎤" : "📷"}</Text>}</TouchableOpacity>)}</View>
-      <TextInput style={input} value={custom} onChangeText={setCustom} placeholder="Your own: e.g. Chess, Drawing, Negotiation" placeholderTextColor={C.muted}/>
+      <TextInput style={inputStyle()} value={custom} onChangeText={setCustom} placeholder="Your own: e.g. Chess, Drawing, Negotiation" placeholderTextColor={C.muted}/>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{CATS.map(([k, l]) => <TouchableOpacity key={k} onPress={() => setCat(k)} style={chip(cat === k, CAT_COLOR[k])}>
         <Text style={{ color: cat === k ? CAT_COLOR[k] : C.muted, fontWeight: "700" }}>{l}</Text></TouchableOpacity>)}</View>
       <Btn kind="outline" title="＋ Add my skill" disabled={!custom.trim()} onPress={() => { add({ name: custom.trim(), icon: "🎯", category: cat }); setCustom(""); }}/>
@@ -197,10 +185,10 @@ export function SkillsScreen({ api, onError, onNotice, onOpen }: { api: Api; onE
       <Kicker>MINUTES</Kicker>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{["10", "15", "20", "30", "45", "60", "90"].map(m => <TouchableOpacity key={m} onPress={() => setMins(m)} style={chip(mins === m)}>
         <Text style={{ color: mins === m ? C.green : C.muted, fontWeight: "800" }}>{m}</Text></TouchableOpacity>)}</View>
-      <TextInput style={input} value={mins} onChangeText={setMins} keyboardType="number-pad"/>
+      <TextInput style={inputStyle()} value={mins} onChangeText={setMins} keyboardType="number-pad"/>
       <Kicker>HOW DID IT GO?</Kicker>
       <Line>{[1, 2, 3, 4, 5].map(n => <TouchableOpacity key={n} onPress={() => setRating(n)}><Text style={{ fontSize: 30, color: n <= rating ? C.amber : C.line }}>★</Text></TouchableOpacity>)}</Line>
-      <TextInput style={input} value={note} onChangeText={setNote} placeholder="What did you practise? What to fix next time?" placeholderTextColor={C.muted} multiline/>
+      <TextInput style={inputStyle()} value={note} onChangeText={setNote} placeholder="What did you practise? What to fix next time?" placeholderTextColor={C.muted} multiline/>
       <Btn title="💾 Save practice" onPress={saveLog}/>
     </Sheet>}
     {plan && <Sheet title={`📋 ${plan.skill}: today`} onClose={() => setPlan(null)}>

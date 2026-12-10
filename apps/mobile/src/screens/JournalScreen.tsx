@@ -7,9 +7,9 @@ import { Btn, C, Empty, Muted, Row as Line, Screen, soft } from "../ui";
 import { JournalSuggestions } from "./CoachCards";
 import { Bars, Ring } from "../charts";
 import { appendSpeech, MicButton } from "../voice";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const MOODS: [number, string, string][] = [[1, "😞", "Rough"], [2, "🙁", "Low"], [3, "😐", "Okay"], [4, "🙂", "Good"], [5, "😄", "Great"]];
 const MOOD_BG: Record<number, string> = { 1: "#4a2a2a", 2: "#4a3a24", 3: "#33403a", 4: "#1f4a33", 5: "#1f6b45" };
 const EMPTY: Row = { mood: null, did: "", positives: [], negatives: [], gratitude: [], lesson: "", notes: "", tags: [] };

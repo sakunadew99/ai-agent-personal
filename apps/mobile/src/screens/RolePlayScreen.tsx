@@ -3,9 +3,9 @@ import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Hero, Ring } from "../charts";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const SKILL_COLOR: Record<string, string> = { negotiation: C.amber, leadership: "#b48cff", interview: C.blue, communication: C.green, speaking: "#ff9ecf", sales: "#4fd1c5" };
 const tone = (s: number) => (s >= 75 ? C.green : s >= 50 ? C.amber : C.red);
 

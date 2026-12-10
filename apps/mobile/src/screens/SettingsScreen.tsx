@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Alert, AppState, Linking, Modal, ScrollView, Share, Switch, Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { connectHealthConnect, getHealthConnectStatus } from "../health/health-connect";
-import { errorReport } from "../errors";
+import { errorReport, msg } from "../errors";
 import { lockEnabled, setLockEnabled } from "../lock";
 import { applyNotificationPrefs, notificationsAllowed } from "../notify";
 import { Shield } from "../shield";
@@ -11,7 +11,6 @@ import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen } from "
 import { TimeField } from "../pickers";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function Section({ icon, title, sub, children, open: start = false }: { icon: string; title: string; sub?: string; children: React.ReactNode; open?: boolean }) {

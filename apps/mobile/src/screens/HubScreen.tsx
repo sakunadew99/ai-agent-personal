@@ -5,9 +5,9 @@ import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
 import { Btn, C, Card, Empty, Field, Muted, Screen } from "../ui";
 import { ReelsScreen } from "./ReelsScreen";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const CH_KEY = "sakuna.watchChannels";
 const TINT: Record<string, string> = { technology: "#4fd1c5", educational: C.blue, motivational: C.amber, psychology: "#b48cff" };
 const TABS: [string, string][] = [["", "✨ For you"], ["technology", "💻 Tech"], ["educational", "📚 Learn"], ["motivational", "🔥 Motivation"], ["psychology", "🧠 Mind"]];

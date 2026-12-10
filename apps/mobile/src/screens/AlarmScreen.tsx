@@ -14,9 +14,9 @@ import { AlarmNative, type Alarm, type AlarmSetup, type AlarmStatus, type AlarmS
 import { Hero, Ring, StatTile, TileRow } from "../charts";
 import { TimeField } from "../pickers";
 import { Badge, Btn, C, Card, Chips, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 
 export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void; editId?: string }) {
   const [alarms, setAlarms] = useState<Alarm[]>([]);

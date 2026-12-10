@@ -1,11 +1,10 @@
 "use client";
 /* Medicines, Skills & trainers (pitch + pose in an iframe), and health advice: web versions of the phone screens. */
 import { useCallback, useEffect, useState } from "react";
-import { apiRequest as call, patchJson, postJson, type JsonRecord as Row } from "@/lib/api";
+import { apiRequest as call, patchJson, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Bars, Card, Hero, Meter, Ring } from "./Charts";
+import { DAYS } from "@/lib/dates";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function HealthAdvicePanel({ token }: { token: string }) {
   const [a, setA] = useState<Row | null>(null);

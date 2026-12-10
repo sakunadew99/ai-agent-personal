@@ -8,9 +8,9 @@ import type { ApiRecord as Row } from "../api";
 import { Bars } from "../charts";
 import { DateField } from "../pickers";
 import { Badge, Btn, C, Card, Chips, Empty, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
+import { msg } from "../errors";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
-const msg = (r: unknown) => (r instanceof Error ? r.message : "Something went wrong");
 const AREA: Record<string, string> = { money: "💰", learn: "📚", earn: "💼", career: "🚀", health: "💪", mind: "🧠" };
 const STATE: Record<string, [string, string]> = { done: ["✓ done", C.green], on_track: ["on track", C.blue], behind: ["behind", C.amber], late: ["late", C.red], dropped: ["dropped", C.muted] };
 const PHASES = ["now", "m1_3", "m3_6", "m6_12", "y1_3"] as const;
