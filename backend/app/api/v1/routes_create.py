@@ -519,11 +519,53 @@ def reels_events(data: dto.ReelEventsIn, db: Session = Depends(get_db), user: Us
 @router.get("/hub")
 def learning_hub(channels: str = Query(default="", max_length=600), only: str | None = Query(default=None, pattern="^(technology|educational|motivational|psychology)$"),
                  exclude: str = Query(default="", max_length=3000), limit: int = Query(default=24, ge=6, le=48),
+                 kind: str | None = Query(default=None, pattern="^(post|video)$"),
                  db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Learning hub: posts + videos + your saved clips, ranked for you. `exclude` = ids already shown (for "load more")."""
+    """Learning hub: posts + videos + your saved clips, ranked for you. `exclude` = ids already shown (for "load more").
+    kind=post: articles only (the Feed Hub's Articles tab); kind=video: videos only."""
     from app.services import reels
-    return reels.hub(db, user.id, [c.strip() for c in channels.split(",") if c.strip()], _today(db, user), only,
-                     {e.strip() for e in exclude.split(",") if e.strip()}, limit)
+    out = reels.hub(db, user.id, [c.strip() for c in channels.split(",") if c.strip()], _today(db, user), only,
+                    {e.strip() for e in exclude.split(",") if e.strip()}, limit if not kind else 48)
+    if kind:
+        keep = (lambda i: i.get("kind") == "post") if kind == "post" else (lambda i: i.get("kind") != "post")
+        out["items"] = [i for i in out["items"] if keep(i)][:limit]
+    return out
+
+
+# ---------------- Feed Hub: For you, Sinhala, Saved / Watch later
+
+@router.get("/feed/today")
+def feed_today(channels: str = Query(default="", max_length=600), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Daily pick, learn something today, the top items for you, Sinhala picks and your learning this week."""
+    from app.services import feed_hub
+    out = feed_hub.today(db, user.id, [c.strip() for c in channels.split(",") if c.strip()], _today(db, user)); db.commit(); return out
+
+
+@router.get("/feed/sinhala")
+def feed_sinhala(user: User = Depends(get_current_user)):
+    """Learning videos from the approved Sinhala channels (technology, motivation, psychology) and BBC News සිංහල."""
+    from app.services import feed_hub
+    return feed_hub.sinhala()
+
+
+@router.get("/feed/saved")
+def feed_saved(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """What you saved and your Watch later list (newest first)."""
+    from app.services import feed_hub
+    return feed_hub.saved_list(db, user.id)
+
+
+@router.post("/feed/saved", status_code=201)
+def feed_save(data: dto.FeedSaveIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Save a video / article (or put it on Watch later). Saving the same link twice keeps one."""
+    from app.services import feed_hub
+    out = feed_hub.save(db, user.id, data.url, data.title, data.category, data.later, data.item_id, data.channel_id); db.commit(); return out
+
+
+@router.delete("/feed/saved/{item_id}", status_code=204)
+def feed_unsave(item_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from app.services import feed_hub
+    feed_hub.remove(db, user.id, item_id); db.commit()
 
 
 # ---------------- sleep from phone use + "what did you do this hour?" gaps

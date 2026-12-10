@@ -173,7 +173,7 @@ export async function flushQueue(token: string): Promise<number> {
 // ---------- Fast screens: show the last data at once, refresh in the background ----------
 // Successful reads of the main screens are kept in memory and in a small file on this phone (only for the signed-in
 // account; deleted on sign-out). Screens start from peek(path) and then load fresh data as usual.
-const CACHEABLE = /^\/(compass|workers(\/today)?|routines\/(today|week|month)|focus\/(today|avoid)|exams|you(\/reports)?|invest|news|journal|dashboard|planner\/daily|tasks|finance\/(summary|trends)|health\/(summary|trends)|life\/overview|study|me|today\/bundle)(\?|$)/;
+const CACHEABLE = /^\/(feed\/(today|sinhala|saved)|hub|compass|workers(\/today)?|routines\/(today|week|month)|focus\/(today|avoid)|exams|you(\/reports)?|invest|news|journal|dashboard|planner\/daily|tasks|finance\/(summary|trends)|health\/(summary|trends)|life\/overview|study|me|today\/bundle)(\?|$)/;
 const memCache = new Map<string, unknown>();
 let cacheOwner = "";
 let saveTimer: ReturnType<typeof setTimeout> | null = null;

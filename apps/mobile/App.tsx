@@ -54,6 +54,7 @@ import { BodyScreen } from "./src/screens/BodyScreen";
 import { LearnFeedScreen } from "./src/screens/LearnFeedScreen";
 import { ReelsScreen } from "./src/screens/ReelsScreen";
 import { HubScreen } from "./src/screens/HubScreen";
+import { FeedHubScreen } from "./src/screens/FeedHubScreens";
 import { SleepScreen, uploadSleep } from "./src/screens/SleepDayScreens";
 import { MindsetScreen, WaterScreen } from "./src/screens/MindsetScreens";
 import { BoardScreen, BodyOverview, CalendarDay, CalendarRange, TodayScreen } from "./src/screens/TodayBoardScreens";
@@ -77,7 +78,7 @@ import { CHECKIN_ACTIONS } from "./src/notify";
 import { Avatar, C, fx, RoundBtn } from "./src/ui";
 
 type Tab = "Home" | "Plan" | "Capture" | "Focus" | "More";
-const SUB_TITLES: Record<MoreTarget, string> = { Alarm: "Smart alarm", Appearance: "Appearance", Today: "Today", Board: "Life board", Water: "Water", Mindset: "Mindset studio", Sleep: "Sleep", Hub: "Learning hub", Reels: "Learning reels", LearnFeed: "Learning feed", Body: "Body measurements", Sports: "Martial arts & swimming", English: "English check", Freelance: "Freelancing kit", Ask: "Ask Sakuna", Discipline: "Self-control", Notes: "Notes", Kegel: "Pelvic floor", Reading: "Reading", Resources: "Learn anything", Content: "Content studio", Travel: "Travel guide", Fitness: "Fitness guide", Wealth: "$1M journey & ideas", Roleplay: "Role-play coach", Dreams: "Dreams & goals", Skin: "Skin & glow", Meds: "Medicines", Skills: "Skills & trainers", Speak: "Speaking coach", Schedule: "My schedule", Videos: "My videos", Day: "Day tracker", Gym: "Gym", Brain: "Brain gym", Assistant: "Assistant", Journal: "Journal", Invest: "Invest (CSE)", News: "News digest", You: "About you", Team: "AI team", Exams: "Exam coach", Life: "My life", Learning: "Learning", Jobs: "Job tracker", Money: "Money hub", Rewards: "Rewards", AI: "AI usage & privacy", Study: "Study abroad", Balance: "Life balance", Vault: "Documents", Finance: "Finance", Health: "Health & Mi Band", Memory: "Memory", Review: "Weekly review", Approvals: "Approvals", Profile: "Settings & profile", Roadmap: "Life roadmap", HQ: "Sakuna HQ" };
+const SUB_TITLES: Record<MoreTarget, string> = { Feed: "Feed hub", Alarm: "Smart alarm", Appearance: "Appearance", Today: "Today", Board: "Life board", Water: "Water", Mindset: "Mindset studio", Sleep: "Sleep", Hub: "Learning hub", Reels: "Learning reels", LearnFeed: "Learning feed", Body: "Body measurements", Sports: "Martial arts & swimming", English: "English check", Freelance: "Freelancing kit", Ask: "Ask Sakuna", Discipline: "Self-control", Notes: "Notes", Kegel: "Pelvic floor", Reading: "Reading", Resources: "Learn anything", Content: "Content studio", Travel: "Travel guide", Fitness: "Fitness guide", Wealth: "$1M journey & ideas", Roleplay: "Role-play coach", Dreams: "Dreams & goals", Skin: "Skin & glow", Meds: "Medicines", Skills: "Skills & trainers", Speak: "Speaking coach", Schedule: "My schedule", Videos: "My videos", Day: "Day tracker", Gym: "Gym", Brain: "Brain gym", Assistant: "Assistant", Journal: "Journal", Invest: "Invest (CSE)", News: "News digest", You: "About you", Team: "AI team", Exams: "Exam coach", Life: "My life", Learning: "Learning", Jobs: "Job tracker", Money: "Money hub", Rewards: "Rewards", AI: "AI usage & privacy", Study: "Study abroad", Balance: "Life balance", Vault: "Documents", Finance: "Finance", Health: "Health & Mi Band", Memory: "Memory", Review: "Weekly review", Approvals: "Approvals", Profile: "Settings & profile", Roadmap: "Life roadmap", HQ: "Sakuna HQ" };
 
 export default function Root() {
   return <CrashGuard><App/></CrashGuard>;
@@ -98,6 +99,7 @@ function App() {
   const [prefs, setPrefs] = useState<Row | null>(null);
   const [onboard, setOnboard] = useState(false);
   const prefsRef = useRef<Row | null>(null); prefsRef.current = prefs;
+  const reelsBack = useRef<MoreTarget>("LearnFeed");          // Swipe mode (reels) returns to the Feed hub or the learning feed
   useEffect(() => onThemeChange(() => setThemeV(v => v + 1)), []);
   const [planView, setPlanView] = useState<PlanView>("day");
   const [plan, setPlan] = useState<Row>(() => peek("/planner/daily") || {});
@@ -369,8 +371,9 @@ function App() {
       {tab === "More" && sub === "Discipline" && <DisciplineScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Sports" && <SportsScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Body" && <BodyScreen api={api} onError={showError} onNotice={showNotice}/>}
-      {tab === "More" && sub === "LearnFeed" && <LearnFeedScreen api={api} onError={showError} onNotice={showNotice} onOpenReels={() => setSub("Reels")}/>}
-      {tab === "More" && sub === "Reels" && <ReelsScreen api={api} onError={showError} onNotice={showNotice} onClose={() => setSub("LearnFeed")}/>}
+      {tab === "More" && sub === "Feed" && <FeedHubScreen api={api} onError={showError} onNotice={showNotice} onOpenReels={() => { reelsBack.current = "Feed"; setSub("Reels"); }}/>}
+      {tab === "More" && sub === "LearnFeed" && <LearnFeedScreen api={api} onError={showError} onNotice={showNotice} onOpenReels={() => { reelsBack.current = "LearnFeed"; setSub("Reels"); }}/>}
+      {tab === "More" && sub === "Reels" && <ReelsScreen api={api} onError={showError} onNotice={showNotice} onClose={() => setSub(reelsBack.current)}/>}
       {tab === "More" && sub === "Hub" && <HubScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Sleep" && <SleepScreen api={api} onError={showError}/>}
       {tab === "More" && sub === "Water" && <WaterScreen api={api} onError={showError} onNotice={showNotice}/>}

@@ -45,6 +45,7 @@ export const GROUPS: Group[] = [
     { key: "Study", icon: "✈️", title: "Study abroad", hint: "DAAD, programs, checklist", words: "germany daad masters university" },
   ] },
   { name: "Discover", emoji: "📺", color: "#4fd1c5", hint: "Learning feed, reels, videos and news", items: [
+    { key: "Feed", icon: "🧭", title: "Feed hub", hint: "For you, videos, psychology, articles, news, සිංහල, saved", words: "feed hub for you daily pick learn today videos psychology articles news sinhala සිංහල saved watch later bookmark" },
     { key: "Hub", icon: "📰", title: "Learning hub", hint: "Facebook-style feed: tech, learning, motivation, psychology", words: "hub feed posts news technology tech ai linkedin facebook articles educational motivation psychology reels for you scroll" },
     { key: "Reels", icon: "🎬", title: "Learning reels", hint: "Swipe-up reels: only learning, ranked for you", words: "reels shorts tiktok swipe scroll for you feed videos learning motivation psychology educational facebook youtube" },
     { key: "LearnFeed", icon: "🎓", title: "Learning feed", hint: "Only educational, motivational & psychology videos", words: "youtube tiktok facebook instagram learning feed educational motivational motivation psychology filter videos watch shorts reels" },

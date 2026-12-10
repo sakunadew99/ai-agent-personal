@@ -543,6 +543,15 @@ class ChatOut(BaseModel):
     device_actions: list[dict] = Field(default_factory=list)
 
 
+class FeedSaveIn(BaseModel):
+    url: str = Field(min_length=9, max_length=600)
+    title: str = Field(default="", max_length=200)
+    category: Literal["technology", "educational", "motivational", "psychology"] | None = None
+    later: bool = False
+    item_id: str | None = Field(default=None, max_length=40)
+    channel_id: str | None = Field(default=None, max_length=40)
+
+
 class WakeEventIn(BaseModel):
     type: Literal["wake", "backup", "guard", "proof"]
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
