@@ -612,6 +612,20 @@ def _day_start_utc(db: Session, user: User):
     return datetime.combine(_today(db, user), time.min, zone(p.timezone if p else "Asia/Colombo"))
 
 
+@router.get("/snacks/today")
+def snacks_today(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Exercise snacks today (target 3 bursts of 1-2 minutes), this week, and an idea for the next one."""
+    from app.services import snacks
+    return snacks.today(db, user.id)
+
+
+@router.post("/snacks", status_code=201)
+def snacks_log(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Log one exercise snack (a 1-2 minute burst). The third of the day earns points once."""
+    from app.services import snacks
+    out = snacks.log(db, user.id); db.commit(); return out
+
+
 @router.get("/water")
 def water_today(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     from app.services import mindset

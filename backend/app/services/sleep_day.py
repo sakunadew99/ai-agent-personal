@@ -103,10 +103,36 @@ def nights(db: Session, user_id, days: int = 14, today: date | None = None) -> d
     if bed_mins:
         m = round(sum(bed_mins) / len(bed_mins)) % 1440
         avg_bed = f"{m // 60:02d}:{m % 60:02d}"
-    return {"nights": out, "target_minutes": target, "avg_minutes_week": round(sum(n["minutes"] for n in week) / len(week)) if week else None,
+    return {"nights": out, "target_minutes": target, "regularity": regularity(out), "avg_minutes_week": round(sum(n["minutes"] for n in week) / len(week)) if week else None,
             "avg_bed_week": avg_bed, "debt_minutes_week": sum(max(0, -n["vs_target"]) for n in week), "insights": insights,
             "how": "Phone: the longest stretch with the screen off between 8 pm and noon (3 h or more); short night check-ins are merged "
                    "and subtracted. A Mi Band / Health Connect record for the same night is used instead when there is one."}
+
+
+def _clock(hhmm: str, evening: bool) -> int:
+    """Minutes since noon (bedtimes) or since midnight (wake times), so 23:30 and 00:30 are an hour apart, not 23."""
+    m = int(hhmm[:2]) * 60 + int(hhmm[3:])
+    return (m + 720) % 1440 if evening else m
+
+
+def regularity(nights: list[dict]) -> dict | None:
+    """Sleep steadiness 0-100 from how much bed and wake times move (standard deviation over up to 14 nights).
+    0 minutes of spread = 100, 90+ minutes = 0. Inspired by the Sleep Regularity Index: regular sleepers had 20-48% lower
+    mortality, a stronger link than sleep length (Windred et al. 2024, Sleep, ~61,000 people, observational)."""
+    last = nights[:14]
+    if len(last) < 4:
+        return None
+    bed_sd = statistics.pstdev([_clock(n["bed"], True) for n in last])
+    wake_sd = statistics.pstdev([_clock(n["wake"], False) for n in last])
+    spread = (bed_sd + wake_sd) / 2
+    score = max(0, min(100, round(100 - spread / 90 * 100)))
+    label = "very steady" if score >= 80 else "fairly steady" if score >= 60 else "irregular" if score >= 35 else "very irregular"
+    tip = None
+    if score < 60:
+        worse = "bedtime" if bed_sd >= wake_sd else "wake-up time"
+        tip = (f"Your {worse} moves by about {round(max(bed_sd, wake_sd))} minutes. Keep it within 30 minutes, weekends too: "
+               "a steady rhythm made a bigger difference than hours slept in the largest study.")
+    return {"score": score, "label": label, "bed_spread_min": round(bed_sd), "wake_spread_min": round(wake_sd), "nights": len(last), "tip": tip}
 
 
 def _covered(entries: list[TimeEntry], hour: int) -> int:

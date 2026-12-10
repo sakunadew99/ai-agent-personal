@@ -10,6 +10,7 @@ import { Btn, C, Card, Empty, Field, H1, H2, Kicker, Muted, Progress, Row as Lin
 import { PatternsCard } from "./CoachCards";
 import { WeekReviewCard } from "./TodayBoardScreens";
 import { HistoryList } from "./HistoryList";
+import { ShareWeekCard } from "./QuickWins";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const LAST_SYNC = "sakuna.lastHealthSync";
@@ -144,6 +145,10 @@ export function ReviewScreen({ api, onError, onNotice }: { api: Api; onError: (m
     if (overdue) patterns.push(`${overdue} overdue task${overdue === 1 ? "" : "s"}: move, split or drop.`);
     return { done, focusMin, focusDays, sleepAvg, habitRate, patterns };
   }, [tasks, sessions, dash]);
+  const plans = changes.map(c => c.trim()).filter(Boolean);
+  const shareText = [`My week: ✓ ${week.done.length} tasks done · ${(week.focusMin / 60).toFixed(1)} h focus on ${week.focusDays}/7 days`,
+    week.habitRate === null ? null : `habits ${week.habitRate}%`, week.sleepAvg === null ? null : `sleep ${week.sleepAvg.toFixed(1)} h a night`].filter(Boolean).join(" · ")
+    + (plans.length ? `\nNext week I will: ${plans.map((c, i) => `${i + 1}) ${c}`).join(" ")}` : "");
 
   async function save() {
     const filled = changes.map(c => c.trim()).filter(Boolean); if (!filled.length) return;
@@ -169,6 +174,7 @@ export function ReviewScreen({ api, onError, onNotice }: { api: Api; onError: (m
       {changes.map((c, i) => <Field key={i} value={c} onChangeText={v => setChanges(changes.map((x, j) => j === i ? v : x))} placeholder={["Shorter focus blocks before lunch", "In bed by 22:30 on weeknights", "Two workouts: Tue and Sat"][i]}/>)}
       <Btn title="Save my review" onPress={() => void save()} busy={busy} disabled={!changes.some(c => c.trim())}/>
     </Card>
+    <ShareWeekCard onError={onError} text={shareText}/>
   </Screen>;
 }
 

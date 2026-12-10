@@ -7,6 +7,7 @@ import { Hero, PALETTE, Ring, Segments, WeekDots } from "../charts";
 import { Badge, Btn, C, Card, Empty, Field, H2, Kicker, Muted, Row as Line, Screen, soft } from "../ui";
 import { msg } from "../errors";
 import { mmss as clock } from "../dates";
+import { SighingDrill } from "./QuickWins";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Props = { api: Api; onError: (m: string) => void; onNotice: (m: string) => void };
@@ -121,6 +122,7 @@ function ExerciseSet({ set, onDone }: { set: Row; onDone: () => void }) {
       {drill === "schulte" && <SchulteDrill onDone={onDone}/>}
       {drill === "stroop" && <StroopDrill onDone={onDone}/>}
       {drill === "chunk" && <ChunkDrill onDone={onDone}/>}
+      {drill === "sighing" && <SighingDrill onDone={onDone}/>}
     </Card>}
     <Card style={{ gap: 4 }}><Kicker>{`ALL ${String(set.title).toUpperCase()} EXERCISES · ${list.length} GUIDES + VIDEOS`}</Kicker>
       {list.map(b => <View key={b.id} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 8, gap: 6 }}>

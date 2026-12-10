@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import type { ApiRecord as Row } from "../api";
-import { Bars, Hero, Ring } from "../charts";
+import { Bars, Hero, Meter, Ring } from "../charts";
 import { Shield } from "../shield";
 import { Btn, C, Card, Empty, Kicker, Muted, Screen } from "../ui";
 import { msg } from "../errors";
@@ -56,6 +56,12 @@ export function SleepScreen({ api, onError }: { api: Api; onError: (m: string) =
         ["SLEEP DEBT", `${Math.floor(Number(v.debt_minutes_week) / 60)}h ${Number(v.debt_minutes_week) % 60}m`]].map(([k, val]) =>
         <Card key={k} style={{ flex: 1, padding: 10 }}><Muted small>{k}</Muted><Text style={{ color: C.text, fontWeight: "900", fontSize: 17 }}>{val}</Text></Card>)}
     </View>
+    {v.regularity ? <Card style={{ gap: 6 }}>
+      <Kicker>{`🕰 SLEEP STEADINESS · ${v.regularity.score}/100 · ${String(v.regularity.label).toUpperCase()}`}</Kicker>
+      <Meter value={Number(v.regularity.score)} color={Number(v.regularity.score) >= 60 ? "#b48cff" : C.amber}
+        right={`bedtime ±${v.regularity.bed_spread_min} min · wake ±${v.regularity.wake_spread_min} min`}/>
+      <Muted small>{v.regularity.tip || `Over your last ${v.regularity.nights} nights. Same bed and wake time every day (±30 min) matters more than hours slept.`}</Muted>
+    </Card> : nights.length > 0 && <Muted small>🕰 Sleep steadiness appears after 4 nights.</Muted>}
     {(v.insights as string[]).map(t => <Card key={t}><Text style={{ color: C.text, lineHeight: 21 }}>{`💡 ${t}`}</Text></Card>)}
     {nights.slice(0, 7).map(n => <Card key={String(n.night)} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
       <Text style={{ color: C.muted, width: 46 }}>{String(n.night).slice(5)}</Text>

@@ -14,6 +14,7 @@ import { NowRoutineCard } from "./MyDayScreens";
 import { RitualCard } from "./Rituals";
 import { TodayPlanCard } from "./SmartCards";
 import { CoachCardMobile } from "./StudyCoachScreens";
+import { HabitsManager, SnacksCard } from "./QuickWins";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const NAME: Record<string, string> = { sleep: "Sleep", work: "Work", deep_work: "Deep work", meeting: "Meetings", study: "Study", exercise: "Exercise", commute: "Travel",
@@ -43,7 +44,7 @@ function Pop({ show }: { show: number }) {
 
 /** Today (the Home tab): brief, ring, hours to fill, sleep & water, affirmation, top task, habits, stacking, week, more. Cards can be reordered or hidden. */
 const DEFAULT_CARDS = ["brief", "ritual", "coach", "goals", "money", "tasks", "today_plan", "now_routine", "next_event", "ring", "gaps", "sleep_water",
-  "affirmation", "inbox", "top_task", "habits", "team", "stacking", "week"];
+  "affirmation", "inbox", "top_task", "habits", "snacks", "team", "stacking", "week"];
 
 /** Extra Today cards mount 1.5 s after the screen, so Today's own data gets the network first. */
 function Later({ children }: { children: React.ReactNode }) {
@@ -96,7 +97,7 @@ export function TodayScreen({ api, onError, onNotice, onOpen, pinnedBar }: { api
     inbox: "Gmail inbox", ring: "24-hour ring", gaps: "Hours to fill in", sleep_water: "Sleep & water", affirmation: "Affirmation",
     top_task: "Most important task", habits: "Habits", stacking: "Habit stacking", week: "This week",
     ritual: "Morning check-in / evening review", coach: "Coach check-in", today_plan: "Smart plan for today", now_routine: "Routine now / next",
-    team: "AI team notes" };
+    team: "AI team notes", snacks: "Exercise snacks" };
   const move = (k: string, d: number) => { const o = [...order]; const i = o.indexOf(k); const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; savePrefs({ cards: o }); };
   const toggle = (k: string) => savePrefs({ hidden_cards: hidden.includes(k) ? hidden.filter(x => x !== k) : [...hidden, k] });
   const cards: Record<string, React.ReactNode> = {
@@ -157,6 +158,7 @@ export function TodayScreen({ api, onError, onNotice, onOpen, pinnedBar }: { api
     today_plan: <Later><TodayPlanCard api={api} onOpen={onOpen}/></Later>,
     now_routine: <Later><NowRoutineCard api={api} onOpen={() => onOpen("Plan")}/></Later>,
     team: <Later><TeamTodayCard api={api} onError={onError} onNotice={onNotice} onOpen={onOpen}/></Later>,
+    snacks: <Later><SnacksCard api={api} onError={onError} onNotice={onNotice}/></Later>,
     stacking: cons && (cons.stacking as Row[]).length > 0 && <Card style={{ gap: 4 }}><Kicker>🔗 HABIT STACKING IDEAS</Kicker>{(cons.stacking as Row[]).map(s => <Text key={s.text} style={{ color: C.text }}>{`• ${s.text}`}</Text>)}</Card>,
     week: rv && <Card style={{ gap: 6 }}>
       <Line><Kicker>📅 THIS WEEK</Kicker><View style={{ flex: 1 }}/><Text style={{ color: C.green, fontWeight: "900", fontSize: 18 }}>{`${rv.score}`}</Text></Line>
@@ -228,12 +230,13 @@ export function BoardScreen({ api, onError, onNotice, onOpen, top }: { api: Api;
           <TouchableOpacity onPress={() => bump(x)}><Text style={{ color: PR[x.priority], fontSize: 11, fontWeight: "900" }}>{String(x.priority).toUpperCase()}</Text></TouchableOpacity>
         </View>) : <Muted small>Nothing here.</Muted>}
       </View>; })}<Muted small>Tap the circle to finish a task, tap the priority to change it.</Muted></>}
+    {tab === "habits" && <HabitsManager api={api} onError={onError} onNotice={onNotice} onChanged={load}/>}
     {tab === "habits" && cons && <>{(cons.habits as Row[]).length ? (cons.habits as Row[]).map(h => <Card key={h.id} style={{ gap: 6 }}>
       <Line><Text style={{ color: C.text, fontWeight: "800", flex: 1 }}>{`${h.icon} ${h.name}`}</Text><Text style={{ color: C.green, fontWeight: "900" }}>{h.strength}</Text></Line>
       <View style={{ height: 8, borderRadius: 4, backgroundColor: C.line }}><View style={{ width: `${h.strength}%`, height: 8, borderRadius: 4, backgroundColor: h.strength >= 60 ? C.green : h.strength >= 30 ? C.amber : C.red }}/></View>
       <Muted small>{`${h.level} · 🔥 ${h.streak} · day ${h.journey_day}/66 · this week ${h.week_done}/${h.week_target}`}</Muted>
       <Text style={{ color: h.status === "done" ? C.green : h.status === "todo" ? C.muted : C.amber, fontSize: 13 }}>{h.nudge}</Text></Card>)
-      : <Empty>No habits yet. Add them in My life.</Empty>}
+      : <Empty>No habits yet. Tap Manage above to add one.</Empty>}
       {(cons.tips as string[]).map(x => <Muted key={x} small>{`💡 ${x}`}</Muted>)}</>}
     {tab === "goals" && prog && <>{(prog.goals as Row[]).length ? (prog.goals as Row[]).map(g => <TouchableOpacity key={g.id} onPress={() => onOpen("Dreams")}><Card style={{ gap: 6 }}>
       <Line><Text style={{ color: C.text, fontWeight: "800", flex: 1 }}>{g.title}</Text><Text style={{ color: C.muted, fontSize: 11 }}>{String(g.priority).toUpperCase()}</Text></Line>

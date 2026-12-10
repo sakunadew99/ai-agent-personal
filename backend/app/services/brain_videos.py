@@ -134,6 +134,11 @@ FOCUS: list[dict] = [
      "steps": ["Pick one task. Phone face down, other tabs closed.", "Start a 10-minute timer (the Focus tab works) and do only that task.",
                "A distraction pops up? Write it on paper and go back.", "Next time try 15 minutes."], "q": "single tasking focus technique"},
 ]
+FOCUS.insert(0, {"id": "cyclic_sighing", "name": "Cyclic sighing (5 min, guided)", "icon": "😮‍💨", "secs": 0, "drill": "sighing",
+                  "why": "5 minutes a day lifted mood more than mindfulness meditation in a one-month trial (Stanford, 2023).",
+                  "steps": ["Breathe in through the nose until your lungs feel full.", "Take a second short inhale on top to fill them completely.",
+                            "Breathe out slowly through the mouth, as long as you can.", "Repeat for 5 minutes; the guide shows when to breathe."],
+                  "q": "cyclic sighing breathing exercise"})
 FOCUS_ROUTINE = ["breath_count", "senses_54321", "gazing"]   # 4 minutes
 BODY_NOTE = ("Simple coordination, balance and breathing drills. Big \"brain gym\" claims aren't well proven, but moving, "
              "balancing and slow breathing are good for you anyway. Video buttons open a YouTube search: pick a clear one.")

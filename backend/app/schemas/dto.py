@@ -902,6 +902,7 @@ class HabitIn(BaseModel):
     icon: str | None = Field(default=None, max_length=8)
     reminder_time: time | None = None
     target_per_week: int | None = Field(default=None, ge=1, le=7)
+    plan: str | None = Field(default=None, max_length=200)          # "When I ___, I will ___"
 
 
 class HabitUpdate(BaseModel):
@@ -911,6 +912,7 @@ class HabitUpdate(BaseModel):
     icon: str | None = Field(default=None, max_length=8)
     reminder_time: time | None = None
     target_per_week: int | None = Field(default=None, ge=1, le=7)
+    plan: str | None = Field(default=None, max_length=200)
 
 
 class HabitLogIn(BaseModel):

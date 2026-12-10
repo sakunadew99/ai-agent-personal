@@ -107,6 +107,7 @@ function ExerciseSet({ set, onDone }: { set: Row; onDone: () => void }) {
       {drill === "schulte" && <SchulteDrill onDone={onDone}/>}
       {drill === "stroop" && <StroopDrill onDone={onDone}/>}
       {drill === "chunk" && <ChunkDrill onDone={onDone}/>}
+      {drill === "sighing" && <SighingDrill onDone={onDone}/>}
     </Card>}
     <Card kicker={`All ${set.title} exercises · ${list.length} guides + videos`} title="How to do each one">
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12 }}>{list.map(b => <details key={b.id}
@@ -213,6 +214,32 @@ function ChunkDrill({ onDone }: { onDone: () => void }) {
       <button className="d-btn" type="submit">Check</button></form>}
     {phase === "result" && <b style={{ color: ok ? "var(--d-green)" : "var(--d-amber)" }}>{ok ? `✓ Right! Next: ${len} digits` : `✗ It was ${groups(num)}. Next: ${len} digits`}</b>}
     {(phase === "ready" || phase === "result") && <button className="d-btn" onClick={go}>{phase === "ready" ? "▶ Show me a number" : "▶ Next number"}</button>}
+  </div>;
+}
+
+const SIGH_PHASES = [{ label: "Breathe in (nose)", secs: 2, size: 0.8 }, { label: "A little more in", secs: 1, size: 1 }, { label: "Long, slow breath out (mouth)", secs: 6, size: 0.35 }];
+
+/** 5 minutes of guided cyclic sighing (Balban et al. 2023): two inhales through the nose, one long exhale. */
+function SighingDrill({ onDone }: { onDone: () => void }) {
+  const [left, setLeft] = useState(0);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = setTimeout(() => { setLeft(x => x - 1); setTick(x => x + 1); if (left === 1) onDone(); }, 1000);
+    return () => clearTimeout(t);
+  }, [left, onDone]);
+  // which phase this second falls in (cycle = 2 + 1 + 6 = 9 seconds)
+  const at = tick % 9; const k = at < 2 ? 0 : at < 3 ? 1 : 2; const p = SIGH_PHASES[k];
+  const running = left > 0;
+  return <div style={{ display: "grid", gap: 10, justifyItems: "center", maxWidth: 420 }}>
+    <div style={{ width: 200, height: 200, display: "grid", placeItems: "center", position: "relative" }}>
+      <div style={{ position: "absolute", width: 200, height: 200, borderRadius: "50%", background: "color-mix(in srgb, var(--d-blue) 35%, transparent)",
+        transform: `scale(${running ? p.size : 0.35})`, transition: `transform ${running ? p.secs : 0.3}s ease-in-out` }}/>
+      <b style={{ position: "relative", textAlign: "center", padding: "0 20px" }}>{running ? p.label : "Ready"}</b>
+    </div>
+    <b style={{ fontSize: 22 }}>{running ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "5:00"}</b>
+    {running ? <button className="d-btn ghost" onClick={() => setLeft(0)}>Stop</button> : <button className="d-btn" onClick={() => { setTick(0); setLeft(300); }}>▶ Start 5 minutes</button>}
+    <span className="d-note">In through the nose, a second short sip of air, then a long slow breath out. Sit or lie down; stop if you feel dizzy.</span>
   </div>;
 }
 

@@ -665,6 +665,8 @@ class Habit(Base):
     icon: Mapped[str | None] = mapped_column(String(8), nullable=True)
     reminder_time: Mapped[time | None] = mapped_column(Time, nullable=True)   # local time for a phone reminder
     target_per_week: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # If-then plan ("When I finish lunch, I will walk 10 minutes"): implementation intentions, d = 0.65 across 94 studies
+    plan: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

@@ -153,7 +153,7 @@ export async function syncHabitReminders(api: Api): Promise<number> {
         if (at.getTime() <= Date.now() + 5000) continue;
         await Notifications.scheduleNotificationAsync({
           identifier: `${HABIT_PREFIX}${h.id}-${n}`,
-          content: { title: `${h.icon || "🔁"} ${h.name}`, body: h.kind === "avoid" ? "Stay strong today. Open Sakuna to log a clean day." : "Time for your habit. Tap ✓ Done when it's done.", categoryIdentifier: HABIT_CATEGORY, data: { kind: "habit", habitId: h.id } },
+          content: { title: `${h.icon || "🔁"} ${h.name}`, body: h.plan ? `📍 ${h.plan}` : h.kind === "avoid" ? "Stay strong today. Open Sakuna to log a clean day." : "Time for your habit. Tap ✓ Done when it's done.", categoryIdentifier: HABIT_CATEGORY, data: { kind: "habit", habitId: h.id } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
         });
         count++;
