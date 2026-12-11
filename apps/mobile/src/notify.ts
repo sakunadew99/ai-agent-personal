@@ -535,3 +535,20 @@ export async function scheduleTrickyHour(startHour: number | null): Promise<bool
     return true;
   } catch { return false; }
 }
+
+
+/** Wind-down mode: a daily reminder at wind-down time (30 min before bed). null = off. */
+export async function scheduleWindDown(start: string | null): Promise<boolean> {
+  try {
+    if (!(await ready())) return false;
+    await cancelWhere(id => id === "sakuna-winddown");
+    if (!start) return true;
+    const [h, m] = start.split(":").map(Number);
+    await Notifications.scheduleNotificationAsync({
+      identifier: "sakuna-winddown",
+      content: { title: tr("🌙 Wind-down time"), body: tr("Tonight's sleep music and tomorrow's first task are ready."), data: { kind: "winddown" } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: h % 24, minute: m % 60, channelId: CHANNEL },
+    });
+    return true;
+  } catch { return false; }
+}

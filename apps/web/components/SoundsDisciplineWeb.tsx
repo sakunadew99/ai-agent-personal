@@ -50,6 +50,30 @@ export function TodaySoundsWeb({ token, initial }: { token: string; initial?: Ca
   </Card>;
 }
 
+/** Wind-down on the web: tonight's plan, sleep music, a Sinhala sleep affirmation and tomorrow's first task (Shield mode is on the phone). */
+export function WindDownWeb({ token }: { token: string }) {
+  const [v, setV] = useState<Row | null>(null); const [err, setErr] = useState("");
+  const load = useCallback(() => { call<Row>("/winddown", token).then(setV).catch(e => setErr(errText(e))); }, [token]);
+  useEffect(() => { load(); }, [load]);
+  if (!v) return err ? <p className="d-note">{err}</p> : null;
+  const pick = (id: string | null) => void call("/winddown/first", token, { method: "PUT", body: JSON.stringify({ task_id: id }) }).then(load).catch(e => setErr(errText(e)));
+  const music = v.tonight.music as Row | null; const aff = v.tonight.affirmation as Row | null;
+  return <Card kicker={`🌙 Wind-down · ${v.in_window ? "now" : `starts ${v.start}`}`} title={`${v.start} wind down · ${v.bedtime} bed · ${v.wake} up`}>
+    <p className="d-note">Bedtime from {v.bed_from}. Turn on Wind-down mode on the phone (Sleep screen) to pause distracting apps until wake-up.</p>
+    <div className="d-row" style={{ flexWrap: "wrap" }}>
+      {music && <a className="d-btn" href={String(music.url)} target="_blank" rel="noopener noreferrer">▶ {music.title}</a>}
+      {aff && <a className="d-btn ghost" href={String(aff.url)} target="_blank" rel="noopener noreferrer">🪷 {aff.title}</a>}
+    </div>
+    <p style={{ fontSize: 18, fontWeight: 800, margin: "10px 0 2px" }}>{v.tonight.text.si}</p><p className="d-note">{v.tonight.text.en}</p>
+    <p className="d-note" style={{ marginTop: 10 }}>Tomorrow&apos;s first task (shown first on the phone&apos;s alarm screen)</p>
+    {v.first ? <p>🎯 <b>{v.first.title}</b> <button className="text-button" onClick={() => pick(null)}>change</button></p>
+      : <div className="d-chips">{(v.tasks as Row[]).map(t => <button key={t.id} className="d-chip" onClick={() => pick(String(t.id))}>{t.due ? `${t.due} ` : ""}{t.title}</button>)}
+        {!(v.tasks as Row[]).length && <span className="d-note">No tasks for tomorrow yet.</span>}</div>}
+    <ul className="d-list">{(v.steps as string[]).map(s => <li key={s}>{s}</li>)}</ul>
+    {err && <p className="d-note">{err}</p>}
+  </Card>;
+}
+
 const RISK: Record<string, string> = { low: "var(--d-green)", medium: "var(--d-amber, #f5a623)", high: "var(--d-red, #ff5a5a)" };
 const DISC = "#8f7bff";
 const CAL: Record<string, string> = { clean: DISC, won: "var(--d-green)", reset: "var(--d-red, #ff5a5a)", before: "rgba(127,127,127,.25)" };

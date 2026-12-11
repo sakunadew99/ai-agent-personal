@@ -217,6 +217,7 @@ function App() {
       else if (data.kind === "backup") { setTab("More"); setSub("Profile"); }
       else if (data.kind === "payday") { setTab("More"); setSub("Wealth"); }
       else if (data.kind === "tricky") { setTab("More"); setSub("Discipline"); }
+      else if (data.kind === "winddown") { setTab("More"); setSub("Sleep"); }
       else if (data.kind === "roadmap") { setTab("More"); setSub("Roadmap"); }
       else if (data.kind === "budget" || data.kind === "money_coach") { setTab("More"); setSub("Finance"); }
       else if (data.kind === "water") {

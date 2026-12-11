@@ -51,11 +51,18 @@ def _briefing(db: Session, user: User, day: date, streak: int) -> tuple[list[str
     lines: list[str] = []
     facts: dict = {}
     try:
+        from app.services import winddown
+        picked = winddown.morning_line(db, user.id, day)        # chosen last night during wind-down
+        if picked:
+            lines.append(picked)
+            facts["first"] = picked.removeprefix("🎯 First: ")
         t = nudges.today_tasks(db, user.id, day, tz)
         timed = sorted([x for x in t["open"] if x.get("due")], key=lambda x: x["due"])
         if timed:
-            lines.append(f"🗓 First: {timed[0]['due']} {timed[0]['title'][:60]}")
-            facts["first"] = f"{timed[0]['due']} {timed[0]['title'][:60]}"
+            lines.append(f"🗓 {'Next' if picked else 'First'}: {timed[0]['due']} {timed[0]['title'][:60]}")
+            facts.setdefault("first", f"{timed[0]['due']} {timed[0]['title'][:60]}")
+        elif t["open"] and not picked:
+            lines.append(f"🎯 Start with: {t['open'][0]['title'][:60]}")
         if t["open"]:
             lines.append(f"✅ {len(t['open'])} task{'s' if len(t['open']) != 1 else ''} for today")
             facts["tasks"] = [x["title"][:60] for x in t["open"][:3]]

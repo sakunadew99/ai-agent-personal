@@ -9,6 +9,7 @@ import { msg } from "../errors";
 import { isoDay as iso } from "../dates";
 import { HistoryList } from "./HistoryList";
 import { TodaySounds } from "./SoundsScreens";
+import { WindDownCard } from "./WindDownScreens";
 import { dayLabel } from "../dates";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
@@ -49,6 +50,7 @@ export function SleepScreen({ api, onError }: { api: Api; onError: (m: string) =
     <Hero kicker="SLEEP · FROM YOUR PHONE AND MI BAND" title={last ? `${last.hours}` : "—"} accent={last ? "hours last night" : "no data yet"} color="#b48cff"
       sub={last ? `Last phone use ${last.bed} · first use ${last.wake}${last.interruptions ? ` · woke to check the phone ${last.interruptions}×` : ""} · ${last.source}` : "Give Sakuna usage access (Shield) and keep the phone away at night; tomorrow morning you'll see your sleep here."}
       right={<Ring value={last ? Math.min(100, last.minutes / Number(v.target_minutes) * 100) : 0} size={88} color="#b48cff" label={last ? `${Math.round(last.minutes / Number(v.target_minutes) * 100)}%` : "—"} sub="OF TARGET"/>}/>
+    <WindDownCard api={api} onError={onError}/>
     <TodaySounds api={api} onError={onError} initial="sleep"/>
     {nights.length > 0 && <Card><Kicker>{`LAST ${nights.length} NIGHTS · TARGET ${target.toFixed(1)} H`}</Kicker>
       <Bars data={[...nights].reverse().map(n => ({ label: String(n.night).slice(8), value: Number(n.hours), color: Number(n.minutes) >= Number(v.target_minutes) - 30 ? "#b48cff" : C.amber }))}
