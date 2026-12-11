@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Image, Linking, Text, TouchableOpacity, View } from "react-native";
+import { Image, Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
+import { openInApp } from "../browser";
 import { Btn, C, Card, chip, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { msg } from "../errors";
 import { DownloadsCard, NoiseCard } from "./SoundPlayerScreens";
@@ -9,7 +10,8 @@ type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T
 export type SoundCat = "sleep" | "positive" | "energy" | "si_affirm";
 const TINT: Record<SoundCat, string> = { sleep: "#b48cff", positive: "#ffc845", energy: "#ff7a45", si_affirm: "#4fd1c5" };
 
-const play = (url: string) => void Linking.openURL(url).catch(() => undefined);
+/** Plays inside Sakuna (Sakuna's player page); the player has a "YouTube app" button too. */
+const play = (url: string) => openInApp(url, "Today's sounds");
 
 function VideoRow({ v, onPress }: { v: Row; onPress: () => void }) {
   return <TouchableOpacity onPress={onPress} style={{ flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 4 }}>

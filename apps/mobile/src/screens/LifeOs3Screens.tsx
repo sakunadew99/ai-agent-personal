@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Image, Linking, ScrollView, Text, TouchableOpacity, Vibration, View } from "react-native";
+import { Image, ScrollView, Text, TouchableOpacity, Vibration, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import type { ApiRecord as Row } from "../api";
 import { openInApp, type Track } from "../browser";
@@ -95,7 +95,7 @@ function ExerciseSet({ set, onDone }: { set: Row; onDone: () => void }) {
     if (run + 1 < routine.length) { setRun(run + 1); setLeft(Number(routine[run + 1].secs) || 30); }
     else { setRun(null); onDone(); }
   }, [left, run, routine, onDone]);
-  const watch = (b: Row) => void Linking.openURL(String(b.video));
+  const watch = (b: Row) => open(String(b.video), String(b.name || "Technique"));
   const cur = run != null ? routine[run] : null;
   const drills = list.filter(x => x.drill);
   return <>

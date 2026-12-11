@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Linking, Switch, Text, TouchableOpacity, View } from "react-native";
+import { Switch, Text, TouchableOpacity, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import type { ApiRecord as Row } from "../api";
+import { openInApp } from "../browser";
 import { Btn, C, Card, chip, Field, Kicker, Muted, Row as Line } from "../ui";
 import { msg } from "../errors";
 import { AlarmNative, prepareMorning } from "../alarm";
@@ -80,8 +81,8 @@ export function WindDownCard({ api, onError, onNotice, compact }: { api: Api; on
     </TouchableOpacity>
     {open && <>
       <Line>
-        {music && <Btn title="▶ Sleep music" onPress={() => void Linking.openURL(String(music.url))} style={{ flex: 1 }}/>}
-        {aff && <Btn kind="outline" title="🪷 සිංහල" onPress={() => void Linking.openURL(String(aff.url))} style={{ flex: 1 }}/>}
+        {music && <Btn title="▶ Sleep music" onPress={() => openInApp(String(music.url), "Sleep music")} style={{ flex: 1 }}/>}
+        {aff && <Btn kind="outline" title="🪷 සිංහල" onPress={() => openInApp(String(aff.url), "සිංහල affirmations")} style={{ flex: 1 }}/>}
       </Line>
       {music && <Muted small>{`Tonight: ${music.title}${aff ? ` · ${aff.title}` : ""}`}</Muted>}
       <View style={{ padding: 12, borderRadius: 14, backgroundColor: TINT + "22", gap: 2 }}>

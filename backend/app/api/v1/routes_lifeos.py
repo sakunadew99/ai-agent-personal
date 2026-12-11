@@ -3,7 +3,7 @@ import uuid
 from datetime import date
 
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, UploadFile, File
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
@@ -640,10 +640,12 @@ def _media_out(row) -> dict:
 
 
 @router.get("/media")
-def media_list(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def media_list(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Your videos. YouTube ones play through Sakuna's player page (inside the app); the YouTube link is in `youtube_url`."""
     from app.models.entities import MediaItem
+    from app.services import player
     rows = db.scalars(select(MediaItem).where(MediaItem.user_id == user.id).order_by(MediaItem.folder, MediaItem.created_at.desc())).all()
-    items = [_media_out(r) for r in rows]
+    items = player.playable([_media_out(r) for r in rows], player.base(request), ("url", "play_url"))
     return {"items": items, "folders": sorted({i["folder"] for i in items}), "minutes_total": sum(i["minutes_watched"] for i in items),
             "tip": "In Google Drive set the video to 'Anyone with the link' so it can play here. Sakuna stores only the link."}
 
@@ -651,12 +653,14 @@ def media_list(db: Session = Depends(get_db), user: User = Depends(get_current_u
 @router.post("/media", status_code=201)
 def media_add(data: dto.MediaIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     from app.models.entities import MediaItem
-    provider, fid, _ = _media_parse(data.url)
-    exists = db.scalar(select(MediaItem).where(MediaItem.user_id == user.id, MediaItem.url == data.url.strip()))
+    from app.services import player
+    url = player.canonical(data.url.strip())                 # a link from our player page is stored as the YouTube link
+    provider, fid, _ = _media_parse(url)
+    exists = db.scalar(select(MediaItem).where(MediaItem.user_id == user.id, MediaItem.url == url))
     if exists:
         return _media_out(exists)
     title = (data.title or "").strip() or ("Drive folder" if provider == "drive" and not fid else "Drive video" if provider == "drive" else "Video")
-    row = MediaItem(user_id=user.id, title=title[:200], url=data.url.strip(), provider=provider, file_id=fid, folder=data.folder.strip()[:60], minutes_watched=0)
+    row = MediaItem(user_id=user.id, title=title[:200], url=url, provider=provider, file_id=fid, folder=data.folder.strip()[:60], minutes_watched=0)
     db.add(row); db.commit(); db.refresh(row); return _media_out(row)
 
 

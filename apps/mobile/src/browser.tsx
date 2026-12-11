@@ -8,7 +8,7 @@ type WebHandle = { goBack: () => void; reload: () => void };
 const WebView = RNWebView as unknown as React.ComponentType<{ ref?: React.Ref<WebHandle>; source: { uri: string }; style?: object;
   onNavigationStateChange?: (n: WebViewNavigation) => void; onLoadProgress?: (e: { nativeEvent: { progress: number } }) => void;
   onShouldStartLoadWithRequest?: (r: { url: string }) => boolean; [key: string]: unknown }>;
-import type { ApiRecord as Row } from "./api";
+import { getServerUrl, type ApiRecord as Row } from "./api";
 import { C } from "./ui";
 import { isoDay as iso, timeOfDay as hhmm } from "./dates";
 
@@ -18,10 +18,23 @@ export type Track = { category: "study" | "rest" | "entertainment" | "exercise" 
 type Open = { url: string; title?: string; track?: Track };
 
 let listener: ((o: Open | null) => void) | null = null;
+const YT_VIDEO = /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/;
+const PLAYER = /\/api\/v1\/player\/([A-Za-z0-9_-]{11})/;
+/** A YouTube video link -> Sakuna's player page on the API. It plays inside the app (a bare YouTube embed needs a real web
+ *  origin, and a youtube.com link would jump to the YouTube app). Search links and other sites stay as they are. */
+export function playerUrl(url: string): string {
+  const m = /youtube\.com\/results/i.test(url) ? null : YT_VIDEO.exec(url);
+  const base = getServerUrl();
+  return m && /^https?:\/\//.test(base) ? `${base}/api/v1/player/${m[1]}` : url;
+}
+/** For "open outside": our player page goes to YouTube itself (the YouTube app if installed). */
+const outside = (url: string) => { const m = PLAYER.exec(url); return m ? `https://www.youtube.com/watch?v=${m[1]}` : url; };
+
 /** Open a web page inside Sakuna (games, videos, job posts, courses). Falls back to the phone browser for non-http links. */
 export function openInApp(url?: string | null, title?: string, track?: Track) {
   if (!url || !/^https?:\/\//i.test(url)) return;
-  if (listener) listener({ url, title, track }); else void Linking.openURL(url);
+  const u = playerUrl(url);
+  if (listener) listener({ url: u, title, track }); else void Linking.openURL(outside(u));
 }
 
 
@@ -63,7 +76,7 @@ export function BrowserHost({ api, onNotice }: { api: Api; onNotice: (m: string)
           <Text style={s.host} numberOfLines={1}>{`🔒 ${host}${page?.track ? `  ·  ⏱ ${mm}` : ""}`}</Text>
         </View>
         <TouchableOpacity style={s.btn} onPress={() => web.current?.reload()}><Text style={s.btnText}>⟳</Text></TouchableOpacity>
-        <TouchableOpacity style={s.btn} onPress={() => void Linking.openURL(nav.url || page!.url)} accessibilityLabel="Open in browser"><Text style={s.btnText}>↗</Text></TouchableOpacity>
+        <TouchableOpacity style={s.btn} onPress={() => void Linking.openURL(outside(nav.url || page!.url))} accessibilityLabel="Open in browser"><Text style={s.btnText}>↗</Text></TouchableOpacity>
       </View>
       {progress < 1 && <View style={s.track}><View style={[s.fill, { width: `${Math.max(5, progress * 100)}%` }]}/></View>}
       {page && <WebView ref={web} source={{ uri: page.url }} style={{ flex: 1, backgroundColor: "#000" }}

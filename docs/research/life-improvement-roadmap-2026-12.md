@@ -136,6 +136,21 @@ AI, not cached offline), Colombo day rollover.
 API: `GET /bujo/day|month|future|migrate`, `POST /bujo/entries` (accepts Idempotency-Key), `PATCH|DELETE
 /bujo/entries/{id}`, `POST /bujo/act` (done / open / cancel / move; all ids must be yours or nothing changes).
 
+### YouTube inside the app (added 2026-12-11)
+
+`GET /api/v1/player/<video id>` is Sakuna's own player page: a YouTube embed inside a real https page on the API's
+origin, so it plays in the app's viewer (a bare embed link gives YouTube's "Error 153", and a youtube.com link jumps to
+the YouTube app). Public on purpose, like the HQ scene page: it holds only the video id, no personal data; strict CSP.
+
+- **Works on the installed APK (backend only):** Feed hub (For you, Sinhala, Saved / Watch later), Learning feed and
+  My videos now hand out player links, with the real link in `youtube_url`. Links sent back (Save, add to My videos)
+  are stored as the normal YouTube link, so nothing in the database points at the player page.
+- **Next APK:** every YouTube video link the app opens goes to the player (`openInApp` converts it), and Today's sounds,
+  Wind-down sleep music, News digest and sports drills open inside Sakuna instead of the YouTube app. The player page
+  has a "YouTube app" button for when you want the real app (e.g. background play).
+- YouTube *search* links (Mindset, Fitness, Kegel, Learn anything) still open YouTube search in the viewer: there is no
+  YouTube search key, and no scraping.
+
 ## Sources
 
 - Lally P. et al. (2010). How are habits formed. *Eur J Soc Psychol* 40(6). Summaries: [UCL news](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit), [UCL blog](https://blogs.ucl.ac.uk/bsh/2012/06/29/busting-the-21-days-habit-formation-myth/)

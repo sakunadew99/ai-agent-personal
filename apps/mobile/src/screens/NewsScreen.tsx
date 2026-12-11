@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Linking, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 import { peek, type ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { Hero, Ring, SplitBar } from "../charts";
 import { msg } from "../errors";
+import { openInApp } from "../browser";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const SECTIONS: [string, string][] = [["lanka", "🇱🇰 Sri Lanka and CSE markets"], ["tech", "🤖 AI and tech"], ["learn", "💡 Worth learning"]];
 const TOPICS = ["ai", "tech", "sri_lanka", "markets", "learning", "other"] as const;
 const ago = (iso: string) => { const h = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 3600000)); return h < 1 ? "just now" : h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`; };
-const open = (url: string) => { if (/^https?:\/\//.test(url)) void Linking.openURL(url); };
+const open = (url: string) => openInApp(url);          // articles and videos open inside Sakuna (videos in its player)
 
 /** Daily news digest: public feeds ranked by your interests (plain code); optional AI "why it matters". */
 export function NewsScreen({ api, onError, onNotice }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void }) {

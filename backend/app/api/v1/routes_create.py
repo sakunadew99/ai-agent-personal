@@ -2,7 +2,7 @@
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -487,19 +487,20 @@ def body_delete(row_id: uuid.UUID, db: Session = Depends(get_db), user: User = D
 # ---------------- learning feed: only educational, motivational and psychology content
 
 @router.get("/learn-feed")
-def learn_feed(channels: str = Query(default="", max_length=600), shorts: bool = False, ai: bool = False,
+def learn_feed(request: Request, channels: str = Query(default="", max_length=600), shorts: bool = False, ai: bool = False,
                only: str | None = Query(default=None, pattern="^(technology|educational|motivational|psychology)$"), user: User = Depends(get_current_user)):
-    """Latest videos from trusted channels (+ yours), auto-filtered to learning topics, with what was hidden and why."""
-    from app.services import learn_feed as lf
-    return lf.feed([c.strip() for c in channels.split(",") if c.strip()], shorts, ai, only)
+    """Latest videos from trusted channels (+ yours), auto-filtered to learning topics, with what was hidden and why.
+    Video links open Sakuna's player page (plays inside the app); the YouTube link is in `youtube_url`."""
+    from app.services import learn_feed as lf, player
+    return player.playable(lf.feed([c.strip() for c in channels.split(",") if c.strip()], shorts, ai, only), player.base(request))
 
 
 @router.post("/learn-feed/link", status_code=201)
 def learn_link(data: dto.LearnLinkIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Save a TikTok / Facebook / YouTube / Instagram link if its caption is educational, motivational or psychology."""
     from app.models.entities import MediaItem
-    from app.services import learn_feed as lf
-    url = data.url.strip()
+    from app.services import learn_feed as lf, player
+    url = player.canonical(data.url.strip())
     plat = lf.platform_of(url)
     if not url.lower().startswith("https://") or plat is None:
         raise HTTPException(422, "Paste an https link from LinkedIn, TikTok, Facebook, YouTube, Instagram, TED, Vimeo, Coursera or Khan Academy")
@@ -558,17 +559,20 @@ def learning_hub(channels: str = Query(default="", max_length=600), only: str | 
 # ---------------- Feed Hub: For you, Sinhala, Saved / Watch later
 
 @router.get("/feed/today")
-def feed_today(channels: str = Query(default="", max_length=600), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Daily pick, learn something today, the top items for you, Sinhala picks and your learning this week."""
-    from app.services import feed_hub
-    out = feed_hub.today(db, user.id, [c.strip() for c in channels.split(",") if c.strip()], _today(db, user)); db.commit(); return out
+def feed_today(request: Request, channels: str = Query(default="", max_length=600), db: Session = Depends(get_db),
+               user: User = Depends(get_current_user)):
+    """Daily pick, learn something today, the top items for you, Sinhala picks and your learning this week.
+    Video links open Sakuna's player page (plays inside the app); the YouTube link is in `youtube_url`."""
+    from app.services import feed_hub, player
+    out = feed_hub.today(db, user.id, [c.strip() for c in channels.split(",") if c.strip()], _today(db, user)); db.commit()
+    return player.playable(out, player.base(request))
 
 
 @router.get("/feed/sinhala")
-def feed_sinhala(user: User = Depends(get_current_user)):
+def feed_sinhala(request: Request, user: User = Depends(get_current_user)):
     """Learning videos from the approved Sinhala channels (technology, motivation, psychology) and BBC News සිංහල."""
-    from app.services import feed_hub
-    return feed_hub.sinhala()
+    from app.services import feed_hub, player
+    return player.playable(feed_hub.sinhala(), player.base(request))
 
 
 @router.get("/feed/podcasts")
@@ -579,17 +583,18 @@ def feed_podcasts(lang: str = Query(default="all", pattern="^(all|si|en|de)$"), 
 
 
 @router.get("/feed/saved")
-def feed_saved(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def feed_saved(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """What you saved and your Watch later list (newest first)."""
-    from app.services import feed_hub
-    return feed_hub.saved_list(db, user.id)
+    from app.services import feed_hub, player
+    return player.playable(feed_hub.saved_list(db, user.id), player.base(request))
 
 
 @router.post("/feed/saved", status_code=201)
 def feed_save(data: dto.FeedSaveIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Save a video / article (or put it on Watch later). Saving the same link twice keeps one."""
-    from app.services import feed_hub
-    out = feed_hub.save(db, user.id, data.url, data.title, data.category, data.later, data.item_id, data.channel_id); db.commit(); return out
+    from app.services import feed_hub, player
+    out = feed_hub.save(db, user.id, player.canonical(data.url.strip()), data.title, data.category, data.later, data.item_id, data.channel_id)
+    db.commit(); return out
 
 
 @router.delete("/feed/saved/{item_id}", status_code=204)
