@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { openInApp } from "../browser";
 import * as SecureStore from "expo-secure-store";
 import type { ApiRecord as Row } from "../api";
 import { Hero, Segments, SplitBar, StatTile, TileRow } from "../charts";
@@ -123,7 +124,7 @@ export function GermanyFinder({ api, onError, onNotice, onSaved }: { api: Api; o
           </View>}
           <Line>
             {c.saved_id ? <Badge>✓ in your tracker</Badge> : <Btn title="Save to tracker" onPress={() => void save(c.id)}/>}
-            <Btn kind="link" title="DAAD page ↗" onPress={() => void Linking.openURL(c.link)}/>
+            <Btn kind="link" title="DAAD page ↗" onPress={() => openInApp(c.link, "DAAD")}/>
           </Line>
         </Card>;
       })}

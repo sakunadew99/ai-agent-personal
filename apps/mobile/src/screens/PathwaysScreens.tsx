@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Linking, Share, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Share, Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { openInApp } from "../browser";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
@@ -42,7 +42,7 @@ export function SportsScreen({ api, onError, onNotice }: { api: Api; onError: (m
       <Card style={{ gap: 6 }}><Kicker>ONLINE OR INSTRUCTOR?</Kicker><Text style={{ color: C.text }}>{`💻 ${p.online_ok}`}</Text><Text style={{ color: C.text }}>{`🧑‍🏫 ${p.needs_instructor}`}</Text></Card>
       <Card style={{ gap: 6 }}><Kicker>FIND A CLUB OR POOL</Kicker>
         <Field value={city} onChangeText={setCity} placeholder="Your city" onSubmitEditing={load}/>
-        <Line><Btn title="📍 Near me on Maps" onPress={() => void Linking.openURL(p.links.find_near_you)} style={{ flex: 1 }}/>
+        <Line><Btn title="📍 Near me on Maps" onPress={() => openInApp(p.links.find_near_you, `${p.name} near you`)} style={{ flex: 1 }}/>
           <Btn kind="outline" title="▶ Videos" onPress={() => openInApp(p.links.videos, `${p.name} basics`, { category: "study", note: `${p.name} learning` })} style={{ flex: 1 }}/></Line>
         <Muted small>How to choose:</Muted>{(p.choose_a_club as string[]).map(c => <Text key={c} style={{ color: C.text }}>{`✓ ${c}`}</Text>)}</Card>
       <Card style={{ gap: 4 }}><Kicker>FIRST MONTH</Kicker>{(p.first_month as string[]).map(c => <Text key={c} style={{ color: C.text }}>{`• ${c}`}</Text>)}</Card>

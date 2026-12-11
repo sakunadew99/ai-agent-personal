@@ -33,7 +33,8 @@ const outside = (url: string) => { const m = PLAYER.exec(url); return m ? `https
 /** Open a web page inside Sakuna (games, videos, job posts, courses). Falls back to the phone browser for non-http links. */
 export function openInApp(url?: string | null, title?: string, track?: Track) {
   if (!url || !/^https?:\/\//i.test(url)) return;
-  const u = playerUrl(url);
+  // Release builds only load encrypted pages, so an old http:// link is tried as https:// inside Sakuna (nearly every site has it).
+  const u = playerUrl(__DEV__ ? url : url.replace(/^http:\/\//i, "https://"));
   if (listener) listener({ url: u, title, track }); else void Linking.openURL(outside(u));
 }
 

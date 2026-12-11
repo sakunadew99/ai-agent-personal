@@ -103,7 +103,7 @@ export function TravelScreen({ api, onError, onNotice }: { api: Api; onError: (m
           <Line><Text style={{ color: C.text, flex: 1, fontWeight: "900" }}>Total</Text><Text style={{ color: "#4fd1c5", fontWeight: "900" }}>{`Rs ${Number(plan.total_lkr).toLocaleString()} · ${plan.local_currency.code} ${Number(plan.local_currency.total).toLocaleString()}`}</Text></Line></>}
       <Muted small>{`Per person ≈ Rs ${Number(plan.per_person_lkr).toLocaleString()} (USD ${plan.usd_lkr}). ${plan.note}`}</Muted>
       {plan.visa && <Text style={{ color: C.amber }}>{plan.visa}</Text>}
-      <Line><Btn kind="outline" title="🗺 Directions" onPress={() => void Linking.openURL(plan.maps.directions)} style={{ flex: 1 }}/>
+      <Line><Btn kind="outline" title="🗺 Directions" onPress={() => openInApp(plan.maps.directions, "Directions")} style={{ flex: 1 }}/>
         {plan.advisory && <Btn kind="outline" title="🛡 Travel advice" onPress={() => openInApp(plan.advisory, "Official travel advice")} style={{ flex: 1 }}/>}</Line>
       <Btn title="⭐ Add to my wish list" onPress={wish}/>
     </Card>}

@@ -2,7 +2,8 @@ import * as DocumentPicker from "expo-document-picker";
 import { InvestInsights } from "./InvestInsights";
 import { EditHolding } from "./EditKit";
 import React, { useCallback, useEffect, useState } from "react";
-import { Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { openInApp } from "../browser";
 
 import { peek, type ApiRecord as Row } from "../api";
 import { Badge, Btn, C, Card, Empty, H2, Kicker, Muted, Progress, Row as Line, Screen } from "../ui";
@@ -206,7 +207,7 @@ function SymbolSheet({ api, symbol, watch, holding, onClose, onError, onNotice }
       {d?.research?.ai && <View style={{ gap: 4 }}><Text style={s.body}>{d.research.ai.summary}</Text>
         {(d.research.ai.positives as string[]).map(x => <Text key={x} style={[s.body, { color: C.green }]}>＋ {x}</Text>)}
         {(d.research.ai.risks as string[]).map(x => <Text key={x} style={[s.body, { color: C.red }]}>− {x}</Text>)}</View>}
-      {((d?.research?.news as Row[]) || []).map(n => <TouchableOpacity key={n.url} onPress={() => { if (/^https?:\/\//.test(n.url)) void Linking.openURL(n.url); }}>
+      {((d?.research?.news as Row[]) || []).map(n => <TouchableOpacity key={n.url} onPress={() => openInApp(n.url, n.title)}>
         <Text style={s.news}>• {n.title}</Text></TouchableOpacity>)}
       {d && !(d.research.news as Row[]).length && <Muted small>No recent stories about this company in your news feeds.</Muted>}
       <Muted small>{d?.research?.disclaimer}</Muted>

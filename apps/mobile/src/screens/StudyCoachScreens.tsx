@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, Text, TouchableOpacity, View } from "react-native";
+import { openInApp } from "../browser";
 import type { ApiRecord as Row } from "../api";
 import { GermanyFinder } from "./GermanyFinder";
 import { Badge, Btn, C, Card, Chips, Empty, Field, H2, Kicker, Muted, Row as Line, Screen } from "../ui";
@@ -102,7 +103,7 @@ export function StudyScreen({ api, onError, onNotice }: { api: Api; onError: (m:
           <Chips options={STAGES} value={p.stage} onChange={stage => run(api(`/study/programs/${p.id}`, "PATCH", { stage }), "Stage updated.")}/>
           <Line style={{ flexWrap: "wrap" }}>
             <Btn kind="outline" title="I checked the official page" onPress={() => run(api(`/study/programs/${p.id}`, "PATCH", { verified: true }), "Verified today.")}/>
-            {!!p.link && <Btn kind="link" title="Open page ↗" onPress={() => void Linking.openURL(p.link)}/>}
+            {!!p.link && <Btn kind="link" title="Open page ↗" onPress={() => openInApp(p.link, p.name || "Program")}/>}
           </Line>
           {reqs.length ? reqs.map(r => <TouchableOpacity key={r.id} onPress={() => run(api(`/study/requirements/${r.id}`, "PATCH", { status: r.status === "done" ? "todo" : "done" }), "Updated.")}>
             <Line><Text style={{ color: r.status === "done" ? C.green : C.text }}>{r.status === "done" ? "☑" : "☐"}</Text>
