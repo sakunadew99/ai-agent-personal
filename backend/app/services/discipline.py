@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.entities import DisciplineEvent, DisciplineGoal
+from app.models.entities import DisciplineEvent, DisciplineGoal, DisciplineScore
 
 KINDS = {"porn_free": "Porn-free", "nofap": "No-fap", "screen": "Less late-night scrolling", "custom": "My own goal"}
 TRIGGERS = {"boredom": "Boredom", "stress": "Stress", "loneliness": "Loneliness", "late_night": "Late night / in bed", "tired": "Tired",
@@ -30,6 +30,30 @@ BY_TRIGGER = {
     "habit": ["Change the place: leave the room", "Do the planned replacement for this time", "Set Shield for this hour every day"],
     "other": ["Get up and change what you're doing for 10 minutes", "Cold water on face", "10-minute walk"],
 }
+# Lapse review: where you were and what happened just before. Relapse prevention treats a slip as something to learn
+# from (the "I've ruined it anyway" feeling is what turns one slip into many); each answer suggests an if-then plan.
+PLACES = {"bed": "In bed", "bathroom": "Bathroom", "desk": "At the desk / computer", "sofa": "Sofa / living room",
+          "out": "Out / travelling", "other": "Somewhere else"}
+CUES = {"phone_in_bed": "Phone in bed", "scrolling": "Scrolling social media / Shorts", "searching": "Browsing or searching",
+        "alone": "Alone at home", "conflict": "An argument or bad news", "alcohol": "After drinking",
+        "nothing_planned": "Nothing planned", "stayed_up": "Stayed up late", "other": "Something else"}
+PLAN_IDEAS = {   # the "then" part of an if-then plan (at most 68 characters, like every plan)
+    "phone_in_bed": "charge the phone outside the bedroom and read a paper book",
+    "scrolling": "close the app, turn on Shield and stand up",
+    "searching": "close the browser and check the adult filter is on",
+    "alone": "go somewhere with people or call a friend",
+    "conflict": "walk for 10 minutes, then write down what upset me",
+    "alcohol": "turn on Shield before drinking and keep the phone away",
+    "nothing_planned": "start my planned evening activity right away",
+    "stayed_up": "go to bed by 23:00 with the phone outside the room",
+    "bed": "put the phone outside the bedroom right away",
+    "bathroom": "leave the phone outside the bathroom",
+    "desk": "turn on Shield and work with the door open",
+    "sofa": "get up, go outside or start a task with my hands",
+    "out": "turn on Shield and keep the phone in my bag",
+    "other": "leave the room and do 20 squats",
+}
+
 MILESTONES = [1, 3, 7, 14, 30, 60, 90, 180, 365]
 MOTIVATION = [
     "Every urge you ride out makes the next one a little weaker. You've done it before; you can do it now.",
@@ -86,7 +110,24 @@ LESSONS = [
     "Count the tough moments you win, not only the slips. Wins teach your brain what works.",
     "Cold water on your face slows your heart rate and can calm you within a minute.",
     "Total good days matter more than one perfect streak. Every day still counts after a reset.",
+    "Feeling bad about porn can come from losing control, or from it clashing with your own values. Both are real. Name your reason.",
+    "There's no good evidence for NoFap 'superpowers' or a 'flatline'. The real gains are time, focus and living by your own values.",
+    "Masturbation itself isn't harmful. A no-fap goal is a personal choice, not a health rule: keep it if it helps you.",
+    "Try: \"I'm having the thought that I need to look.\" The thought is there; you don't have to obey it.",
+    "Urge surfing is part of mindfulness-based relapse prevention, which has been tested in trials. It's a skill: it gets easier.",
+    "The monthly self-check measures how much space porn takes in your life, not only your streak. Watch the trend.",
 ]
+SELF_CHECK = [   # PPCS-6 (Bőthe et al. 2020); asked about the last 4 weeks here (the paper asks about 6 months)
+    "I felt that porn is an important part of my life.",
+    "I felt that I had to watch more and more porn for satisfaction.",
+    "I became stressed when something prevented me from watching porn.",
+    "When I vowed not to watch porn anymore, I could only do it for a short period of time.",
+    "I released my tension by watching porn.",
+    "I neglected other leisure activities as a result of watching porn.",
+]
+SELF_CHECK_SCALE = ["Never", "Rarely", "Occasionally", "Sometimes", "Often", "Very often", "All the time"]
+SELF_CHECK_EVERY = 28
+SELF_CHECK_KINDS = ("porn_free", "nofap")
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 CALENDAR_DAYS = 84
 
@@ -143,8 +184,21 @@ def patterns(events, today: date, slept_by_day: dict[date, float]) -> dict:
             sleep_link = (f"Tough moments came on {round(a * 100)}% of days after a short night (under 6 h) "
                           f"vs {round(b * 100)}% after a good night. Sleep is part of your plan.")
     top_day = max(range(7), key=lambda i: days[i]) if sum(days) >= 4 else None
+    where = Counter(e.place for e in recent if getattr(e, "place", None))
+    before = Counter(e.cue for e in recent if getattr(e, "cue", None))
+    lapse = None
+    if sum(where.values()) + sum(before.values()) >= 2:
+        bits = []
+        if where:
+            bits.append(PLACES.get(where.most_common(1)[0][0], "").lower())
+        if before:
+            bits.append(f"after {CUES.get(before.most_common(1)[0][0], '').lower()}")
+        lapse = "Tough moments mostly come: " + " · ".join(b for b in bits if b)
     return {"hours": hours, "weekdays": days, "peak": peak_window(hours), "top_day": DAYS[top_day] if top_day is not None else None,
-            "sleep_link": sleep_link, "events_60d": len(recent)}
+            "sleep_link": sleep_link, "events_60d": len(recent),
+            "where": [{"key": k, "label": PLACES.get(k, k), "count": v} for k, v in where.most_common()],
+            "before": [{"key": k, "label": CUES.get(k, k), "count": v} for k, v in before.most_common()],
+            "lapse_line": lapse}
 
 
 def risk(events, today: date, hour: int, streak: int, slept: float | None, mission_done: bool, pat: dict) -> dict:
@@ -205,7 +259,50 @@ def goal_out(db: Session, g: DisciplineGoal, today: date) -> dict:
     events = db.scalars(select(DisciplineEvent).where(DisciplineEvent.goal_id == g.id).order_by(DisciplineEvent.created_at.desc())).all()
     streak = _streak(g, today)
     best = max(g.best_streak, streak)
-    return {**_basic(db, g, today, events, streak, best), **_pro(db, g, today, events, streak)}
+    return {**_basic(db, g, today, events, streak, best), **_pro(db, g, today, events, streak), "self_check": self_check_out(db, g, today)}
+
+
+# ---- Monthly self-check (PPCS-6): your own trend, never a diagnosis
+
+def self_check_out(db: Session, g: DisciplineGoal, today: date) -> dict | None:
+    if g.kind not in SELF_CHECK_KINDS:
+        return None
+    rows = db.scalars(select(DisciplineScore).where(DisciplineScore.user_id == g.user_id, DisciplineScore.goal_id == g.id)
+                      .order_by(DisciplineScore.taken_on.desc()).limit(12)).all()
+    last = rows[0] if rows else None
+    due = last is None or (today - last.taken_on).days >= SELF_CHECK_EVERY
+    trend = None
+    if len(rows) >= 2:
+        first = rows[-1]
+        if last.total < first.total:
+            trend = f"Your score went from {first.total} to {last.total} since {first.taken_on:%d %b}. Porn takes up less of your life now."
+        elif last.total > first.total:
+            trend = (f"Your score went up from {first.total} to {last.total} since {first.taken_on:%d %b}. Worth noticing: look at what "
+                     "changed, and think about talking to someone you trust or a counsellor.")
+        else:
+            trend = f"About the same as on {first.taken_on:%d %b} ({last.total})."
+    return {"due": due, "every_days": SELF_CHECK_EVERY, "next_on": (last.taken_on + timedelta(days=SELF_CHECK_EVERY)) if last else today,
+            "questions": SELF_CHECK, "scale": SELF_CHECK_SCALE, "trend": trend,
+            "about": ("6 questions about the last 4 weeks (the PPCS-6 scale from research). Scores run from 6 to 42; lower means porn "
+                      "takes up less of your life. It shows your own trend, not a diagnosis."),
+            "last": {"id": last.id, "date": last.taken_on, "total": last.total} if last else None,
+            "history": [{"id": r.id, "date": r.taken_on, "total": r.total} for r in reversed(rows)]}
+
+
+def save_self_check(db: Session, g: DisciplineGoal, today: date, answers: list[int]) -> None:
+    if g.kind not in SELF_CHECK_KINDS:
+        raise HTTPException(422, "The self-check is for porn-free and no-fap goals.")
+    if len(answers) != len(SELF_CHECK) or any(not 1 <= a <= 7 for a in answers):
+        raise HTTPException(422, "Answer all 6 questions (1 to 7).")
+    row = db.scalar(select(DisciplineScore).where(DisciplineScore.user_id == g.user_id, DisciplineScore.goal_id == g.id,
+                                                  DisciplineScore.taken_on == today))
+    if row is None:
+        row = DisciplineScore(user_id=g.user_id, goal_id=g.id, taken_on=today, answers=list(answers), total=sum(answers))
+        db.add(row)
+    else:                                   # taken again the same day: the newer answers count
+        from app.core.clock import now_utc
+        row.answers, row.total, row.updated_at = list(answers), sum(answers), now_utc()
+    db.flush()
 
 
 def _pro(db: Session, g: DisciplineGoal, today: date, events, streak: int) -> dict:
@@ -257,7 +354,7 @@ def _basic(db: Session, g: DisciplineGoal, today: date, events, streak: int, bes
             "triggers_30d": [{"trigger": k, "label": TRIGGERS.get(k, k), "count": v} for k, v in trig.most_common()],
             "late_night_urges_30d": night, "insights": insights,
             "recent": [{"id": e.id, "kind": e.kind, "trigger": e.trigger, "intensity": e.intensity, "action": e.action, "stayed": e.stayed,
-                        "note": e.note, "date": e.local_date, "hour": e.local_hour} for e in events[:15]]}
+                        "note": e.note, "place": e.place, "cue": e.cue, "date": e.local_date, "hour": e.local_hour} for e in events[:15]]}
 
 
 def _slip_days(events) -> int:
@@ -291,12 +388,26 @@ def mark_mission(g: DisciplineGoal, today: date, done: bool = True) -> None:
     g.missions = sorted(days)[-400:] or None
 
 
+def plan_idea(trigger: str | None, place: str | None, cue: str | None) -> dict | None:
+    """An if-then plan from a lapse review: the trigger is the "if", what came just before picks the "then"."""
+    text = PLAN_IDEAS.get(cue or "") or PLAN_IDEAS.get(place or "")
+    if not trigger or not text:
+        return None
+    return {"trigger": trigger, "trigger_label": TRIGGERS.get(trigger, trigger), "text": text}
+
+
 def record(db: Session, g: DisciplineGoal, kind: str, today: date, hour: int, trigger: str | None = None, intensity: int | None = None,
-           action: str | None = None, stayed: bool | None = None, note: str | None = None) -> dict:
+           action: str | None = None, stayed: bool | None = None, note: str | None = None, place: str | None = None,
+           cue: str | None = None) -> dict:
     if trigger and trigger not in TRIGGERS:
         raise HTTPException(422, f"trigger must be one of {', '.join(TRIGGERS)}")
+    if place and place not in PLACES:
+        raise HTTPException(422, f"place must be one of {', '.join(PLACES)}")
+    if cue and cue not in CUES:
+        raise HTTPException(422, f"cue must be one of {', '.join(CUES)}")
     db.add(DisciplineEvent(user_id=g.user_id, goal_id=g.id, kind=kind, trigger=trigger, intensity=intensity, action=(action or None) and action[:80],
-                           stayed=stayed, note=(note or "").strip()[:2000] or None, local_date=today, local_hour=hour))
+                           stayed=stayed, note=(note or "").strip()[:2000] or None, place=place or None, cue=cue or None,
+                           local_date=today, local_hour=hour))
     reply: dict = {"kind": kind}
     if kind == "reset":
         g.best_streak = max(g.best_streak, _streak(g, today))
@@ -305,6 +416,9 @@ def record(db: Session, g: DisciplineGoal, kind: str, today: date, hour: int, tr
         reply["message"] = ("Thank you for being honest. A reset isn't failure: your best streak and every clean day still count. "
                             "What happened just before? Noticing it is how the next streak gets longer.")
         reply["suggestions"] = suggestions(g, trigger, hour)
+        idea = plan_idea(trigger, place, cue)
+        if idea and (g.plans or {}).get(trigger or "") != idea["text"]:
+            reply["plan_idea"] = idea
     elif kind == "urge":
         reply["message"] = "Good that you checked in. Urges rise and then fall. Pick one thing below and do it for 10 minutes; I'll be here."
         reply["suggestions"] = suggestions(g, trigger, hour)

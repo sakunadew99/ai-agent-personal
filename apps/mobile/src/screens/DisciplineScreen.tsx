@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Animated, Easing, Linking, Modal, Switch, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Animated, AppState, Easing, Linking, Modal, Switch, Text, TouchableOpacity, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import type { ApiRecord as Row } from "../api";
 import { Bars, Hero, Meter, Ring } from "../charts";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { msg } from "../errors";
-import { Shield, parseLists, errorText } from "../shield";
+import { Shield, parseLists, errorText, filterStatus, setFilterWatch, type FilterStatus } from "../shield";
 import { scheduleTrickyHour } from "../notify";
 import { ShareWeekCard } from "./QuickWins";
 
@@ -147,10 +147,15 @@ function RiskCard({ g }: { g: Row }) {
   </Card>;
 }
 
-function MissionCard({ api, g, onChange, onError, onNotice }: { api: Api; g: Row; onChange: (g: Row) => void; onError: (m: string) => void; onNotice: (m: string) => void }) {
+function MissionCard({ api, g, onChange, onError, onNotice, filterOn }: { api: Api; g: Row; onChange: (g: Row) => void; onError: (m: string) => void;
+  onNotice: (m: string) => void; filterOn?: boolean }) {
   const p = g.phase as Row; const m = g.mission as Row;
-  const mark = (done: boolean) => void api<Row>(`/discipline/goals/${g.id}/mission`, "POST", { done }).then(x => { onChange(x); if (done) onNotice("Mission done ✓ +5 XP"); })
-    .catch(e => onError(msg(e)));
+  const mark = (done: boolean, note = "Mission done ✓ +5 XP") => void api<Row>(`/discipline/goals/${g.id}/mission`, "POST", { done })
+    .then(x => { onChange(x); if (done) onNotice(note); }).catch(e => onError(msg(e)));
+  const auto = useRef(false);
+  useEffect(() => {      // "Turn on the adult-site filter": the phone can see it's on, so it ticks itself once
+    if (filterOn && !m.done && !auto.current && /adult-site filter/i.test(String(m.text))) { auto.current = true; mark(true, "🛡 Your filter is on: mission done ✓ +5 XP"); }
+  }, [filterOn, m.done, m.text]);   // eslint-disable-line react-hooks/exhaustive-deps
   return <Card style={{ gap: 8 }}>
     <Kicker>{`🗺 90-DAY PROGRAMME · ${String(p.name).toUpperCase()}${p.of ? ` · DAY ${p.day} OF ${p.of}` : ""}`}</Kicker>
     <View style={{ flexDirection: "row", gap: 4 }}>{(p.phases as string[]).map((x, i) => <View key={x} style={{ flex: 1, gap: 3 }}>
@@ -191,6 +196,66 @@ function PatternsCard({ g }: { g: Row }) {
     <Bars height={80} data={["M", "T", "W", "T", "F", "S", "S"].map((l, i) => ({ label: l, value: wd[i], color: TINT }))}/>
     {pt.top_day && <Text style={{ color: C.text }}>{`Toughest day: ${pt.top_day} · tricky time ${pt.peak.label}`}</Text>}
     {pt.sleep_link && <Text style={{ color: C.text, lineHeight: 21 }}>{`😴 ${pt.sleep_link}`}</Text>}
+    {pt.lapse_line && <Text style={{ color: C.text, lineHeight: 21 }}>{`📍 ${pt.lapse_line}`}</Text>}
+    {((pt.where as Row[] | undefined) || []).length + ((pt.before as Row[] | undefined) || []).length > 0 && <Muted small>
+      {[...((pt.where as Row[] | undefined) || []), ...((pt.before as Row[] | undefined) || [])].map(x => `${x.label} ×${x.count}`).join(" · ")}</Muted>}
+  </Card>;
+}
+
+/** Monthly self-check (PPCS-6): 6 questions about the last 4 weeks, 1 (never) to 7 (all the time). Your own trend, not a diagnosis. */
+function SelfCheckCard({ api, g, onChange, onError, onNotice }: { api: Api; g: Row; onChange: (g: Row) => void; onError: (m: string) => void; onNotice: (m: string) => void }) {
+  const sc = g.self_check as Row | null | undefined;
+  const [open, setOpen] = useState(false); const [ans, setAns] = useState<number[]>([0, 0, 0, 0, 0, 0]);
+  if (!sc) return null;
+  const qs = sc.questions as string[]; const scale = sc.scale as string[]; const hist = (sc.history as Row[]) || [];
+  const save = () => void api<Row>(`/discipline/goals/${g.id}/self-check`, "POST", { answers: ans }).then(x => {
+    onChange(x); setOpen(false); setAns([0, 0, 0, 0, 0, 0]); onNotice(`Self-check saved: ${ans.reduce((a, b) => a + b, 0)} of 42. Lower is better.`);
+  }).catch(e => onError(msg(e)));
+  const removeLast = () => sc.last && Alert.alert("Delete this self-check?", `${sc.last.date} · score ${sc.last.total}`, [{ text: "Keep", style: "cancel" },
+    { text: "Delete", style: "destructive", onPress: () => void api(`/discipline/self-checks/${sc.last.id}`, "DELETE")
+      .then(() => api<Row>("/discipline")).then(d => { const x = (d.goals as Row[]).find(y => y.id === g.id); if (x) onChange(x); }).catch(e => onError(msg(e))) }]);
+  return <Card style={{ gap: 8, borderColor: sc.due ? TINT : C.line }}>
+    <Kicker>{`🧪 MONTHLY SELF-CHECK${sc.last ? ` · LAST ${sc.last.total}/42` : ""}`}</Kicker>
+    <Muted small>{sc.about}</Muted>
+    {hist.length > 1 && <Bars height={80} data={hist.map(h => ({ label: String(h.date).slice(5), value: Number(h.total), color: TINT }))}/>}
+    {sc.trend && <Text style={{ color: C.text, lineHeight: 21 }}>{sc.trend}</Text>}
+    {!open ? <Line>
+      <Btn kind={sc.due ? "primary" : "outline"} title={sc.due ? "Take it now (1 min)" : `Next one from ${sc.next_on}`} onPress={() => setOpen(true)} style={{ flex: 1 }}/>
+      {sc.last && <Btn kind="link" title="Delete last" onPress={removeLast}/>}
+    </Line> : <View style={{ gap: 10 }}>
+      <Muted small>{`In the last 4 weeks… 1 = ${scale[0]}, 4 = ${scale[3]}, 7 = ${scale[6]}`}</Muted>
+      {qs.map((q, i) => <View key={q} style={{ gap: 4 }}>
+        <Text style={{ color: C.text, lineHeight: 20 }}>{`${i + 1}. ${q}`}</Text>
+        <View style={{ flexDirection: "row", gap: 4 }}>{[1, 2, 3, 4, 5, 6, 7].map(n => <View key={n} style={{ flex: 1 }}>
+          <Pill label={String(n)} on={ans[i] === n} onPress={() => setAns(a => a.map((x, j) => (j === i ? n : x)))}/></View>)}</View>
+        {ans[i] > 0 && <Muted small>{scale[ans[i] - 1]}</Muted>}
+      </View>)}
+      <Line><Btn kind="link" title="Cancel" onPress={() => setOpen(false)}/><View style={{ flex: 1 }}/>
+        <Btn title={ans.every(x => x > 0) ? `Save · ${ans.reduce((a, b) => a + b, 0)}/42` : `${ans.filter(x => x > 0).length} of 6 answered`} onPress={() => { if (ans.every(x => x > 0)) save(); }}/></Line>
+    </View>}
+  </Card>;
+}
+
+/** Is the adult-site filter (Private DNS) on? Read on the phone; plus the Strict Mode reminder switch. */
+function FilterCard({ b, f, onWatch }: { b: Row; f: FilterStatus | null; onWatch: (on: boolean) => void }) {
+  const open = () => { try { if (Shield?.openNetworkSettings) { Shield.openNetworkSettings(); return; } } catch { /* fall back */ }
+    void Linking.sendIntent("android.settings.WIRELESS_SETTINGS").catch(() => Linking.openSettings()); };
+  const color = !f ? C.line : f.on ? C.green : C.amber;
+  return <Card style={{ gap: 6, borderColor: color }}>
+    <Kicker>{!f ? "🛡 ADULT-SITE FILTER" : f.on ? `🛡 FILTER ON · ${f.filter.toUpperCase()}` : f.active && f.host ? "⚠️ PRIVATE DNS ISN'T A FAMILY FILTER" : "⚠️ ADULT-SITE FILTER IS OFF"}</Kicker>
+    {f && !f.on && <Text style={{ color: C.text, lineHeight: 21 }}>{f.host ? `Your Private DNS is ${f.host}, which doesn't block adult sites. Switch to one of these:` : "Turn it on once and it filters adult sites in every app and browser on the phone:"}</Text>}
+    {f?.on && <Muted small>Adult sites are filtered for the whole phone. Shield's own list (720,000 sites) is the backup inside browsers.</Muted>}
+    <Text style={{ color: C.text, lineHeight: 21 }}>{b.dns_how}</Text>
+    {(b.dns as Row[]).map(d => <View key={d.host} style={{ padding: 10, borderRadius: 12, backgroundColor: f?.host === d.host ? C.green + "22" : C.panel2 }}>
+      <Text style={{ color: C.muted, fontSize: 11, fontWeight: "800" }}>{`${d.name}${f?.host === d.host ? " · IN USE" : ""}`}</Text>
+      <Text selectable style={{ color: TINT, fontWeight: "800" }}>{d.host}</Text>{d.note ? <Muted small>{d.note}</Muted> : null}</View>)}
+    <Btn kind="outline" title="Open network settings" onPress={open}/>
+    <Muted small>Long-press a hostname to copy it.</Muted>
+    {!!Shield?.setFilterWatch && f && <Line style={{ paddingTop: 4 }}>
+      <View style={{ flex: 1 }}><Text style={{ color: C.text, fontWeight: "800" }}>Remind me during Strict Mode</Text>
+        <Muted small>{`If the filter is switched off while Strict Mode is on, a reminder screen opens (at most every 30 min).${f.offToday ? ` Today: ${f.offToday}×.` : ""}`}</Muted></View>
+      <Switch value={f.watch} onValueChange={onWatch}/>
+    </Line>}
   </Card>;
 }
 
@@ -211,16 +276,19 @@ function PlansCard({ api, g, data, onChange, onError, onNotice }: { api: Api; g:
   </Card>;
 }
 
-function GoalCard({ api, g, data, onChange, onError, onNotice, sosAt = 0 }: { api: Api; g: Row; data: Row; onChange: (g: Row) => void; onError: (m: string) => void;
-  onNotice: (m: string) => void; sosAt?: number }) {
+function GoalCard({ api, g, data, onChange, onError, onNotice, sosAt = 0, filterOn }: { api: Api; g: Row; data: Row; onChange: (g: Row) => void; onError: (m: string) => void;
+  onNotice: (m: string) => void; sosAt?: number; filterOn?: boolean }) {
   const [tab, setTab] = useState<"today" | "insights" | "plan">("today");
   const [mode, setMode] = useState<"" | "urge" | "reset">(""); const [trigger, setTrigger] = useState<string>(""); const [intensity, setIntensity] = useState<number>(3);
   const [reply, setReply] = useState<Row | null>(null); const [timer, setTimer] = useState<number>(0); const [note, setNote] = useState<string>("");
   const [sos, setSos] = useState(false);
+  const [place, setPlace] = useState<string>(""); const [cue, setCue] = useState<string>("");
   useEffect(() => { if (sosAt && Date.now() - sosAt < 60_000) setSos(true); }, [sosAt]);    // 🆘 on the home-screen widget
+  const takePlan = (idea: Row) => void api<Row>(`/discipline/goals/${g.id}/plans`, "PUT", { plans: { ...(g.plans as Record<string, string>), [idea.trigger]: idea.text } })
+    .then(x => { onChange(x); setReply(r => (r ? { ...r, plan_idea: undefined } : r)); onNotice("Saved. This plan shows first when that trigger hits."); }).catch(e => onError(msg(e)));
   const refresh = () => void api<Row>("/discipline").then(d => { const x = (d.goals as Row[]).find(y => y.id === g.id); if (x) onChange(x); }).catch(e => onError(msg(e)));
   const send = (kind: string, extra: Row = {}) => void api<Row>(`/discipline/goals/${g.id}/checkin`, "POST", { kind, ...extra }).then(r => {
-    setReply(r); onChange(r.goal); setMode(""); setNote(""); if (r.timer_minutes) setTimer(r.timer_minutes);
+    setReply(r); onChange(r.goal); setMode(""); setNote(""); setPlace(""); setCue(""); if (r.timer_minutes) setTimer(r.timer_minutes);
   }).catch(e => onError(msg(e)));
   const handled = (stayed: boolean, action?: string) => {
     const ev = (g.recent as Row[])[0]; if (!ev) return;
@@ -245,7 +313,9 @@ function GoalCard({ api, g, data, onChange, onError, onNotice, sosAt = 0 }: { ap
       <View key={k} style={{ flex: 1 }}><Pill label={l} on={tab === k} onPress={() => setTab(k)}/></View>)}</View>
     {tab === "today" && <>
       <RiskCard g={g}/>
-      <MissionCard api={api} g={g} onChange={onChange} onError={onError} onNotice={onNotice}/>
+      {(g.self_check as Row | null)?.due && <TouchableOpacity onPress={() => setTab("insights")} style={{ padding: 12, borderRadius: 14, backgroundColor: TINT + "22" }}>
+        <Text style={{ color: C.text, fontWeight: "800" }}>🧪 Your monthly self-check is due (1 min) ›</Text></TouchableOpacity>}
+      <MissionCard api={api} g={g} onChange={onChange} onError={onError} onNotice={onNotice} filterOn={filterOn}/>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Btn title="😊 I'm doing well" onPress={() => send("ok")} style={{ flexGrow: 1 }}/>
         <Btn kind="outline" title="🌊 I'm having an urge" onPress={() => { setMode("urge"); setReply(null); }} style={{ flexGrow: 1 }}/>
@@ -258,13 +328,24 @@ function GoalCard({ api, g, data, onChange, onError, onNotice, sosAt = 0 }: { ap
           <Pill key={k} label={l} on={trigger === k} onPress={() => setTrigger(t => t === k ? "" : k)}/>)}</View>
         {mode === "urge" && <><Muted small>How strong? (1 = mild, 5 = very strong)</Muted>
           <Line>{[1, 2, 3, 4, 5].map(n => <Pill key={n} label={String(n)} on={intensity === n} onPress={() => setIntensity(n)}/>)}</Line></>}
+        {mode === "reset" && data.places && <><Muted small>Where were you?</Muted>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{Object.entries(data.places as Record<string, string>).map(([k, l]) =>
+            <Pill key={k} label={l} on={place === k} onPress={() => setPlace(x => x === k ? "" : k)}/>)}</View></>}
+        {mode === "reset" && data.cues && <><Muted small>What happened just before?</Muted>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{Object.entries(data.cues as Record<string, string>).map(([k, l]) =>
+            <Pill key={k} label={l} on={cue === k} onPress={() => setCue(x => x === k ? "" : k)}/>)}</View></>}
         <Field value={note} onChangeText={setNote} placeholder={mode === "reset" ? "What will you do differently next time?" : "Optional note for your trigger journal"} multiline/>
         <Line><Btn kind="link" title="Cancel" onPress={() => setMode("")}/><View style={{ flex: 1 }}/>
-          <Btn title={mode === "urge" ? "Help me now" : "Restart my streak"} onPress={() => send(mode, { trigger: trigger || undefined, intensity: mode === "urge" ? intensity : undefined, note: note.trim() || undefined })}/></Line>
+          <Btn title={mode === "urge" ? "Help me now" : "Restart my streak"} onPress={() => send(mode, { trigger: trigger || undefined, intensity: mode === "urge" ? intensity : undefined,
+            note: note.trim() || undefined, place: mode === "reset" && place ? place : undefined, cue: mode === "reset" && cue ? cue : undefined })}/></Line>
       </Card>}
       {reply && <Card style={{ borderColor: TINT, gap: 8 }}>
         <Text style={{ color: C.text, fontSize: 16, lineHeight: 23 }}>{reply.message}</Text>
         {reply.your_why && <Text style={{ color: TINT, fontWeight: "800" }}>{`Your why: ${reply.your_why}`}</Text>}
+        {reply.plan_idea && <View style={{ padding: 12, borderRadius: 14, backgroundColor: TINT + "22", gap: 6 }}>
+          <Text style={{ color: C.muted, fontSize: 11, fontWeight: "800" }}>TURN THIS INTO A PLAN</Text>
+          <Text style={{ color: C.text, lineHeight: 21 }}>{`If ${String(reply.plan_idea.trigger_label).toLowerCase()} → then I ${reply.plan_idea.text}.`}</Text>
+          <Btn title="Make it my plan" onPress={() => takePlan(reply.plan_idea as Row)}/></View>}
         {(reply.suggestions as string[] | undefined)?.length ? <><Kicker>PICK ONE, DO IT NOW</Kicker>
           {(reply.suggestions as string[]).map(s => <TouchableOpacity key={s} onPress={() => reply.kind === "urge" ? handled(true, s) : setReply(null)}
             style={{ padding: 10, borderRadius: 12, backgroundColor: s.startsWith("Your plan") ? TINT + "33" : C.panel2 }}><Text style={{ color: C.text }}>{`→ ${s}`}</Text></TouchableOpacity>)}</> : null}
@@ -276,6 +357,7 @@ function GoalCard({ api, g, data, onChange, onError, onNotice, sosAt = 0 }: { ap
       {timer > 0 && <RideItOut minutes={timer} onEnd={() => setTimer(0)}/>}
     </>}
     {tab === "insights" && <>
+      <SelfCheckCard api={api} g={g} onChange={onChange} onError={onError} onNotice={onNotice}/>
       <CalendarCard g={g}/>
       <PatternsCard g={g}/>
       {(g.insights as string[]).length > 0 && <Card><Kicker>INSIGHTS</Kicker>{(g.insights as string[]).map((t, i) => <Text key={i} style={{ color: C.text, lineHeight: 21 }}>{`• ${t}`}</Text>)}</Card>}
@@ -288,7 +370,8 @@ function GoalCard({ api, g, data, onChange, onError, onNotice, sosAt = 0 }: { ap
           <Text style={{ color: m.reached ? C.text : C.muted, fontWeight: "800" }}>{`${m.reached ? "★" : "○"} ${m.days}d`}</Text></View>)}</View></Card>
       {(g.recent as Row[]).length > 0 && <Card><Kicker>TRIGGER JOURNAL</Kicker>{(g.recent as Row[]).slice(0, 10).map(e => <View key={e.id} style={{ paddingVertical: 4 }}>
         <Text style={{ color: C.text }}>{`${e.date} ${String(e.hour).padStart(2, "0")}:00 · ${({ ok: "Doing well", urge: "Urge", motivation: "Motivation", reset: "Reset" } as Row)[e.kind]}`
-          + `${e.trigger ? ` · ${data.triggers[e.trigger] || e.trigger}` : ""}${e.stayed === true ? " · handled ✓" : e.stayed === false ? " · slipped" : ""}`}</Text>
+          + `${e.trigger ? ` · ${data.triggers[e.trigger] || e.trigger}` : ""}${e.stayed === true ? " · handled ✓" : e.stayed === false ? " · slipped" : ""}`
+          + `${e.place ? ` · ${(data.places || {})[e.place] || e.place}` : ""}${e.cue ? ` · after ${String((data.cues || {})[e.cue] || e.cue).toLowerCase()}` : ""}`}</Text>
         {e.action && <Muted small>{`→ ${e.action}`}</Muted>}{e.note && <Muted small>{e.note}</Muted>}</View>)}</Card>}
     </>}
     {tab === "plan" && <>
@@ -311,6 +394,8 @@ export function DisciplineScreen({ api, onError, onNotice, sosAt = 0 }: { api: A
   const [data, setData] = useState<Row | null>(null); const [adding, setAdding] = useState(false); const [sel, setSel] = useState<string>("");
   const load = useCallback(() => { api<Row>("/discipline").then(d => { setData(d); setSel(s => s || d.goals[0]?.id || ""); }).catch(e => onError(msg(e))); }, [api, onError]);
   useEffect(() => { load(); }, [load]);
+  const [filter, setFilter] = useState<FilterStatus | null>(filterStatus());
+  useEffect(() => { const sub = AppState.addEventListener("change", st => { if (st === "active") setFilter(filterStatus()); }); return () => sub.remove(); }, []);
   if (!data) return <Screen><Empty>Loading…</Empty></Screen>;
   const goals = data.goals as Row[]; const g = goals.find(x => x.id === sel) || goals[0];
   const onChange = (x: Row) => { if (x._deleted) { setSel(""); load(); return; } setData(d => d && ({ ...d, goals: (d.goals as Row[]).map(y => y.id === x.id ? x : y) })); };
@@ -318,17 +403,11 @@ export function DisciplineScreen({ api, onError, onNotice, sosAt = 0 }: { api: A
   return <Screen onRefresh={load}>
     <Muted small>{`🔒 ${data.privacy}`}</Muted>
     {goals.length > 1 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{goals.map(x => <Pill key={x.id} label={x.label} on={x.id === g?.id} onPress={() => setSel(x.id)}/>)}</View>}
-    {g && !adding ? <GoalCard key={g.id} api={api} g={g} data={data} onChange={onChange} onError={onError} onNotice={onNotice} sosAt={sosAt}/>
+    {g && !adding ? <GoalCard key={g.id} api={api} g={g} data={data} onChange={onChange} onError={onError} onNotice={onNotice} sosAt={sosAt} filterOn={!!filter?.on}/>
       : <NewGoal api={api} data={data} onDone={() => { setAdding(false); setSel(""); load(); onNotice("Started. One day at a time 💜"); }} onError={onError}/>}
     {g && <Btn kind="outline" title={adding ? "Cancel" : "＋ Another commitment"} onPress={() => setAdding(a => !a)}/>}
-    <Card style={{ gap: 6 }}><Kicker>BLOCK APPS & WEBSITES</Kicker>
-      <Text style={{ color: C.text }}>{b.shield}</Text>
-      <Text style={{ color: C.text, lineHeight: 21 }}>{b.dns_how}</Text>
-      {(b.dns as Row[]).map(d => <View key={d.host} style={{ padding: 10, borderRadius: 12, backgroundColor: C.panel2 }}>
-        <Text style={{ color: C.muted, fontSize: 11, fontWeight: "800" }}>{d.name}</Text><Text selectable style={{ color: TINT, fontWeight: "800" }}>{d.host}</Text></View>)}
-      <Btn kind="outline" title="Open phone settings" onPress={() => void Linking.sendIntent("android.settings.WIRELESS_SETTINGS").catch(() => Linking.openSettings())}/>
-      <Muted small>Long-press a hostname to copy it.</Muted>
-    </Card>
+    <FilterCard b={b} f={filter} onWatch={on => setFilter(setFilterWatch(on) ?? filter)}/>
+    <Card style={{ gap: 6 }}><Kicker>BLOCK APPS</Kicker><Text style={{ color: C.text }}>{b.shield}</Text></Card>
     <Muted small>{data.support}</Muted>
   </Screen>;
 }

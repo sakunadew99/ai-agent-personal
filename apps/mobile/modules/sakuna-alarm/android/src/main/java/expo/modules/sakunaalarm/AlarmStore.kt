@@ -2,6 +2,7 @@ package expo.modules.sakunaalarm
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.UserManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -35,6 +36,11 @@ data class Alarm(
   val proofMinutes: Int,        // that deadline, in minutes after this alarm is turned off
   val proofSteps: List<String>, // brush, bath, towel (in this order)
   val quiet: Boolean,           // shared room (bodim): vibration + screen flash, volume cap, earphones first
+  val sound: String = "default",  // default (the phone's alarm tone) | a built-in melody (Melodies.NAMES) | tone (toneUri)
+  val toneUri: String = "",       // a ringtone picked from the phone's own alarm tones
+  val toneName: String = "",
+  val skipDate: String = "",      // yyyy-MM-dd: this one ring is skipped (holiday, day off)
+  val resumeOn: String = "",      // yyyy-MM-dd: paused, rings again from this date
 ) {
   fun toJson(): JSONObject = JSONObject()
     .put("id", id).put("hour", hour).put("minute", minute).put("days", JSONArray(days)).put("enabled", enabled)
@@ -44,6 +50,7 @@ data class Alarm(
     .put("guardMinutes", guardMinutes).put("speak", speak)
     .put("randomPool", JSONArray(randomPool)).put("proof", proof).put("proofMinutes", proofMinutes)
     .put("proofSteps", JSONArray(proofSteps)).put("quiet", quiet)
+    .put("sound", sound).put("toneUri", toneUri).put("toneName", toneName).put("skipDate", skipDate).put("resumeOn", resumeOn)
 
   companion object {
     val STEPS = setOf("math", "walk", "shake", "voice", "qr", "photo", "squats", "pushups", "bath", "random")
@@ -54,6 +61,8 @@ data class Alarm(
     private fun strings(o: JSONObject, key: String): List<String> =
       o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
     private val WAKES = setOf("standard", "sunrise", "gentle")
+    private val DATE = Regex("\\d{4}-\\d{2}-\\d{2}")
+    private fun date(o: JSONObject, key: String): String = o.optString(key).takeIf { DATE.matches(it) } ?: ""
 
     /** Parse + validate (clamps numbers into safe ranges). Returns null with a reason in [error]. */
     fun fromJson(o: JSONObject, error: (String) -> Unit = {}): Alarm? {
@@ -85,6 +94,12 @@ data class Alarm(
         proofMinutes = o.optInt("proofMinutes", 25).coerceIn(10, 90),
         proofSteps = strings(o, "proofSteps").let { want -> PROOF_STEPS.filter { it in want } }.ifEmpty { PROOF_STEPS },
         quiet = o.optBoolean("quiet", false),
+        sound = o.optString("sound").let { s -> if (s == "tone" || s in Melodies.NAMES) s else "default" }
+          .let { s -> if (s == "tone" && !o.optString("toneUri").startsWith("content://")) "default" else s },
+        toneUri = o.optString("toneUri").takeIf { it.startsWith("content://") }?.take(500) ?: "",
+        toneName = o.optString("toneName").take(60),
+        skipDate = date(o, "skipDate"),
+        resumeOn = date(o, "resumeOn"),
       )
     }
   }
@@ -92,9 +107,45 @@ data class Alarm(
 
 object AlarmStore {
   private const val PREFS = "sakuna_alarm"
+  private const val BOOT_PREFS = "sakuna_alarm_boot"
   private const val MAX_ALARMS = 20
 
-  fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+  /**
+   * False only between a restart and the first unlock (Direct Boot). Normal app storage is still locked then, so alarms
+   * ring from a copy of the alarm list kept in device-protected storage ([boot]).
+   */
+  fun unlocked(ctx: Context): Boolean = ctx.getSystemService(UserManager::class.java)?.isUserUnlocked != false
+
+  /**
+   * Device-protected storage: readable before the first unlock after a restart. It only holds what ringing needs: a copy
+   * of the alarm list, the ringing session, today's "already woken" marks, and wake events logged before the unlock
+   * (moved to normal storage by [syncBoot]). Codes, photos, prints and the morning message stay in normal storage.
+   */
+  fun boot(ctx: Context): SharedPreferences = ctx.createDeviceProtectedStorageContext().getSharedPreferences(BOOT_PREFS, Context.MODE_PRIVATE)
+
+  fun prefs(ctx: Context): SharedPreferences = if (unlocked(ctx)) ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE) else boot(ctx)
+
+  /**
+   * After an unlock: bring back what happened while the phone was locked (wake events, a one-time alarm switched off
+   * after ringing), then refresh the locked-storage copy of the alarm list. Safe to call often; does nothing while locked.
+   */
+  fun syncBoot(ctx: Context) {
+    if (!unlocked(ctx)) return
+    val b = boot(ctx)
+    val main = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val e = main.edit()
+    if (b.getBoolean("alarms_changed", false)) b.getString("alarms", null)?.let { e.putString("alarms", it) }
+    val locked = try { JSONArray(b.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
+    if (locked.length() > 0) {
+      val all = try { JSONArray(main.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
+      for (i in 0 until locked.length()) all.put(locked.get(i))
+      val keep = JSONArray()
+      for (i in maxOf(0, all.length() - 200) until all.length()) keep.put(all.get(i))
+      e.putString("events", keep.toString())
+    }
+    e.apply()
+    b.edit().remove("alarms_changed").remove("events").putString("alarms", main.getString("alarms", "[]")).apply()
+  }
 
   // ---------------------------------------------------------------- alarms
 
@@ -108,7 +159,28 @@ object AlarmStore {
   fun alarmsJson(ctx: Context): String = JSONArray(alarms(ctx).map { it.toJson() }).toString()
 
   private fun write(ctx: Context, list: List<Alarm>) {
-    prefs(ctx).edit().putString("alarms", JSONArray(list.map { it.toJson() }).toString()).apply()
+    val json = JSONArray(list.map { it.toJson() }).toString()
+    if (unlocked(ctx)) {
+      prefs(ctx).edit().putString("alarms", json).apply()
+      boot(ctx).edit().putString("alarms", json).apply()                          // the copy that rings before the first unlock
+    } else boot(ctx).edit().putString("alarms", json).putBoolean("alarms_changed", true).apply()   // copied back by syncBoot
+  }
+
+  private fun update(ctx: Context, id: String, change: (Alarm) -> Alarm) { write(ctx, alarms(ctx).map { if (it.id == id) change(it) else it }) }
+
+  /** Skip the next ring of a repeating alarm (on = true), or undo the skip. Returns the skipped date, or "". */
+  fun skipNext(ctx: Context, id: String, on: Boolean): String {
+    val a = get(ctx, id) ?: return ""
+    if (!on) { update(ctx, id) { it.copy(skipDate = "") }; return "" }
+    val day = AlarmScheduler.nextTime(a.copy(skipDate = ""))?.toLocalDate()?.toString() ?: return ""
+    update(ctx, id) { it.copy(skipDate = day) }
+    return day
+  }
+
+  /** Pause until a date (it rings again from that date), or "" to resume now. */
+  fun pauseUntil(ctx: Context, id: String, date: String) {
+    val d = date.takeIf { Regex("\\d{4}-\\d{2}-\\d{2}").matches(it) } ?: ""
+    update(ctx, id) { it.copy(resumeOn = d) }
   }
 
   /** Add or replace one alarm from JSON. Returns an error message, or null when saved. */
@@ -122,9 +194,7 @@ object AlarmStore {
     return null
   }
 
-  fun setEnabled(ctx: Context, id: String, on: Boolean) {
-    write(ctx, alarms(ctx).map { if (it.id == id) it.copy(enabled = on) else it })
-  }
+  fun setEnabled(ctx: Context, id: String, on: Boolean) = update(ctx, id) { it.copy(enabled = on) }
 
   fun delete(ctx: Context, id: String) { write(ctx, alarms(ctx).filter { it.id != id }) }
 
@@ -179,14 +249,15 @@ object AlarmStore {
 
   // ---------------------------------------------------------------- the ringing session (survives the app being killed)
 
-  fun session(ctx: Context): JSONObject? = prefs(ctx).getString("session", null)?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+  // Kept in device-protected storage, so a ring that starts before the first unlock carries on after you unlock.
+  fun session(ctx: Context): JSONObject? = boot(ctx).getString("session", null)?.let { try { JSONObject(it) } catch (_: Exception) { null } }
   fun saveSession(ctx: Context, s: JSONObject?) {
-    if (s == null) prefs(ctx).edit().remove("session").apply() else prefs(ctx).edit().putString("session", s.toString()).apply()
+    if (s == null) boot(ctx).edit().remove("session").apply() else boot(ctx).edit().putString("session", s.toString()).apply()
   }
 
   /** Today (local date) for an alarm that has already been woken up: the smart window must not ring it again. */
-  fun markDone(ctx: Context, alarmId: String) { prefs(ctx).edit().putString("done_$alarmId", LocalDate.now().toString()).apply() }
-  fun doneToday(ctx: Context, alarmId: String): Boolean = prefs(ctx).getString("done_$alarmId", "") == LocalDate.now().toString()
+  fun markDone(ctx: Context, alarmId: String) { boot(ctx).edit().putString("done_$alarmId", LocalDate.now().toString()).apply() }
+  fun doneToday(ctx: Context, alarmId: String): Boolean = boot(ctx).getString("done_$alarmId", "") == LocalDate.now().toString()
 
   // ---------------------------------------------------------------- wake log (read by the app for streaks and the weekly coach)
 
@@ -199,7 +270,7 @@ object AlarmStore {
     prefs(ctx).edit().putString("events", keep.toString()).apply()
   }
 
-  fun eventsJson(ctx: Context): String = prefs(ctx).getString("events", "[]") ?: "[]"
+  fun eventsJson(ctx: Context): String { syncBoot(ctx); return prefs(ctx).getString("events", "[]") ?: "[]" }
 
   // ---------------------------------------------------------------- evening extras: the morning message and briefing for one date
 

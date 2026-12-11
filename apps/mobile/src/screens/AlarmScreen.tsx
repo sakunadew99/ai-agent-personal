@@ -8,11 +8,11 @@ import { Alert, AppState, Image, PermissionsAndroid, Platform, Switch, Text, Tou
 import * as LocalAuthentication from "expo-local-authentication";
 import * as Notifications from "expo-notifications";
 import type { ApiRecord as Row } from "../api";
-import { AlarmNative, type Alarm, type AlarmSetup, type AlarmStatus, type AlarmStep, DAY_NAMES, daysText, getProof, getSetup, getWakeLang, hhmm, listAlarms, newAlarm,
-  POOL_STEPS, prepareMorning, PROOF_INFO, proofPhotos, type ProofPhoto, type ProofState, type ProofStep, setWakeLang, STEP_INFO, stepsText, syncWakeEvents,
-  untilText, wakeStats } from "../alarm";
+import { AlarmNative, type Alarm, type AlarmSetup, type AlarmSound, type AlarmStatus, type AlarmStep, DAY_NAMES, daysText, getProof, getSetup, getWakeLang, hhmm,
+  listAlarms, newAlarm, phoneTones, type PhoneTone, POOL_STEPS, prepareMorning, PROOF_INFO, proofPhotos, type ProofPhoto, type ProofState, type ProofStep,
+  setWakeLang, skipText, SOUNDS, STEP_INFO, stepsText, syncWakeEvents, untilText, wakeStats } from "../alarm";
 import { Hero, Ring, StatTile, TileRow } from "../charts";
-import { TimeField } from "../pickers";
+import { DateField, isoDate, TimeField } from "../pickers";
 import { Badge, Btn, C, Card, Chips, Field, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { msg } from "../errors";
 
@@ -27,6 +27,7 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
   const [stats, setStats] = useState(wakeStats());
   const [proof, setProof] = useState<ProofState | null>(getProof());
   const [photos, setPhotos] = useState<ProofPhoto[] | null>(null);
+  const [pausing, setPausing] = useState<string | null>(null);
   const refresh = useCallback(() => {
     if (!AlarmNative) return;
     setAlarms(listAlarms()); setSt(AlarmNative.getStatus()); setSetup(getSetup()); setStats(wakeStats()); setProof(getProof());
@@ -53,6 +54,27 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
     } catch (e) { onError(msg(e)); }
   };
   const toggle = (a: Alarm, on: boolean) => { setAlarms(JSON.parse(N.setEnabled(a.id, on))); setSt(N.getStatus()); };
+  const today = isoDate(new Date());
+  const dayAfter = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDate(d); };
+  const skipped = (a: Alarm) => !!a.skipDate && a.skipDate >= today;
+  const paused = (a: Alarm) => !!a.resumeOn && a.resumeOn > today;
+  // Skip the next ring (holiday, day off) or pause until a date: plain dates on the phone, the alarm re-arms itself.
+  const skip = (a: Alarm) => {
+    if (!N.skipNext) return;
+    try {
+      const list: Alarm[] = JSON.parse(N.skipNext(a.id, !skipped(a))); setAlarms(list); setSt(N.getStatus());
+      const now = list.find(x => x.id === a.id);
+      onNotice(now && skipped(now) ? `⏭ ${skipText(now, today).slice(2)}. It rings as usual after that.` : "↩ Skip undone: it rings as usual.");
+    } catch (e) { onError(msg(e)); }
+  };
+  const pause = (a: Alarm, date: string) => {
+    if (!N.pauseUntil) return;
+    try {
+      const list: Alarm[] = JSON.parse(N.pauseUntil(a.id, date)); setAlarms(list); setSt(N.getStatus()); setPausing(null);
+      const now = list.find(x => x.id === a.id);
+      onNotice(date && now ? `⏸ ${skipText(now, today).slice(2)}` : "▶ Resumed: it rings as usual.");
+    } catch (e) { onError(msg(e)); }
+  };
   const remove = (a: Alarm) => Alert.alert(`Delete the ${hhmm(a)} alarm?`, "", [{ text: "Keep", style: "cancel" },
     { text: "Delete", style: "destructive", onPress: () => { setAlarms(JSON.parse(N.deleteAlarm(a.id))); setSt(N.getStatus()); } }]);
   const test = (a: Alarm) => { try { N.testAlarm(a.id, 10); onNotice(a.proof ? "🔔 Test: it rings in 10 seconds. After you turn it off, the morning proof starts too (test: no points)." : "🔔 Test: it rings in 10 seconds. Lock the phone to check the lock screen."); } catch (e) { onError(msg(e)); } };
@@ -123,8 +145,19 @@ export function AlarmScreen({ api, onError, onNotice, editId }: { api: Api; onEr
         </Line>
         <Text style={{ color: C.text2 }}>{stepsText(a)}</Text>
         <Muted small>{`${a.snoozeMax ? `${a.snoozeMax} snooze${a.snoozeMax > 1 ? "s" : ""} (shorter each time)` : "No snooze"}${a.proof ? ` · 🪥🚿 proof within ${a.proofMinutes} min` : a.guardMinutes ? ` · 🛡 stay-awake check ${a.guardMinutes} min` : ""}${a.quiet ? " · 🏠 bodim mode" : ""}${a.speak ? " · 🔊 morning message" : ""}`}</Muted>
+        {a.enabled && !!skipText(a, today) && <Badge tone="amber">{skipText(a, today)}</Badge>}
         <Line><Btn kind="outline" title="✏️ Edit" onPress={() => setEdit(a)}/><Btn kind="outline" title="🔔 Test" onPress={() => test(a)}/>
           <View style={{ flex: 1 }}/><TouchableOpacity onPress={() => remove(a)}><Text style={{ color: C.muted, fontSize: 18 }}>🗑</Text></TouchableOpacity></Line>
+        {a.enabled && !!N.skipNext && <Line>
+          {a.days.length > 0 && !paused(a) && <Btn kind="outline" title={skipped(a) ? "↩ Undo skip" : "⏭ Skip next"} onPress={() => skip(a)}/>}
+          <Btn kind="outline" title={paused(a) ? "▶ Resume now" : "⏸ Pause…"} onPress={() => (paused(a) ? pause(a, "") : setPausing(pausing === a.id ? null : a.id))}/>
+        </Line>}
+        {pausing === a.id && <View style={{ gap: 6 }}>
+          <Muted small>Pause for a holiday or leave: it rings again on the day you pick.</Muted>
+          <Line><Btn kind="outline" title="3 days" onPress={() => pause(a, dayAfter(3))}/><Btn kind="outline" title="1 week" onPress={() => pause(a, dayAfter(7))}/>
+            <Btn kind="outline" title="2 weeks" onPress={() => pause(a, dayAfter(14))}/></Line>
+          <DateField label="Rings again on" value={null} min={dayAfter(1)} onChange={v => { if (v) pause(a, v); }}/>
+        </View>}
       </Card>)}
 
     <Card>
@@ -218,6 +251,14 @@ function Stepper({ label, value, set, min, max, step = 1, unit = "" }: { label: 
 function AlarmEditor({ alarm, setup, onSave, onCancel }: { alarm: Alarm; setup: ReturnType<typeof getSetup>; onSave: (a: Alarm) => void; onCancel: () => void }) {
   const [a, setA] = useState<Alarm>(alarm);
   const up = (p: Partial<Alarm>) => setA(x => ({ ...x, ...p }));
+  const sound: AlarmSound = a.sound || "default";
+  const [tones, setTones] = useState<PhoneTone[] | null>(null);
+  useEffect(() => () => { try { AlarmNative?.stopPreview?.(); } catch { /* older APK */ } }, []);
+  const preview = (s: AlarmSound, uri = "") => { try { AlarmNative?.previewSound?.(s, uri); } catch { /* older APK */ } };
+  const pickSound = (s: AlarmSound) => {
+    up({ sound: s });
+    if (s === "tone") { if (!tones) setTones(phoneTones()); if (a.toneUri) preview(s, a.toneUri); } else preview(s);
+  };
   const toggleDay = (d: number) => up({ days: a.days.includes(d) ? a.days.filter(x => x !== d) : [...a.days, d].sort() });
   const toggleStep = (s: AlarmStep) => {
     if (s === "random") { up({ steps: a.steps[0] === "random" ? ["math"] : ["random"] }); return; }
@@ -251,7 +292,21 @@ function AlarmEditor({ alarm, setup, onSave, onCancel }: { alarm: Alarm; setup: 
     <Card>
       <Kicker>HOW IT WAKES YOU</Kicker>
       <Chips options={["sunrise", "gentle", "standard"] as const} value={a.wake} labels={{ sunrise: "🌅 Sunrise", gentle: "🎵 Gentle", standard: "🔔 Standard" }} onChange={w => up({ wake: w })}/>
-      <Muted small>{a.wake === "sunrise" ? "Starts 10 min early: the screen brightens from amber to warm white and the sound rises from very quiet." : a.wake === "gentle" ? "A soft tone first, then the alarm after 90 seconds." : "The alarm tone, getting louder if you don't respond."}</Muted>
+      <Muted small>{a.wake === "sunrise" ? "Starts 10 min early: the screen brightens from amber to warm white and the sound rises from very quiet." : a.wake === "gentle" ? (sound === "default" ? "A soft tone first, then the alarm after 90 seconds." : "Your sound starts quietly, then gets louder after 90 seconds.") : "Your sound, getting louder if you don't respond."}</Muted>
+      {!!AlarmNative?.previewSound && <>
+        <Kicker>SOUND</Kicker>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{(Object.keys(SOUNDS) as AlarmSound[]).map(k =>
+          <TouchableOpacity key={k} onPress={() => pickSound(k)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: sound === k ? C.greenSoft : C.glass, borderWidth: 1, borderColor: sound === k ? C.green : C.glassLine }}>
+            <Text style={{ color: sound === k ? C.green : C.text2, fontWeight: "800" }}>{SOUNDS[k]}</Text></TouchableOpacity>)}</View>
+        {sound === "tone" && <View style={{ gap: 2 }}>
+          {!a.toneUri && <Badge tone="amber">Pick one of your phone's alarm tones below.</Badge>}
+          {(tones || []).length === 0 ? <Muted small>No alarm tones found on this phone: pick a melody instead.</Muted> : (tones || []).slice(0, 40).map(t =>
+            <TouchableOpacity key={t.uri} onPress={() => { up({ toneUri: t.uri, toneName: t.name.slice(0, 60) }); preview("tone", t.uri); }} style={{ paddingVertical: 7, borderTopWidth: 1, borderTopColor: C.line }}>
+              <Text style={{ color: a.toneUri === t.uri ? C.green : C.text, fontWeight: a.toneUri === t.uri ? "900" : "600" }}>{`${a.toneUri === t.uri ? "✓ " : ""}${t.name}`}</Text></TouchableOpacity>)}
+        </View>}
+        <Line><Btn kind="outline" title="▶ Play" onPress={() => preview(sound, a.toneUri || "")}/><Btn kind="link" title="Stop" onPress={() => { try { AlarmNative?.stopPreview?.(); } catch { /* older APK */ } }}/></Line>
+        <Muted small>Melodies are made on the phone. In small studies, melodic alarms left people less groggy than harsh beeps. If the phone restarts in the night, the alarm still rings before you unlock (a melody, and sums instead of camera or voice challenges).</Muted>
+      </>}
       <Kicker>SMART WAKE WINDOW</Kicker>
       <Chips options={["0", "15", "30"] as const} value={String(a.windowMinutes) as "0" | "15" | "30"} labels={{ "0": "Off", "15": "15 min", "30": "30 min" }} onChange={v => up({ windowMinutes: Number(v) })}/>
       {a.windowMinutes > 0 && <Muted small>Keep the phone on your bed: it rings early when you stir in the last {a.windowMinutes} minutes, or at the set time at the latest.</Muted>}
@@ -320,7 +375,7 @@ function AlarmEditor({ alarm, setup, onSave, onCancel }: { alarm: Alarm; setup: 
         : a.guardMinutes > 0 && <Muted small>After you turn it off, Sakuna checks for movement, steps and screen use. If you seem asleep again it asks “Are you awake?”, then rings a backup alarm with a different challenge.</Muted>}
       <Line><Text style={{ color: C.text, flex: 1 }}>🔊 Read the morning message aloud</Text><Switch value={a.speak} onValueChange={v => up({ speak: v })} trackColor={{ true: C.green }}/></Line>
     </Card>
-    <Btn title={`Save · ${hhmm(a)} ${daysText(a.days)}`} onPress={() => onSave(a)}/>
+    <Btn title={`Save · ${hhmm(a)} ${daysText(a.days)}`} onPress={() => onSave(sound === "tone" && !a.toneUri ? { ...a, sound: "morning" } : a)}/>
     <Btn kind="link" title="Cancel" onPress={onCancel}/>
   </Screen>;
 }

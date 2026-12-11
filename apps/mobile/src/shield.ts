@@ -84,9 +84,21 @@ type NativeShield = {
   getInstalledApps(): Promise<AppInfo[]>;
   getInsights(daysAgo: number): Promise<DayInsights>;
   getSleepWindow?(daysAgo: number): Promise<SleepWindow>;
+  privateDns?(): string;                                          // newer APKs: is the adult-site filter (Private DNS) on?
+  setFilterWatch?(on: boolean): string;
+  openNetworkSettings?(): void;
 };
 
 export const Shield: NativeShield | null = Platform.OS === "android" ? requireOptionalNativeModule<NativeShield>("SakunaShield") : null;
+
+/** The phone's Private DNS: which host is in use and whether it's a known adult-site filter. Read on the phone only. */
+export type FilterStatus = { online: boolean; active: boolean; host: string; filter: string; on: boolean; watch: boolean; offToday: number };
+export function filterStatus(): FilterStatus | null {
+  try { return Shield?.privateDns ? JSON.parse(Shield.privateDns()) as FilterStatus : null; } catch { return null; }
+}
+export function setFilterWatch(on: boolean): FilterStatus | null {
+  try { return Shield?.setFilterWatch ? JSON.parse(Shield.setFilterWatch(on)) as FilterStatus : null; } catch { return null; }
+}
 
 export const parseLists = (json: string): BlockList[] => { try { return JSON.parse(json) as BlockList[]; } catch { return []; } };
 

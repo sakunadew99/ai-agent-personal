@@ -30,7 +30,7 @@ class SakunaAlarmModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SakunaAlarm")
 
-    Function("getAlarms") { AlarmStore.alarmsJson(ctx) }
+    Function("getAlarms") { AlarmStore.syncBoot(ctx); AlarmStore.alarmsJson(ctx) }
     Function("saveAlarm") { json: String -> fail(AlarmStore.saveJson(ctx, json)); AlarmScheduler.scheduleAll(ctx); AlarmStore.alarmsJson(ctx) }
     Function("setEnabled") { id: String, on: Boolean ->
       AlarmStore.setEnabled(ctx, id, on)
@@ -43,6 +43,20 @@ class SakunaAlarmModule : Module() {
       AlarmScheduler.test(ctx, id, seconds); true
     }
     Function("getStatus") { status() }
+
+    // Skip the next ring (holiday, day off) or pause until a date; sounds: the phone's alarm tones and a short preview
+    Function("skipNext") { id: String, on: Boolean ->
+      if (AlarmStore.get(ctx, id) == null) fail("Save the alarm first.")
+      AlarmStore.skipNext(ctx, id, on); AlarmStore.get(ctx, id)?.let { AlarmScheduler.schedule(ctx, it) }; AlarmStore.alarmsJson(ctx)
+    }
+    Function("pauseUntil") { id: String, date: String ->
+      if (AlarmStore.get(ctx, id) == null) fail("Save the alarm first.")
+      AlarmStore.pauseUntil(ctx, id, date); AlarmStore.get(ctx, id)?.let { AlarmScheduler.schedule(ctx, it) }; AlarmStore.alarmsJson(ctx)
+    }
+    Function("nextRing") { id: String -> AlarmStore.get(ctx, id)?.let { AlarmScheduler.nextTime(it)?.toLocalDateTime()?.toString() } ?: "" }
+    Function("alarmTones") { Tones.alarmTonesJson(ctx) }
+    Function("previewSound") { sound: String, uri: String -> Tones.preview(ctx, sound, uri); true }
+    Function("stopPreview") { Tones.stop(); true }
 
     Function("getSetup") { AlarmStore.setupJson(ctx) }
     Function("startSetup") { kind: String ->

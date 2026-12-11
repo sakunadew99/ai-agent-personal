@@ -10,6 +10,8 @@
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <!-- Meditation timer: haptic bells (vibration only, e.g. on a bus or in a quiet room). -->
   <uses-permission android:name="android.permission.VIBRATE" />
+  <!-- Read which Private DNS host is in use (is the adult-site filter on?). Normal permission, granted on install. -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
   <!-- Lets the app list launchable apps to choose from (Android 11+ package visibility). -->
   <queries>

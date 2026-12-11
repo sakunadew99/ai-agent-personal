@@ -18,12 +18,19 @@ object AlarmScheduler {
   const val ACTION_FIRE = "expo.modules.sakunaalarm.FIRE"
   const val SUNRISE_LEAD_MIN = 10     // sunrise mode starts this many minutes early and is fully bright/loud at the set time
 
-  /** The next time this alarm should ring (the set time; sunrise lead is applied when scheduling). */
+  /**
+   * The next time this alarm should ring (the set time; sunrise lead is applied when scheduling). A skipped date and the
+   * days before "resume on" are passed over; a paused one-time alarm rings on its resume date.
+   */
   fun nextTime(a: Alarm, now: ZonedDateTime = ZonedDateTime.now()): ZonedDateTime? {
     if (!a.enabled) return null
-    for (d in 0..7) {
-      val day: LocalDate = now.toLocalDate().plusDays(d.toLong())
+    val resume = Skips.date(a.resumeOn)
+    val skip = Skips.date(a.skipDate)
+    val start = if (resume != null && resume.isAfter(now.toLocalDate())) resume else now.toLocalDate()
+    for (d in 0..14) {                                   // a skipped weekly ring: the one after is up to 13 days away
+      val day: LocalDate = start.plusDays(d.toLong())
       if (a.days.isNotEmpty() && day.dayOfWeek.value !in a.days) continue
+      if (day == skip) continue
       val t = day.atTime(a.hour, a.minute).atZone(ZoneId.systemDefault())
       if (t.isAfter(now.plusSeconds(5))) return t
     }

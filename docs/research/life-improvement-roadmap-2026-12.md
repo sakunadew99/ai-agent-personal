@@ -176,6 +176,34 @@ model already in the APK. Private: never sent to AI; camera frames never leave t
   microphone service, so it waits for its own change with an E2E run.
 - **Web:** Mind → Meditation shows progress, the program, recent sits and the phone's check readings.
 
+### Advanced alarm and porn-free tools (added 2026-12-12)
+
+Built from `advanced-alarm-and-porn-free-2026-12.md`. Plain code, no AI. Discipline data is never sent to AI.
+
+- **Alarm keeps working after a night restart (Direct Boot).** The alarm parts start before the first unlock, and a
+  copy of the alarms lives in device-protected storage. While the phone is still locked, the alarm plays a melody and
+  the camera, voice, squat, push-up and bath challenges become sums. Changes made then are copied back after unlock.
+- **Alarm sounds:** four melodies made on the phone (morning, marimba, bells, chime; no audio files), the phone's own
+  alarm tones, or the default. Each has a preview. A chosen phone tone falls back to the morning melody before unlock.
+- **Skip next / pause until a date**, for holidays and leave. The card shows "Skipping …" or "Paused · rings again …".
+- **Filter check:** the Discipline screen reads Private DNS on the phone and shows whether a family filter is on
+  (CleanBrowsing, AdGuard Family, Cloudflare for Families), ticks the "adult-site filter" mission by itself, and can
+  open a reminder screen if the filter is switched off during Strict Mode (at most every 30 minutes).
+- **Bigger built-in adult list:** Shield now carries about 720,000 adult domains from the Block List Project porn list
+  (Unlicense; the file header says MIT) as a 1.95 MB compressed set. It is the backup inside browsers when the DNS
+  filter is off. Rebuild with `scripts/adult-list/build.py` (instructions in the file).
+- **Lapse review into a plan:** after a reset, two optional taps record where you were and what happened just before.
+  Sakuna suggests an if-then plan you can save with one tap. Patterns show the usual place and cue.
+- **Monthly self-check:** six questions, 1 (never) to 7 (all the time), total 6 to 42, lower is better, every 28 days,
+  with a trend chart. Wording adapted from the PPCS-6 short form (Bőthe et al. 2020; item text from the psytests.org
+  form, which states no licence; personal use only) to "in the last 4 weeks". It is a guide, not a diagnosis.
+- **Six new lessons:** values conflict, NoFap myths, choosing NoFap or porn-free, ACT noticing, urge surfing, and the
+  self-check.
+- **Backend:** migration `0051_discipline_review_scores` (expand-only): two nullable columns on `discipline_events`
+  (`place`, `cue`) and a new `discipline_scores` table. New routes: `POST /discipline/goals/{id}/self-check` (one per
+  day; a retake that day replaces it) and `DELETE /discipline/self-checks/{id}`.
+- **Not built:** type-a-sentence and NFC alarm challenges, and the partner card.
+
 ## Sources
 
 - Lally P. et al. (2010). How are habits formed. *Eur J Soc Psychol* 40(6). Summaries: [UCL news](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit), [UCL blog](https://blogs.ucl.ac.uk/bsh/2012/06/29/busting-the-21-days-habit-formation-myth/)

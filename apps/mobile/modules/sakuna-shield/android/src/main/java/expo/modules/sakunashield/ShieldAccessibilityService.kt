@@ -37,6 +37,9 @@ class ShieldAccessibilityService : AccessibilityService() {
       return
     }
 
+    // Strict Mode with "remind me": the adult-site filter (Private DNS) was switched off (checked at most once a minute).
+    if (windowChanged) PrivateDns.checkStrict(this, now)
+
     val active = ShieldStore.activeLists(this, now)
     if (active.isEmpty()) return
 
@@ -87,7 +90,7 @@ class ShieldAccessibilityService : AccessibilityService() {
         val reason = when {
           ShieldStore.domainMatches(host, l.domains) -> "“${l.name}” is blocking $host."
           l.keywords.any { text.contains(it) } -> "“${l.name}” blocks pages with this keyword."
-          l.adult && AdultFilter.matches(host, text) -> "Adult sites are blocked."
+          l.adult && (AdultFilter.matches(host, text) || AdultList.contains(this, host)) -> "Adult sites are blocked."
           else -> null
         }
         if (reason != null) { block(reason, goBack = true); return }

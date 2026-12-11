@@ -249,9 +249,13 @@ def discipline_overview(db: Session = Depends(get_db), user: User = Depends(get_
     today = _today(db, user)
     goals = db.scalars(select(DisciplineGoal).where(DisciplineGoal.user_id == user.id).order_by(DisciplineGoal.created_at)).all()
     return {"goals": [d.goal_out(db, g, today) for g in goals], "kinds": d.KINDS, "triggers": d.TRIGGERS, "default_replacements": d.DEFAULT_REPLACEMENTS,
+            "places": d.PLACES, "cues": d.CUES,
             "blocking": {"shield": "Use Focus → Shield on the phone to block distracting apps at set hours.",
-                         "dns": [{"name": "CleanBrowsing Adult Filter", "host": "adult-filter-dns.cleanbrowsing.org"},
-                                 {"name": "AdGuard Family", "host": "family.adguard-dns.com"}],
+                         "dns": [{"name": "CleanBrowsing Family", "host": "family-filter-dns.cleanbrowsing.org",
+                                  "note": "Also blocks proxy/VPN sites and forces SafeSearch on Google, Bing and YouTube"},
+                                 {"name": "CleanBrowsing Adult Filter", "host": "adult-filter-dns.cleanbrowsing.org", "note": "Adult sites only"},
+                                 {"name": "Cloudflare for Families", "host": "family.cloudflare-dns.com", "note": "Adult sites and malware"},
+                                 {"name": "AdGuard Family", "host": "family.adguard-dns.com", "note": "Adult sites, ads and trackers"}],
                          "dns_how": "Android: Settings → Network & internet → Private DNS → Private DNS provider hostname → paste one of these hosts. "
                                     "It filters adult websites on the whole phone; turn it off the same way."},
             "privacy": "Private: this section is never sent to AI, isn't in search, and shows a neutral name on shared screens.",
@@ -296,7 +300,8 @@ def discipline_checkin(goal_id: uuid.UUID, data: dto.DisciplineCheckinIn, db: Se
     from app.services import discipline as d
     g = owned(db, DisciplineGoal, user.id, goal_id)
     today = _today(db, user)
-    reply = d.record(db, g, data.kind, today, _hour(db, user), data.trigger, data.intensity, data.action, data.stayed, data.note)
+    reply = d.record(db, g, data.kind, today, _hour(db, user), data.trigger, data.intensity, data.action, data.stayed, data.note,
+                     data.place, data.cue)
     db.commit(); db.refresh(g)
     return {**reply, "goal": d.goal_out(db, g, today)}
 
@@ -322,6 +327,24 @@ def discipline_mission(goal_id: uuid.UUID, data: dto.DisciplineMissionIn, db: Se
     d.mark_mission(g, today, data.done)
     db.commit(); db.refresh(g)
     return d.goal_out(db, g, today)
+
+
+@router.post("/discipline/goals/{goal_id}/self-check")
+def discipline_self_check(goal_id: uuid.UUID, data: dto.DisciplineSelfCheckIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The monthly 6-question self-check (PPCS-6) on a porn-free / no-fap goal. Taken again the same day: the newer answers count."""
+    from app.models.entities import DisciplineGoal
+    from app.services import discipline as d
+    g = owned(db, DisciplineGoal, user.id, goal_id)
+    today = _today(db, user)
+    d.save_self_check(db, g, today, data.answers)
+    db.commit(); db.refresh(g)
+    return d.goal_out(db, g, today)
+
+
+@router.delete("/discipline/self-checks/{score_id}", status_code=204)
+def discipline_self_check_delete(score_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from app.models.entities import DisciplineScore
+    db.delete(owned(db, DisciplineScore, user.id, score_id)); db.commit()
 
 
 @router.patch("/discipline/events/{event_id}")

@@ -82,6 +82,11 @@ class SakunaShieldModule : Module() {
     Function("previewBell") { kind: String, volume: Double -> BellPreview.play(kind, volume.toFloat()); true }
     // 20-20-20 eye breaks (run inside the shield's accessibility service)
     Function("eyeBreaks") { EyeBreaks.statusJson(ctx) }
+
+    // Adult-site filter on the whole phone (Private DNS): is it on, which one, and the Strict Mode reminder
+    Function("privateDns") { PrivateDns.statusJson(ctx) }
+    Function("setFilterWatch") { on: Boolean -> PrivateDns.setWatch(ctx, on) }
+    Function("openNetworkSettings") { openSettings(Settings.ACTION_WIRELESS_SETTINGS) }
     Function("setEyeBreaks") { on: Boolean, minutes: Int -> EyeBreaks.set(ctx, on, minutes) }
 
     // Bank alerts -> expenses (kept on the phone until confirmed)

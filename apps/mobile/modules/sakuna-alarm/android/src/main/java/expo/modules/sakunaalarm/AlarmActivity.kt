@@ -107,13 +107,15 @@ class AlarmActivity : ChallengeHost() {
     if (i >= steps.size) { allDone(gaveUp = false); return }
     val a = alarm ?: return
     val backup = session?.optString("kind") == "backup"
-    val c: Challenge = when (steps[i]) {
+    // Before the first unlock after a restart, codes, photos and the camera/voice setup are locked away: sums instead.
+    val step = if (!AlarmStore.unlocked(this) && steps[i] in setOf("voice", "qr", "photo", "squats", "pushups", "bath")) "math" else steps[i]
+    val c: Challenge = when (step) {
       "walk" -> WalkChallenge(this, a.walkSteps)
       "shake" -> ShakeChallenge(this, a.shakes)
       "voice" -> VoiceChallenge(this)
       "qr" -> QrChallenge(this, "qr1", "bathroom")
       "photo" -> PhotoChallenge(this)
-      "squats", "pushups" -> PoseChallenge(this, steps[i], a.reps)
+      "squats", "pushups" -> PoseChallenge(this, step, a.reps)
       "bath" -> QrChallenge(this, "qr1", "bathroom") { bathFirstDone() }
       else -> MathChallenge(this, a.mathCount + if (backup) 2 else 0)
     }

@@ -3,6 +3,7 @@ package expo.modules.sakunaalarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 
 /** An alarm time arrived: start the ringing service (or the smart window watcher). Re-arms repeating alarms. */
 class AlarmReceiver : BroadcastReceiver() {
@@ -28,10 +29,18 @@ class AlarmReceiver : BroadcastReceiver() {
   }
 }
 
-/** Phone restarted, app updated, clock or time zone changed: re-arm every alarm. */
+/**
+ * Phone restarted, app updated, clock or time zone changed: re-arm every alarm. After a restart this already runs before
+ * the first unlock (LOCKED_BOOT_COMPLETED, Direct Boot), from the alarm list's copy in device-protected storage, so the
+ * morning alarm rings even if the phone restarted in the night and nobody unlocked it.
+ */
 class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
+    AlarmStore.syncBoot(context)                                  // after an unlock: bring back what happened while locked
     AlarmScheduler.scheduleAll(context)
-    Proof.reschedule(context)
+    if (AlarmStore.unlocked(context)) Proof.reschedule(context)
+    if (intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED) {
+      Log.i("SakunaAlarm", "Locked boot: ${AlarmStore.alarms(context).count { it.enabled }} alarm(s) armed before unlock")
+    }
   }
 }

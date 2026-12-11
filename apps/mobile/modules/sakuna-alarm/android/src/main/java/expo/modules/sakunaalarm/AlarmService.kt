@@ -143,6 +143,7 @@ class AlarmService : Service() {
 
   private val handler = Handler(Looper.getMainLooper())
   private var player: MediaPlayer? = null
+  private var melody: MelodyTrack? = null         // a built-in melody (chosen, or the fallback when a tone file can't play)
   private var vibrator: Vibrator? = null
   private var wakeLock: PowerManager.WakeLock? = null
   private var savedStreamVolume = -1
@@ -163,8 +164,8 @@ class AlarmService : Service() {
     when (intent?.action) {
       "START" -> begin(intent.getStringExtra("alarmId") ?: "", intent.getStringExtra("kind") ?: "ring")
       "INTERACT" -> lastInteraction = System.currentTimeMillis()
-      "QUIET" -> { quietUntil = System.currentTimeMillis() + 45_000; try { player?.pause() } catch (_: Exception) { }; vibrator?.cancel() }
-      "RESUME" -> { quietUntil = 0; try { player?.start() } catch (_: Exception) { } }
+      "QUIET" -> { quietUntil = System.currentTimeMillis() + 45_000; soundPause(); vibrator?.cancel() }
+      "RESUME" -> { quietUntil = 0; soundResume() }
       "SNOOZE" -> snooze()
       "BATH_WAIT" -> bathWait()
       "DONE" -> finish(gaveUp = false)
@@ -207,11 +208,18 @@ class AlarmService : Service() {
     handler.postDelayed(tick, 5_000)
   }
 
-  /** Alarm stream (speaker, follows Do Not Disturb's alarm setting), or media in bodim mode so only the earphones ring. */
+  /**
+   * Alarm stream (speaker, follows Do Not Disturb's alarm setting), or media in bodim mode so only the earphones ring.
+   * The sound is the alarm's choice: the phone's alarm tone (default), a picked tone, or a built-in melody. A picked
+   * tone waits for the first unlock after a restart (its file may not be readable yet): a melody rings instead. If a
+   * tone can't play for any reason, the "morning" melody rings: never silence.
+   */
   private fun play(type: Int, earphones: Boolean = false) {
     try { player?.release() } catch (_: Exception) { }
-    val uri: Uri = RingtoneManager.getActualDefaultRingtoneUri(this, type)
-      ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+    player = null
+    melody?.release(); melody = null
+    val a = alarm
+    val sound = a?.sound ?: "default"
     if (earphones) {
       val am = getSystemService(AudioManager::class.java)
       if (am != null && savedMediaVolume < 0) {
@@ -220,6 +228,13 @@ class AlarmService : Service() {
         if (cur < max * 6 / 10) { savedMediaVolume = cur; try { am.setStreamVolume(AudioManager.STREAM_MUSIC, max * 6 / 10, 0) } catch (_: Exception) { } }
       }
     }
+    if (sound in Melodies.NAMES) { playMelody(sound, earphones); return }
+    val uri: Uri? = when {
+      sound == "tone" -> a?.toneUri?.takeIf { it.isNotBlank() && AlarmStore.unlocked(this) }?.let { Uri.parse(it) }
+      else -> RingtoneManager.getActualDefaultRingtoneUri(this, type)
+        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+    }
+    if (uri == null) { playMelody("morning", earphones); return }
     val usage = if (earphones) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
     player = try {
       MediaPlayer().apply {
@@ -231,7 +246,16 @@ class AlarmService : Service() {
         start()
       }
     } catch (_: Exception) { null }
+    if (player == null) playMelody("morning", earphones)
   }
+
+  private fun playMelody(name: String, earphones: Boolean) {
+    melody = try { MelodyTrack(name, earphones).also { it.start(volume) } } catch (_: Exception) { null }
+  }
+
+  private fun soundPause() { try { player?.pause() } catch (_: Exception) { }; melody?.pause() }
+  private fun soundResume() { try { player?.start() } catch (_: Exception) { }; melody?.resume() }
+  private fun soundVolume() { try { player?.setVolume(volume, volume) } catch (_: Exception) { }; melody?.setVolume(volume) }
 
   private fun vibrate() {
     val v = getSystemService(Vibrator::class.java) ?: return
@@ -249,7 +273,7 @@ class AlarmService : Service() {
       val a = alarm ?: return
       val now = System.currentTimeMillis()
       val elapsed = now - startedAt
-      if (now >= quietUntil && quietUntil != 0L) { quietUntil = 0; try { player?.start() } catch (_: Exception) { } }
+      if (now >= quietUntil && quietUntil != 0L) { quietUntil = 0; soundResume() }
       // Proof alarm: 3 minutes with nobody starting the proof -> quiet, and again in 5 (Proof.ringTimeout schedules it).
       if (kind == "proof" && elapsed > Proof.RING_MAX_MS && now - lastInteraction > 60_000) { Proof.ringTimeout(this@AlarmService); proofStop(); return }
       // Bodim: a minute in the earphones with no reaction -> the speaker (still capped).
@@ -274,7 +298,7 @@ class AlarmService : Service() {
         }
       }
       if (a.quiet && earUntil == 0L) volume = minOf(volume, QUIET_CAP)
-      try { player?.setVolume(volume, volume) } catch (_: Exception) { }
+      soundVolume()
       handler.postDelayed(this, 5_000)
     }
   }
@@ -284,6 +308,7 @@ class AlarmService : Service() {
     try { player?.stop() } catch (_: Exception) { }
     try { player?.release() } catch (_: Exception) { }
     player = null
+    melody?.release(); melody = null
     vibrator?.cancel(); vibrator = null
     if (savedStreamVolume >= 0) {
       try { getSystemService(AudioManager::class.java)?.setStreamVolume(AudioManager.STREAM_ALARM, savedStreamVolume, 0) } catch (_: Exception) { }
@@ -366,7 +391,8 @@ class AlarmService : Service() {
       AlarmStore.get(this, a.id)?.let { if (it.enabled) AlarmScheduler.schedule(this, it) }   // re-arm the next ring
       getSystemService(NotificationManager::class.java)?.cancel(NOTIF_BATH)
       // Morning proof on: the proof window (with its own back-to-bed check) replaces the plain stay-awake guard.
-      if (!gaveUp && a.proof && k != "backup" && k != "proof") Proof.begin(this, a, test = k == "test")
+      // Before the first unlock after a restart the proof's codes and prints are locked away: the guard runs instead.
+      if (!gaveUp && a.proof && k != "backup" && k != "proof" && AlarmStore.unlocked(this)) Proof.begin(this, a, test = k == "test")
       else if (!gaveUp && k != "test" && k != "backup" && a.guardMinutes > 0) GuardService.start(this, a.id, a.guardMinutes)
     }
     AlarmStore.saveSession(this, null)

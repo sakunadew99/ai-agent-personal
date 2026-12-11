@@ -2180,6 +2180,14 @@ class DisciplineCheckinIn(BaseModel):
     action: str | None = Field(default=None, max_length=80)
     stayed: bool | None = None
     note: str | None = Field(default=None, max_length=2000)
+    # Lapse review (mostly after a reset): where you were and what happened just before (keys in services/discipline.py)
+    place: str | None = Field(default=None, max_length=12)
+    cue: str | None = Field(default=None, max_length=16)
+
+
+class DisciplineSelfCheckIn(BaseModel):
+    """The monthly 6-question self-check (PPCS-6): one answer per question, 1 (never) to 7 (all the time), in order."""
+    answers: list[Annotated[int, Field(ge=1, le=7)]] = Field(min_length=6, max_length=6)
 
 
 class DisciplineEventUpdate(BaseModel):

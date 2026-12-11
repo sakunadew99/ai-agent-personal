@@ -30,10 +30,13 @@
   </queries>
 
   <application>
-    <receiver android:name="expo.modules.sakunaalarm.AlarmReceiver" android:exported="false" />
+    <!-- directBootAware: alarms are re-armed and ring before the first unlock after a restart (Direct Boot). These parts
+         only use device-protected storage until the phone is unlocked (see AlarmStore.boot). -->
+    <receiver android:name="expo.modules.sakunaalarm.AlarmReceiver" android:exported="false" android:directBootAware="true" />
 
-    <receiver android:name="expo.modules.sakunaalarm.BootReceiver" android:exported="false">
+    <receiver android:name="expo.modules.sakunaalarm.BootReceiver" android:exported="false" android:directBootAware="true">
       <intent-filter>
+        <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
         <action android:name="android.intent.action.BOOT_COMPLETED" />
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
         <action android:name="android.intent.action.TIME_SET" />
@@ -44,11 +47,13 @@
     <service
         android:name="expo.modules.sakunaalarm.AlarmService"
         android:exported="false"
+        android:directBootAware="true"
         android:foregroundServiceType="mediaPlayback" />
 
     <service
         android:name="expo.modules.sakunaalarm.GuardService"
         android:exported="false"
+        android:directBootAware="true"
         android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
           android:value="Stay-awake check for a few minutes after the user's own wake-up alarm" />
@@ -57,6 +62,7 @@
     <service
         android:name="expo.modules.sakunaalarm.WindowService"
         android:exported="false"
+        android:directBootAware="true"
         android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
           android:value="Smart wake window: notices movement shortly before the user's alarm" />
@@ -65,6 +71,7 @@
     <activity
         android:name="expo.modules.sakunaalarm.AlarmActivity"
         android:exported="false"
+        android:directBootAware="true"
         android:excludeFromRecents="true"
         android:launchMode="singleTask"
         android:taskAffinity="expo.modules.sakunaalarm.ring"

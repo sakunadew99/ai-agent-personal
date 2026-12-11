@@ -6,7 +6,9 @@ Research for Sakuna, 2026-12-12. Two questions:
 - What would make the porn-free / NoFap goal more advanced, what does the evidence say, and what code or lists can be
   reused?
 
-**Status (2026-12-12):** research only. Nothing below is built yet.
+**Status (2026-12-12):** built, except the optional parts. Built: alarm items 1 to 3 and porn-free items 1 to 5
+(details in `life-improvement-roadmap-2026-12.md`, "Advanced alarm and porn-free tools"). Not built: the type-a-sentence
+and NFC challenges, and the partner card.
 
 ## Short answer
 

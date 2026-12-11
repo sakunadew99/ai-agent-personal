@@ -21,7 +21,16 @@ export type Alarm = {
   proof: boolean; proofMinutes: number; proofSteps: ProofStep[];
   /** Bodim (shared room) mode: vibration + screen flash, volume cap, earphones first. */
   quiet: boolean;
+  /** The sound (older APKs: missing = the phone's alarm tone). */
+  sound?: AlarmSound; toneUri?: string; toneName?: string;
+  /** yyyy-MM-dd: the one ring that is skipped; the date it rings again after a pause ("" = none). */
+  skipDate?: string; resumeOn?: string;
 };
+export type AlarmSound = "default" | "morning" | "marimba" | "bells" | "chime" | "tone";
+/** Built-in melodies are made on the phone (no files); melodic alarms went with less morning grogginess in small studies. */
+export const SOUNDS: Record<AlarmSound, string> = { morning: "🌅 Morning", marimba: "🎶 Marimba", bells: "🔔 Bells", chime: "🎐 Chime",
+  default: "📱 Phone's alarm", tone: "🎵 Pick a tone" };
+export type PhoneTone = { name: string; uri: string };
 export type AlarmStatus = {
   exact: boolean; fullScreen: boolean; notifications: boolean; battery: boolean; overlay: boolean; camera: boolean;
   activity: boolean; mic: boolean; stepSensor: boolean; speech: boolean; nextAt: number; ringing: boolean; sdk: number; maker: string;
@@ -42,6 +51,9 @@ type Native = {
   testAlarm(id: string, seconds: number): boolean; getStatus(): AlarmStatus; getSetup(): string; startSetup(kind: string): boolean;
   clearSetup(kind: string): string; getEvents(): string; setExtras(json: string): boolean; openSettings(which: string): boolean;
   getProof(): string; openProof(): boolean; setKeepPhotos(on: boolean): string; proofPhotos(): string; deleteProofPhotos(): boolean;
+  // Newer APKs: skip / pause and sounds
+  skipNext?(id: string, on: boolean): string; pauseUntil?(id: string, date: string): string; nextRing?(id: string): string;
+  alarmTones?(): string; previewSound?(sound: string, uri: string): boolean; stopPreview?(): boolean;
 };
 export const AlarmNative: Native | null = Platform.OS === "android" ? requireOptionalNativeModule<Native>("SakunaAlarm") : null;
 
@@ -78,7 +90,20 @@ export function newAlarm(): Alarm {
   return { id: `a${Date.now().toString(36)}`, hour: 6, minute: 30, days: [1, 2, 3, 4, 5], enabled: true, label: "", wake: "sunrise",
     windowMinutes: 0, steps: ["walk", "math"], mathCount: 3, walkSteps: 30, reps: 10, shakes: 30, bathMinutes: 10,
     snoozeMax: 2, snoozeMinutes: 9, guardMinutes: 20, speak: true,
-    randomPool: [], proof: false, proofMinutes: 25, proofSteps: ["brush", "bath", "towel"], quiet: false };
+    randomPool: [], proof: false, proofMinutes: 25, proofSteps: ["brush", "bath", "towel"], quiet: false,
+    sound: "morning", toneUri: "", toneName: "", skipDate: "", resumeOn: "" };
+}
+
+/** The phone's own alarm tones (newer APKs), to pick one. */
+export function phoneTones(): PhoneTone[] {
+  try { return AlarmNative?.alarmTones ? parse<PhoneTone[]>(AlarmNative.alarmTones(), []) : []; } catch { return []; }
+}
+const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+/** "⏭ Skipping Mon 15 Dec" / "⏸ Paused until Mon 5 Jan" while that's still ahead (local dates). */
+export function skipText(a: Alarm, today: string): string {
+  if (a.resumeOn && a.resumeOn > today) return `⏸ Paused · rings again ${shortDay(a.resumeOn)}`;
+  if (a.skipDate && a.skipDate >= today) return `⏭ Skipping ${shortDay(a.skipDate)}`;
+  return "";
 }
 
 export const hhmm = (a: { hour: number; minute: number }) => `${String(a.hour).padStart(2, "0")}:${String(a.minute).padStart(2, "0")}`;

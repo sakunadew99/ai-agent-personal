@@ -2081,6 +2081,8 @@ class DisciplineEvent(Base):
     action: Mapped[str | None] = mapped_column(String(80), nullable=True)            # the replacement you chose
     stayed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)              # urge handled?
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    place: Mapped[str | None] = mapped_column(String(12), nullable=True)            # lapse review: where (bed, bathroom…)
+    cue: Mapped[str | None] = mapped_column(String(16), nullable=True)              # lapse review: what happened just before
     local_date: Mapped[date] = mapped_column(Date, index=True)
     local_hour: Mapped[int] = mapped_column(Integer, default=12)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -2315,3 +2317,23 @@ class BodyCheck(Base):
     measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     local_date: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DisciplineScore(Base):
+    """A monthly self-check on a porn-free / no-fap goal: the 6 PPCS-6 questions (1-7 each, total 6-42). Shows your own
+    trend only, never a diagnosis. Private: never sent to AI."""
+    __tablename__ = "discipline_scores"
+    __table_args__ = (
+        CheckConstraint("total BETWEEN 6 AND 42", name="ck_discipline_scores_total"),
+        UniqueConstraint("goal_id", "taken_on", name="uq_discipline_scores_goal_day"),
+        Index("ix_discipline_scores_user_goal", "user_id", "goal_id", "taken_on"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = user_fk()
+    goal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("discipline_goals.id", ondelete="CASCADE"))
+    taken_on: Mapped[date] = mapped_column(Date)
+    answers: Mapped[list] = mapped_column(JsonDict)              # six answers, 1-7, in question order
+    total: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
