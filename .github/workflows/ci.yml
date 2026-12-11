@@ -153,6 +153,8 @@ jobs:
           docker compose -f docker-compose.yml --profile full --profile edge config -q
           cp infra/.env.prod.example infra/.env
           docker compose -f infra/docker-compose.prod.yml config -q
+      - name: Pull Caddy image (retries Docker Hub hiccups)
+        run: for i in 1 2 3; do docker pull -q caddy:2 && exit 0; sleep $((i * 15)); done; exit 1
       - name: Caddyfile is valid
         run: |
           docker run --rm -e SITE_ADDRESS=:80 -e API_UPSTREAM=api:8000 -e MCP_UPSTREAM=mcp:8100 -e WEB_UPSTREAM=web:3000 \
