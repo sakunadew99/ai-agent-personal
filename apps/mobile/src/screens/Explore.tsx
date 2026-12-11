@@ -33,6 +33,7 @@ export const GROUPS: Group[] = [
     { key: "Water", icon: "💧", title: "Water", hint: "Daily target from your weight, reminders", words: "water drink hydration glass bottle litre reminder thirsty" },
     { key: "Sports", icon: "🥋", title: "Martial arts & swimming", hint: "Pathways, gear costs, safety, clubs near you", words: "karate kickboxing muay thai boxing swimming martial arts sport dojo pool lessons self defence fight" },
     { key: "Skin", icon: "✨", title: "Skin & glow", hint: "Daily face scan, glow score", words: "face skin glow pimple acne spots redness beauty selfie" },
+    { key: "Checks", icon: "👁", title: "Eye & body checks", hint: "Blink rate, screen distance, finger pulse, 20-20-20", words: "eye eyes blink blinking dry eyes screen distance strain 20-20-20 break breaks pulse heart rate bpm finger camera check hrv" },
     { key: "Kegel", icon: "🧘", title: "Pelvic floor", hint: "Guided Kegel trainer", words: "kegel pelvic floor exercises bladder wellness men women physio squeeze" },
     { key: "Meds", icon: "💊", title: "Medicines", hint: "Doses, reminders, refills", words: "medicine pills tablets vitamins supplements doctor reminder" },
   ] },
@@ -57,6 +58,7 @@ export const GROUPS: Group[] = [
   { name: "Mind", emoji: "🌅", color: C.amber, hint: "Mindset, journal, notes, self-control, dreams", items: [
     { key: "Mindset", icon: "🌅", title: "Mindset studio", hint: "Affirmations, scripting, 55x5, WOOP, gratitude", words: "affirmation affirmations scripting manifest law of attraction positive thinking gratitude woop 55x5 mindset motivation journal" },
     { key: "Journal", icon: "✍️", title: "Journal", hint: "Day, gratitude, lessons", words: "diary notes" },
+    { key: "Meditate", icon: "🧘", title: "Meditation timer", hint: "Bells, breath pacer, counting, body scan, progress", words: "meditation meditate timer bell bells breathing breath pacer box 4-7-8 resonance hrv counting body scan loving kindness mindfulness calm stress anxiety streak 13 minutes" },
     { key: "Bujo", icon: "📓", title: "Bullet journal", hint: "Rapid log, monthly & future logs, migrate", words: "bujo bullet journal rapid log daily log monthly log future log migrate migration collections planner signifier" },
     { key: "Notes", icon: "📝", title: "Notes", hint: "Notebook, checklists, tags", words: "note notes notebook checklist list ideas write memo todo keep" },
     { key: "Discipline", icon: "🛡", title: "Self-control", hint: "Streaks, urges, triggers, blocking", words: "discipline self control porn free nofap no fap urge trigger habit streak quit addiction blocking digital wellbeing reset" },

@@ -97,6 +97,17 @@ class ShieldAccessibilityService : AccessibilityService() {
 
   override fun onInterrupt() {}
 
+  // 20-20-20 eye breaks ride along with this service (it is already running whenever the shield is on).
+  override fun onServiceConnected() {
+    super.onServiceConnected()
+    EyeBreaks.attach(this)
+  }
+
+  override fun onDestroy() {
+    EyeBreaks.detach(this)
+    super.onDestroy()
+  }
+
   private fun block(reason: String, goBack: Boolean) {
     val now = System.currentTimeMillis()
     performGlobalAction(if (goBack) GLOBAL_ACTION_BACK else GLOBAL_ACTION_HOME)

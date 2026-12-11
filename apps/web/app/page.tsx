@@ -37,6 +37,7 @@ import "./accent.css";
 import { FinanceDashboard, HealthDashboard, LifeDashboard } from "@/components/Dashboards";
 import { AboutYouPage, AiTeamPage, ExamsPage, InvestPage, JournalPage, MyDayPage, NewsPage } from "@/components/LifeOsPages";
 import { BulletJournalPage } from "@/components/BulletJournalWeb";
+import { MeditationPage } from "@/components/MeditationWeb";
 import { HabitManager, InboxPage, JobFinder, LearnRadar, PlannerBoard, RewardsGame, SubscriptionsPanel } from "@/components/LifeOsPages2";
 import { BrainGymPage, NewsAndWatch } from "@/components/LifeOsPages3";
 import { FeedHubPage, MoneyTools, MyProgressPage } from "@/components/FeedProgressPages";
@@ -124,6 +125,7 @@ const navigation = [
   { label: "Life balance", icon: "sun", group: "REFLECT", hint: "Target vs actual per life area" },
   { label: "Journal", icon: "review", hint: "Mood, wins, gratitude and lessons" },
   { label: "Bullet journal", icon: "check", hint: "Rapid log, monthly and future logs, migrate, collections" },
+  { label: "Meditation", icon: "sun", hint: "Sits, streaks, the daily program, before vs after, eye and pulse checks" },
   { label: "About you", icon: "brain", hint: "Patterns from your own data and the weekly report" },
   { label: "Weekly review", icon: "review", hint: "Plan vs actual, three changes" },
   { label: "Insights", icon: "chart", hint: "Snapshot of priorities and goals" },
@@ -181,7 +183,7 @@ const NAV_GROUPS: [string, string[]][] = [
   ["💪 BODY", ["Health", "Gym", "Fitness guide", "Body measurements", "Sleep", "Water", "Martial arts & swimming", "Skin & glow", "Pelvic floor", "Medicines"]],
   ["🎓 GROW", ["Learning", "Reading", "Learn anything", "Languages", "Say it", "Speaking coach", "English check", "Role-play coach", "Exam coach", "Skills & trainers", "Study abroad", "Progress", "Brain gym"]],
   ["📺 DISCOVER", ["Feed hub", "Learning hub", "Learning reels", "Learning feed", "My videos", "News"]],
-  ["🌅 MIND", ["Mindset studio", "Life coach", "Journal", "Bullet journal", "Notes", "Self-control", "Dreams & goals", "Rewards", "Experiences", "Insights", "About you"]],
+  ["🌅 MIND", ["Mindset studio", "Life coach", "Journal", "Bullet journal", "Meditation", "Notes", "Self-control", "Dreams & goals", "Rewards", "Experiences", "Insights", "About you"]],
   ["💰 MONEY & CAREER", ["Money pad", "Finance", "$1M journey", "Invest", "Scan receipt", "Career", "Freelancing kit", "Content studio", "Travel guide", "Documents"]],
   ["✨ SAKUNA AI", ["Assistant", "AI team", "Approvals", "Memory"]],
   ["⚙️ SETTINGS", ["Settings"]],
@@ -537,6 +539,7 @@ export default function Home() {
       case "Gym": return <GymPage token={token} />;
       case "Journal": return <JournalPage token={token} />;
       case "Bullet journal": return <BulletJournalPage token={token} />;
+      case "Meditation": return <MeditationPage token={token} />;
       case "About you": return <AboutYouPage token={token} />;
       case "Rewards": return <><RewardsGame token={token} /><RewardsPage token={token} /></>;
       case "Study abroad": return <StudyPage token={token} />;

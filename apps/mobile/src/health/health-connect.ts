@@ -152,3 +152,50 @@ export async function readRecentHealth(days = 7): Promise<RecentHealth> {
   } catch { /* optional */ }
   return out;
 }
+
+// ------------------------------------------------------------------ meditation before / after
+// HRV is asked for separately (only when you turn it on in the meditation timer), so the main connect flow stays short.
+const HRV_PERMISSION = { accessType: "read" as const, recordType: "HeartRateVariabilityRmssd" as const };
+
+async function grantedReads(): Promise<Set<string>> {
+  const status = await getHealthConnectStatus();
+  if (!status.available || !status.connected) return new Set();
+  const { getGrantedPermissions } = await healthConnectModule();
+  return new Set((await getGrantedPermissions()).filter(p => p.accessType === "read").map(p => p.recordType as string));
+}
+
+export async function hasHrvAccess(): Promise<boolean> {
+  try { return (await grantedReads()).has("HeartRateVariabilityRmssd"); } catch { return false; }
+}
+
+export async function allowHrv(): Promise<boolean> {
+  const status = await getHealthConnectStatus();
+  if (!status.available) throw new Error(status.reason);
+  const { requestPermission } = await healthConnectModule();
+  const granted = await requestPermission([HRV_PERMISSION]);
+  return granted.some(p => p.accessType === "read" && p.recordType === "HeartRateVariabilityRmssd");
+}
+
+/** Average heart rate from the band between two times, or null (no samples yet, or no access). */
+export async function heartRateBetween(from: Date, to: Date): Promise<number | null> {
+  try {
+    if (!(await grantedReads()).has("HeartRate")) return null;
+    const { readRecords } = await healthConnectModule();
+    const r = await readRecords("HeartRate", { timeRangeFilter: { operator: "between", startTime: from.toISOString(), endTime: to.toISOString() }, pageSize: 50 });
+    const bpm = r.records.flatMap(rec => rec.samples).filter(s => { const t = new Date(s.time).getTime(); return t >= from.getTime() && t <= to.getTime(); })
+      .map(s => s.beatsPerMinute);
+    return bpm.length ? Math.round(bpm.reduce((a, b) => a + b, 0) / bpm.length) : null;
+  } catch { return null; }
+}
+
+/** The band's latest HRV (RMSSD, ms) between two times, or null. Many bands don't write HRV to Health Connect. */
+export async function hrvBetween(from: Date, to: Date): Promise<number | null> {
+  try {
+    if (!(await grantedReads()).has("HeartRateVariabilityRmssd")) return null;
+    const { readRecords } = await healthConnectModule();
+    const r = await readRecords("HeartRateVariabilityRmssd", { timeRangeFilter: { operator: "between", startTime: from.toISOString(), endTime: to.toISOString() },
+      ascendingOrder: false, pageSize: 5 });
+    const v = r.records[0]?.heartRateVariabilityMillis;
+    return v ? Math.round(v) : null;
+  } catch { return null; }
+}

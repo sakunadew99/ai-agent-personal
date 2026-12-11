@@ -69,6 +69,13 @@ class SakunaAlarmModule : Module() {
     Function("proofPhotos") { ProofPhotos.listJson(ctx) }
     Function("deleteProofPhotos") { ProofPhotos.deleteAll(ctx); true }
     Function("setExtras") { json: String -> fail(AlarmStore.setExtras(ctx, json)); true }
+
+    // Eye and body checks (blink rate, screen distance, eyes-closed sit, finger pulse): numbers only, on the phone
+    Function("openCheck") { json: String -> fail(Checks.open(ctx, appContext.currentActivity, json)); true }
+    Function("checkResult") { Checks.result(ctx) }
+    Function("clearCheckResult") { Checks.clear(ctx); true }
+    Function("checkCalibration") { Checks.calibrationJson(ctx) }
+    Function("clearCalibration") { Checks.clearCalibration(ctx); Checks.calibrationJson(ctx) }
     Function("openSettings") { which: String -> open(which) }
   }
 

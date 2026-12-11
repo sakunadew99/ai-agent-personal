@@ -75,6 +75,15 @@ class SakunaShieldModule : Module() {
     Function("getDownloads") { Downloads.list(ctx) }
     Function("deleteDownload") { id: String -> Downloads.delete(ctx, id) }
 
+    // Meditation timer: bells, breath guide and background sound from the same service (ring with the screen off)
+    Function("meditate") { json: String -> SoundService.meditate(ctx, json) }
+    Function("meditationResult") { SoundService.meditationResult(ctx) }
+    Function("clearMeditationResult") { SoundService.clearMeditationResult(ctx); true }
+    Function("previewBell") { kind: String, volume: Double -> BellPreview.play(kind, volume.toFloat()); true }
+    // 20-20-20 eye breaks (run inside the shield's accessibility service)
+    Function("eyeBreaks") { EyeBreaks.statusJson(ctx) }
+    Function("setEyeBreaks") { on: Boolean, minutes: Int -> EyeBreaks.set(ctx, on, minutes) }
+
     // Bank alerts -> expenses (kept on the phone until confirmed)
     Function("bankAlertsEnabled") { BankAlerts.enabled(ctx) }
     Function("openNotificationAccess") { BankAlerts.openSettings(ctx) }

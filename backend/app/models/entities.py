@@ -2239,3 +2239,79 @@ class CacheEntry(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MeditationSession(Base):
+    """A sit with the meditation timer: practice, length, before/after mood and stress, heart rate (band or finger),
+    breath counting and the optional eyes-closed check. Only numbers; measured on the phone. Private: never sent to AI."""
+    __tablename__ = "meditation_sessions"
+    __table_args__ = (
+        CheckConstraint("practice IN ('silent','pacer','counting','body_scan','kindness')", name="ck_meditation_sessions_practice"),
+        CheckConstraint("pace IS NULL OR pace IN ('resonance','box','478','sigh')", name="ck_meditation_sessions_pace"),
+        CheckConstraint("seconds BETWEEN 0 AND 21600", name="ck_meditation_sessions_seconds"),
+        CheckConstraint("planned_s IS NULL OR planned_s BETWEEN 60 AND 21600", name="ck_meditation_sessions_planned"),
+        CheckConstraint("ended_at >= started_at", name="ck_meditation_sessions_order"),
+        CheckConstraint("(mood_before IS NULL OR mood_before BETWEEN 1 AND 5) AND (mood_after IS NULL OR mood_after BETWEEN 1 AND 5)"
+                        " AND (stress_before IS NULL OR stress_before BETWEEN 1 AND 5) AND (stress_after IS NULL OR stress_after BETWEEN 1 AND 5)",
+                        name="ck_meditation_sessions_scales"),
+        CheckConstraint("(hr_before IS NULL OR hr_before BETWEEN 30 AND 220) AND (hr_after IS NULL OR hr_after BETWEEN 30 AND 220)",
+                        name="ck_meditation_sessions_hr"),
+        CheckConstraint("hr_source IS NULL OR hr_source IN ('band','finger')", name="ck_meditation_sessions_hr_source"),
+        CheckConstraint("(hrv_before IS NULL OR hrv_before BETWEEN 1 AND 300) AND (hrv_after IS NULL OR hrv_after BETWEEN 1 AND 300)",
+                        name="ck_meditation_sessions_hrv"),
+        CheckConstraint("(breaths IS NULL OR breaths >= 0) AND (resets IS NULL OR resets >= 0) AND (miscounts IS NULL OR miscounts >= 0)",
+                        name="ck_meditation_sessions_counts"),
+        CheckConstraint("eyes_closed_pct IS NULL OR eyes_closed_pct BETWEEN 0 AND 100", name="ck_meditation_sessions_eyes"),
+        CheckConstraint("nods IS NULL OR nods >= 0", name="ck_meditation_sessions_nods"),
+        UniqueConstraint("user_id", "started_at", name="uq_meditation_sessions_user_start"),   # a resent session is saved once
+        Index("ix_meditation_sessions_user_day", "user_id", "local_date"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = user_fk()
+    practice: Mapped[str] = mapped_column(String(10), default="silent")
+    pace: Mapped[str | None] = mapped_column(String(10), nullable=True)            # breath pacer pattern
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    local_date: Mapped[date] = mapped_column(Date)                                   # the day it started, in your timezone
+    planned_s: Mapped[int | None] = mapped_column(Integer, nullable=True)            # empty = open-ended
+    seconds: Mapped[int] = mapped_column(Integer)                                     # time actually practised
+    completed: Mapped[bool] = mapped_column(Boolean, default=True)
+    mood_before: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    mood_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    stress_before: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    stress_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    hr_before: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    hr_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    hr_source: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    hrv_before: Mapped[int | None] = mapped_column(Integer, nullable=True)           # RMSSD in ms
+    hrv_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    breaths: Mapped[int | None] = mapped_column(Integer, nullable=True)              # breath counting: full rounds to 9
+    resets: Mapped[int | None] = mapped_column(Integer, nullable=True)               # "I lost count", caught by yourself
+    miscounts: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    eyes_closed_pct: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    nods: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BodyCheck(Base):
+    """A quick check measured on the phone: blink rate, screen distance or finger pulse. Only the numbers are kept;
+    camera frames never leave the phone. Private: never sent to AI."""
+    __tablename__ = "body_checks"
+    __table_args__ = (
+        CheckConstraint("kind IN ('blink','distance','pulse')", name="ck_body_checks_kind"),
+        CheckConstraint("value >= 0", name="ck_body_checks_value"),
+        UniqueConstraint("user_id", "kind", "measured_at", name="uq_body_checks_user_kind_at"),
+        Index("ix_body_checks_user_kind_at", "user_id", "kind", "measured_at"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = user_fk()
+    kind: Mapped[str] = mapped_column(String(10))
+    value: Mapped[Decimal] = mapped_column(Numeric(8, 2))       # blinks a minute | cm | beats a minute
+    unit: Mapped[str] = mapped_column(String(8))
+    details: Mapped[dict | None] = mapped_column(JsonDict, nullable=True)
+    measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    local_date: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

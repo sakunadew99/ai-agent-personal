@@ -93,7 +93,9 @@ def update_prefs(db: Session, user_id, patch: dict) -> dict:
         saved["hidden_cards"] = [c for c in patch["hidden_cards"] if c in CARDS]
     if "pinned" in patch:
         saved["pinned"] = list(dict.fromkeys(str(x)[:24] for x in patch["pinned"]))[:MAX_PINNED]
-    _profile(db, user_id).app_prefs = saved
+    p = _profile(db, user_id)
+    # Other features keep their own keys in app_prefs too (money, freezes, coach, hq, meditation…): keep them.
+    p.app_prefs = {**(p.app_prefs or {}), **saved}
     db.flush()
     return prefs(db, user_id)
 

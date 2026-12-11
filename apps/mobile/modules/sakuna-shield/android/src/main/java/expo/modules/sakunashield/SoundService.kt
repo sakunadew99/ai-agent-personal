@@ -20,6 +20,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
 import org.json.JSONObject
 import java.util.Calendar
 import java.util.Random
@@ -32,6 +34,8 @@ import kotlin.math.sin
  *  - Noise (white, pink, brown, ocean waves) is generated on the phone: nothing is streamed, it works offline.
  *  - Podcasts play from files the user downloaded (see Downloads); the place is remembered for next time.
  *  - The sleep timer fades out over the last minute and then stops by itself. Calls and alarms pause it.
+ *  - The meditation timer (see Meditation.kt) rings its bells from here too, so they ring with the screen off. Its
+ *    result (time practised, finished or stopped) is kept for the app to save, then cleared.
  */
 class SoundService : Service() {
   companion object {
@@ -67,6 +71,16 @@ class SoundService : Service() {
       return send(ctx, intent(ctx, "file").putExtra("id", id).putExtra("minutes", minutes.coerceIn(0, 720)), true)
     }
 
+    /** Starts a meditation sit (JSON settings, see MeditationPlan). "" when started, or a short reason. */
+    fun meditate(ctx: Context, json: String): String {
+      if (MeditationPlan.parse(json) == null) return "The meditation settings didn't make sense"
+      return send(ctx, intent(ctx, "meditate").putExtra("plan", json), true)
+    }
+
+    /** The last sit that ended (JSON), or "" if none is waiting to be saved. */
+    fun meditationResult(ctx: Context): String = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("med_result", "") ?: ""
+    fun clearMeditationResult(ctx: Context) { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("med_result").apply() }
+
     fun togglePause(ctx: Context): String = if (running != null) send(ctx, intent(ctx, "pause"), false) else ""
     fun stop(ctx: Context): String = if (running != null) send(ctx, intent(ctx, "stop"), false) else ""
     fun seek(ctx: Context, deltaMs: Int): String = if (running != null) send(ctx, intent(ctx, "seek").putExtra("delta", deltaMs), false) else ""
@@ -77,6 +91,10 @@ class SoundService : Service() {
       val o = JSONObject().put("playing", running != null && kind.isNotEmpty()).put("paused", paused).put("kind", kind)
         .put("id", fileId).put("title", title).put("ends_at", endsAt).put("volume", volume.toDouble())
       running?.let { s -> if (s.prepared) s.player?.let { p -> try { o.put("position", p.currentPosition).put("duration", p.duration) } catch (_: Exception) { } } }
+      running?.med?.let { m ->
+        o.put("meditation", JSONObject().put("id", m.plan.id).put("phase", m.phase()).put("elapsed", m.practiceSeconds())
+          .put("seconds", m.plan.seconds).put("warmup_left", m.warmupLeft()).put("started_at", running?.medStartWall ?: 0L))
+      }
       return o.toString()
     }
 
@@ -102,6 +120,8 @@ class SoundService : Service() {
   private var ticks = 0
   private var pausedAt = 0L
   private var resumeOnGain = false
+  @Volatile private var med: MeditationSound? = null
+  @Volatile private var medStartWall = 0L
   private val tick = object : Runnable { override fun run() { onTick(); if (running === this@SoundService) main.postDelayed(this, 1000) } }
 
   private val attrsMusic = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
@@ -131,6 +151,12 @@ class SoundService : Service() {
         val ok = if (intent.action == "noise") startNoise(intent.getStringExtra("kind") ?: "brown", intent.getFloatExtra("volume", 0.6f))
                  else startFile(intent.getStringExtra("id") ?: "")
         if (!ok) finish() else { running = this; main.removeCallbacks(tick); main.post(tick); hold(); updateNote() }
+      }
+      "meditate" -> {
+        val plan = MeditationPlan.parse(intent.getStringExtra("plan") ?: "")
+        foreground(plan?.title ?: "Meditation")
+        endsAt = 0L
+        if (plan == null || !startMeditation(plan)) finish() else { running = this; main.removeCallbacks(tick); main.post(tick); hold(); updateNote() }
       }
       "pause" -> if (running === this) setPaused(!paused)
       "seek" -> if (prepared) player?.let { p -> try { p.seekTo((p.currentPosition + intent.getIntExtra("delta", 0)).coerceIn(0, maxOf(0, p.duration - 1000))) } catch (_: Exception) { } }
@@ -211,6 +237,76 @@ class SoundService : Service() {
     }
   }
 
+  // ------------------------------------------------------------------ meditation timer
+  private fun startMeditation(plan: MeditationPlan): Boolean {
+    stopPlayback()
+    // Haptic-only sits stay silent, so they don't stop music another app is playing.
+    if (!plan.silent && !requestFocus(attrsMusic)) return false
+    kind = "meditate"; fileId = ""; title = plan.title; volume = 0.9f; paused = false
+    val rate = 22050
+    val minBuf = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+    val t = try {
+      AudioTrack.Builder()
+        .setAudioAttributes(attrsMusic)
+        .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+        .setBufferSizeInBytes(maxOf(minBuf, rate / 2))
+        .setTransferMode(AudioTrack.MODE_STREAM)
+        .build()
+    } catch (_: Exception) { return false }
+    val m = MeditationSound(plan, rate) { event, pulses -> main.post { onMeditationEvent(event, pulses) } }
+    track = t
+    med = m
+    medStartWall = 0L
+    gain = volume                       // no fade-in: a start bell right away must be heard in full
+    t.setVolume(volume)
+    t.play()
+    noiseOn = true
+    noiseThread = Thread({
+      val buf = ShortArray(rate / 10)
+      while (noiseOn) {
+        val more = m.fill(buf)
+        val n = try { t.write(buf, 0, buf.size) } catch (_: Exception) { -1 }
+        if (n < 0) break
+        if (!more) { main.post { if (med === m) endMeditation(true) }; break }
+      }
+    }, "sakuna-meditation").also { it.start() }
+    return true
+  }
+
+  private fun onMeditationEvent(event: String, pulses: Int) {
+    val m = med ?: return
+    if (event == "start") medStartWall = System.currentTimeMillis()
+    if (m.plan.haptic) buzz(pulses)
+    updateNote()
+  }
+
+  private fun buzz(pulses: Int) {
+    try {
+      val v = getSystemService(Vibrator::class.java) ?: return
+      if (!v.hasVibrator()) return
+      val pattern = LongArray(pulses * 2) { if (it % 2 == 0) (if (it == 0) 0L else 260L) else 180L }
+      v.vibrate(VibrationEffect.createWaveform(pattern, -1))
+    } catch (_: Exception) { }
+  }
+
+  /** Keeps what the sit did for the app to save, then ends playback. Called once per sit. */
+  private fun recordMeditation(completed: Boolean) {
+    val m = med ?: return
+    med = null
+    val seconds = m.practiceSeconds()
+    if (medStartWall <= 0L || seconds <= 0) return          // stopped during the warm-up: nothing to save
+    val open = m.plan.seconds == 0
+    val o = JSONObject().put("id", m.plan.id).put("started_at", medStartWall).put("ended_at", System.currentTimeMillis())
+      .put("seconds", seconds).put("planned", m.plan.seconds)
+      .put("completed", completed || (open && seconds >= 60) || (!open && seconds >= m.plan.seconds))   // stopped while the closing bell rang = done
+    getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("med_result", o.toString()).apply()
+  }
+
+  private fun endMeditation(completed: Boolean) {
+    recordMeditation(completed)
+    finish()
+  }
+
   // ------------------------------------------------------------------ downloaded podcast
   private fun startFile(id: String): Boolean {
     val f = Downloads.file(this, id) ?: return false
@@ -259,6 +355,7 @@ class SoundService : Service() {
   }
 
   private fun stopPlayback() {
+    recordMeditation(false)          // only does something while a sit is running (stopped, or replaced by another sound)
     noiseOn = false
     track?.let { t -> try { t.pause(); t.flush() } catch (_: Exception) { } }
     noiseThread?.let { try { it.join(400) } catch (_: Exception) { } }
@@ -337,14 +434,18 @@ class SoundService : Service() {
     val stop = PendingIntent.getService(this, 7302, intent(this, "stop"), flags)
     val pause = PendingIntent.getService(this, 7303, intent(this, "pause"), flags)
     val open = SakunaWidget.quickIntent(this, "sounds")?.let { PendingIntent.getActivity(this, 7304, it, flags) }
+    val m = med
     val text = when {
       paused -> "Paused"
+      m != null && m.phase() == "warmup" -> "Settling in · the bell rings to start"
+      m != null && m.plan.seconds > 0 -> "Ends at ${hhmm(System.currentTimeMillis() + (m.warmupLeft() + m.plan.seconds - m.practiceSeconds()) * 1000L)} · bells ring with the screen off"
+      m != null -> "Open-ended · tap Stop when you're done"
       endsAt > 0 -> "Fades out and stops at ${hhmm(endsAt)}"
       else -> "No timer · tap Stop when you're done"
     }
     val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
     b.setSmallIcon(if (paused) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
-      .setContentTitle("🎧 $name")
+      .setContentTitle(if (m != null) "🧘 $name" else "🎧 $name")
       .setContentText(text)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
@@ -352,6 +453,14 @@ class SoundService : Service() {
       .addAction(Notification.Action.Builder(null as Icon?, if (paused) "Resume" else "Pause", pause).build())
       .addAction(Notification.Action.Builder(null as Icon?, "Stop", stop).build())
     open?.let { b.setContentIntent(it) }
+    // A sit shows its own clock: counting down to the end, or up for an open-ended sit.
+    if (m != null && !paused && m.phase() == "practice") {
+      val now = System.currentTimeMillis()
+      if (m.plan.seconds > 0) {
+        b.setUsesChronometer(true).setWhen(now + (m.plan.seconds - m.practiceSeconds()) * 1000L)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) b.setChronometerCountDown(true)
+      } else b.setUsesChronometer(true).setWhen(now - m.practiceSeconds() * 1000L)
+    }
     return b.build()
   }
 

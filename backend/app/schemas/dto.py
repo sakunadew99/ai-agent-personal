@@ -2357,3 +2357,69 @@ class PrefsPatch(BaseModel):
     cards: list[str] | None = Field(default=None, max_length=20)
     hidden_cards: list[str] | None = Field(default=None, max_length=20)
     pinned: list[str] | None = Field(default=None, max_length=12)
+
+
+# ------------------------------------------------------------------ meditation timer and body checks
+MeditationPractice = Literal["silent", "pacer", "counting", "body_scan", "kindness"]
+MeditationPace = Literal["resonance", "box", "478", "sigh"]
+Scale5 = Annotated[int, Field(ge=1, le=5)]
+Bpm = Annotated[int, Field(ge=30, le=220)]
+Rmssd = Annotated[int, Field(ge=1, le=300)]
+
+
+class MeditationSessionIn(BaseModel):
+    """One sit, sent when it ends. The same start time sent again returns the saved session (retries are safe)."""
+    practice: MeditationPractice = "silent"
+    pace: MeditationPace | None = None
+    started_at: datetime
+    ended_at: datetime
+    planned_s: int | None = Field(default=None, ge=60, le=21600)
+    seconds: int = Field(ge=0, le=21600)
+    completed: bool = True
+    mood_before: Scale5 | None = None
+    mood_after: Scale5 | None = None
+    stress_before: Scale5 | None = None
+    stress_after: Scale5 | None = None
+    hr_before: Bpm | None = None
+    hr_after: Bpm | None = None
+    hr_source: Literal["band", "finger"] | None = None
+    hrv_before: Rmssd | None = None
+    hrv_after: Rmssd | None = None
+    breaths: int | None = Field(default=None, ge=0, le=5000)
+    resets: int | None = Field(default=None, ge=0, le=5000)
+    miscounts: int | None = Field(default=None, ge=0, le=5000)
+    eyes_closed_pct: int | None = Field(default=None, ge=0, le=100)
+    nods: int | None = Field(default=None, ge=0, le=500)
+
+
+class MeditationAfterIn(BaseModel):
+    """Fill in the after-check later, e.g. when the band's heart rate arrives."""
+    mood_after: Scale5 | None = None
+    stress_after: Scale5 | None = None
+    hr_after: Bpm | None = None
+    hr_source: Literal["band", "finger"] | None = None
+    hrv_after: Rmssd | None = None
+
+
+class MeditationProgramIn(BaseModel):
+    """A daily-minutes program, e.g. 13 minutes a day for 8 weeks. start = None ends it."""
+    start: date | None = None
+    target_minutes: int = Field(default=13, ge=3, le=60)
+    weeks: int = Field(default=8, ge=1, le=12)
+
+
+class BodyCheckIn(BaseModel):
+    kind: Literal["blink", "distance", "pulse"]
+    value: Decimal = Field(ge=0, le=1000)
+    measured_at: datetime
+    details: dict[str, int | float | bool | str] | None = Field(default=None, max_length=12)
+
+    @field_validator("details")
+    @classmethod
+    def _small_details(cls, v):
+        if v is None:
+            return v
+        for k, x in v.items():
+            if len(k) > 20 or (isinstance(x, str) and len(x) > 24):
+                raise ValueError("details keep short numbers and words only")
+        return v

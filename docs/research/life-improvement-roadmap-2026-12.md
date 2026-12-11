@@ -151,6 +151,31 @@ the YouTube app). Public on purpose, like the HQ scene page: it holds only the v
 - YouTube *search* links (Mindset, Fitness, Kegel, Learn anything) still open YouTube search in the viewer: there is no
   YouTube search key, and no scraping.
 
+### Meditation timer and eye / body checks (added 2026-12-12)
+
+Built from `meditation-and-on-device-ml-2026-12.md` (parts 1 to 3). Plain code; the camera checks use the ML Kit face
+model already in the APK. Private: never sent to AI; camera frames never leave the phone.
+
+- **Meditation timer** (More → Meditation timer):
+  - practices: silent, breath pacer (calm 6/min, box, 4-7-8, sigh), breath counting (1–8, hold on 9, "lost count"),
+    body scan and loving-kindness with a soft bell per step;
+  - bells (singing bowl, temple bell, wood block) and an audio breath guide generated in the sounds service, so they
+    ring with the screen off; interval bells, warm-up, background noise, vibration, or vibration only;
+  - before/after mood and stress, heart rate from the band (Health Connect) or a fingertip on the camera, HRV if
+    the band writes it (new read permission, asked only when needed);
+  - optional eyes-closed and nodding-off check with the front camera, screen dimmed, gentle buzz on a nod.
+- **Progress:** today, week, streaks, last 7 days, a daily program (13 min × 8 weeks by default), your own
+  before/after averages, breath-counting resets per 10 minutes. Sits count towards Life compass "Reflection".
+- **Eye & body checks** (More → Eye & body checks): 60-second blink rate, screen distance (calibrated once at 40 cm),
+  30-second finger pulse, and 20-20-20 eye-break reminders run by the Shield accessibility service.
+- **Backend:** migration `0050_meditation_body_checks` (two new tables, expand-only); `/meditation/*` and
+  `/body-checks*`. A resent sit (same start time) or reading is saved once.
+- **Fixed on the way:** saving notification settings used to wipe other settings kept in the profile (money, streak
+  freezes, experiments, coach, HQ, Drive backup); now only those keys change.
+- **Not built:** part 4 (all-night sleep sounds with YAMNet) needs a new library, a model file and an all-night
+  microphone service, so it waits for its own change with an E2E run.
+- **Web:** Mind → Meditation shows progress, the program, recent sits and the phone's check readings.
+
 ## Sources
 
 - Lally P. et al. (2010). How are habits formed. *Eur J Soc Psychol* 40(6). Summaries: [UCL news](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit), [UCL blog](https://blogs.ucl.ac.uk/bsh/2012/06/29/busting-the-21-days-habit-formation-myth/)

@@ -8,6 +8,8 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <!-- Meditation timer: haptic bells (vibration only, e.g. on a bus or in a quiet room). -->
+  <uses-permission android:name="android.permission.VIBRATE" />
 
   <!-- Lets the app list launchable apps to choose from (Android 11+ package visibility). -->
   <queries>

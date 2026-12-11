@@ -3,6 +3,10 @@
 Research for Sakuna, 2026-12-12. Question: can the meditation timer be made more advanced, and can models such
 as ML Kit or Hugging Face add eye checks and similar features?
 
+**Status (2026-12-12):** parts 1 to 3 are built (meditation timer, eye checks, finger pulse, HRV from Health Connect,
+20-20-20 breaks). Part 4 (sleep sounds with YAMNet) is not built yet. See the roadmap doc, "Meditation timer and eye /
+body checks".
+
 ## What Sakuna has today
 
 - **No dedicated meditation timer.** Meditation exists as:

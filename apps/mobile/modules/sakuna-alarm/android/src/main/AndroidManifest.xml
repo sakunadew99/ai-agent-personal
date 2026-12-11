@@ -85,6 +85,14 @@
         android:screenOrientation="portrait"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
+    <!-- Eye and body checks (blink rate, screen distance, eyes-closed meditation check, finger pulse): camera frames are
+         analysed on the phone and dropped; only the numbers are kept. Runs only while this screen is open. -->
+    <activity
+        android:name="expo.modules.sakunaalarm.CheckActivity"
+        android:exported="false"
+        android:screenOrientation="portrait"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
     <activity
         android:name="expo.modules.sakunaalarm.AlarmSetupActivity"
         android:exported="false"
