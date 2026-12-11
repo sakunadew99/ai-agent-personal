@@ -2188,6 +2188,22 @@ class DisciplineEventUpdate(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 
 
+class DisciplinePlansIn(BaseModel):
+    """trigger -> what you'll do instead (the "then" part of an if-then plan). Empty text removes a plan."""
+    plans: dict[str, Annotated[str, Field(max_length=68)]] = Field(default_factory=dict, max_length=9)
+
+
+class DisciplineMissionIn(BaseModel):
+    done: bool = True
+
+
+class MusicItemIn(BaseModel):
+    id: str = Field(min_length=11, max_length=11, pattern=r"^[A-Za-z0-9_-]{11}$")
+    title: str = Field(default="", max_length=300)
+    channel: str = Field(default="", max_length=120)
+    cat: Literal["sleep", "positive", "energy", "si_affirm"] | None = None
+
+
 class EnglishCheckIn(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
     deep: bool = False

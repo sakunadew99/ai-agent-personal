@@ -56,6 +56,7 @@ import { ReelsScreen } from "./src/screens/ReelsScreen";
 import { HubScreen } from "./src/screens/HubScreen";
 import { FeedHubScreen } from "./src/screens/FeedHubScreens";
 import { SleepScreen, uploadSleep } from "./src/screens/SleepDayScreens";
+import { SoundsScreen } from "./src/screens/SoundsScreens";
 import { MindsetScreen, WaterScreen } from "./src/screens/MindsetScreens";
 import { BoardScreen, BodyOverview, CalendarDay, CalendarRange, TodayScreen } from "./src/screens/TodayBoardScreens";
 import { MyProgressScreen } from "./src/screens/ProgressScreens";
@@ -79,7 +80,7 @@ import { CHECKIN_ACTIONS } from "./src/notify";
 import { Avatar, C, fx, RoundBtn } from "./src/ui";
 
 type Tab = "Home" | "Plan" | "Capture" | "Focus" | "More";
-const SUB_TITLES: Record<MoreTarget, string> = { Progress: "My progress", Feed: "Feed hub", Alarm: "Smart alarm", Appearance: "Appearance", Today: "Today", Board: "Life board", Water: "Water", Mindset: "Mindset studio", Sleep: "Sleep", Hub: "Learning hub", Reels: "Learning reels", LearnFeed: "Learning feed", Body: "Body measurements", Sports: "Martial arts & swimming", English: "English check", Freelance: "Freelancing kit", Ask: "Ask Sakuna", Discipline: "Self-control", Notes: "Notes", Kegel: "Pelvic floor", Reading: "Reading", Resources: "Learn anything", Content: "Content studio", Travel: "Travel guide", Fitness: "Fitness guide", Wealth: "$1M journey & ideas", Roleplay: "Role-play coach", Dreams: "Dreams & goals", Skin: "Skin & glow", Meds: "Medicines", Skills: "Skills & trainers", Speak: "Speaking coach", Schedule: "My schedule", Videos: "My videos", Day: "Day tracker", Gym: "Gym", Brain: "Brain gym", Assistant: "Assistant", Journal: "Journal", Invest: "Invest (CSE)", News: "News digest", You: "About you", Team: "AI team", Exams: "Exam coach", Life: "My life", Learning: "Learning", Jobs: "Job tracker", Money: "Money hub", Rewards: "Rewards", AI: "AI usage & privacy", Study: "Study abroad", Balance: "Life balance", Vault: "Documents", Finance: "Finance", Health: "Health & Mi Band", Memory: "Memory", Review: "Weekly review", Approvals: "Approvals", Profile: "Settings & profile", Roadmap: "Life roadmap", HQ: "Sakuna HQ" };
+const SUB_TITLES: Record<MoreTarget, string> = { Progress: "My progress", Sounds: "Today's sounds", Feed: "Feed hub", Alarm: "Smart alarm", Appearance: "Appearance", Today: "Today", Board: "Life board", Water: "Water", Mindset: "Mindset studio", Sleep: "Sleep", Hub: "Learning hub", Reels: "Learning reels", LearnFeed: "Learning feed", Body: "Body measurements", Sports: "Martial arts & swimming", English: "English check", Freelance: "Freelancing kit", Ask: "Ask Sakuna", Discipline: "Self-control", Notes: "Notes", Kegel: "Pelvic floor", Reading: "Reading", Resources: "Learn anything", Content: "Content studio", Travel: "Travel guide", Fitness: "Fitness guide", Wealth: "$1M journey & ideas", Roleplay: "Role-play coach", Dreams: "Dreams & goals", Skin: "Skin & glow", Meds: "Medicines", Skills: "Skills & trainers", Speak: "Speaking coach", Schedule: "My schedule", Videos: "My videos", Day: "Day tracker", Gym: "Gym", Brain: "Brain gym", Assistant: "Assistant", Journal: "Journal", Invest: "Invest (CSE)", News: "News digest", You: "About you", Team: "AI team", Exams: "Exam coach", Life: "My life", Learning: "Learning", Jobs: "Job tracker", Money: "Money hub", Rewards: "Rewards", AI: "AI usage & privacy", Study: "Study abroad", Balance: "Life balance", Vault: "Documents", Finance: "Finance", Health: "Health & Mi Band", Memory: "Memory", Review: "Weekly review", Approvals: "Approvals", Profile: "Settings & profile", Roadmap: "Life roadmap", HQ: "Sakuna HQ" };
 
 export default function Root() {
   return <CrashGuard><App/></CrashGuard>;
@@ -215,6 +216,7 @@ function App() {
       else if (data.kind === "report_week") { setTab("More"); setSub("Review"); }
       else if (data.kind === "backup") { setTab("More"); setSub("Profile"); }
       else if (data.kind === "payday") { setTab("More"); setSub("Wealth"); }
+      else if (data.kind === "tricky") { setTab("More"); setSub("Discipline"); }
       else if (data.kind === "roadmap") { setTab("More"); setSub("Roadmap"); }
       else if (data.kind === "budget" || data.kind === "money_coach") { setTab("More"); setSub("Finance"); }
       else if (data.kind === "water") {
@@ -377,6 +379,7 @@ function App() {
       {tab === "More" && sub === "Reels" && <ReelsScreen api={api} onError={showError} onNotice={showNotice} onClose={() => setSub(reelsBack.current)}/>}
       {tab === "More" && sub === "Hub" && <HubScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Sleep" && <SleepScreen api={api} onError={showError}/>}
+      {tab === "More" && sub === "Sounds" && <SoundsScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Water" && <WaterScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Appearance" && <AppearanceScreen/>}
       {tab === "More" && sub === "Board" && <BoardScreen api={api} onError={showError} onNotice={showNotice} onOpen={t => openTarget(t)}/>}

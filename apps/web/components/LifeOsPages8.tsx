@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest as call, patchJson, postJson, type JsonRecord as Row, errorText as errText } from "@/lib/api";
 import { Card, Hero, Ring } from "./Charts";
+import { DisciplinePro } from "./SoundsDisciplineWeb";
 
 const tone = (s: number) => (s >= 75 ? "var(--d-green)" : s >= 50 ? "var(--d-amber)" : "var(--d-red)");
 
@@ -462,6 +463,7 @@ export function DisciplinePage({ token }: { token: string }) {
         {reply.kind !== "ok" && <p className="d-note">{reply.support}</p>}
         <button className="text-button" onClick={() => { setReply(null); setLeft(0); }}>Close</button>
       </Card>}
+      <DisciplinePro token={token} g={g} triggers={d.triggers as Record<string, string>} onChange={swap}/>
       <div className="d-grid-2">
         <Card kicker="Insights" title="What the data says">{(g.insights as string[]).length ? (g.insights as string[]).map((t, i) => <p key={i}>• {t}</p>) : <p className="d-note">Check in a few times and patterns will show here.</p>}
           {(g.triggers_30d as Row[]).map(t => <p key={t.trigger}>{t.label}: <b>{t.count}</b></p>)}</Card>

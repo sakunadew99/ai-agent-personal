@@ -301,6 +301,29 @@ def discipline_checkin(goal_id: uuid.UUID, data: dto.DisciplineCheckinIn, db: Se
     return {**reply, "goal": d.goal_out(db, g, today)}
 
 
+@router.put("/discipline/goals/{goal_id}/plans")
+def discipline_plans(goal_id: uuid.UUID, data: dto.DisciplinePlansIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Your if-then plans: for each trigger, what you'll do instead. Shown first when that trigger hits."""
+    from app.models.entities import DisciplineGoal
+    from app.services import discipline as d
+    g = owned(db, DisciplineGoal, user.id, goal_id)
+    d.set_plans(g, data.plans)
+    db.commit(); db.refresh(g)
+    return d.goal_out(db, g, _today(db, user))
+
+
+@router.post("/discipline/goals/{goal_id}/mission")
+def discipline_mission(goal_id: uuid.UUID, data: dto.DisciplineMissionIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Mark today's mission done (or undo it)."""
+    from app.models.entities import DisciplineGoal
+    from app.services import discipline as d
+    g = owned(db, DisciplineGoal, user.id, goal_id)
+    today = _today(db, user)
+    d.mark_mission(g, today, data.done)
+    db.commit(); db.refresh(g)
+    return d.goal_out(db, g, today)
+
+
 @router.patch("/discipline/events/{event_id}")
 def discipline_event_update(event_id: uuid.UUID, data: dto.DisciplineEventUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """After an urge: record what you did and whether you stayed on track."""

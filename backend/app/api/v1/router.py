@@ -1724,3 +1724,5 @@ from app.api.v1 import routes_hq  # noqa: E402
 router.include_router(routes_hq.router)
 from app.api.v1 import routes_wake  # noqa: E402
 router.include_router(routes_wake.router)
+from app.api.v1 import routes_music  # noqa: E402
+router.include_router(routes_music.router)

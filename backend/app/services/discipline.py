@@ -41,15 +41,196 @@ MOTIVATION = [
 SUPPORT = ("If you ever feel unable to cope, or this is affecting your mood, relationships or work, talking to a doctor or a counsellor "
            "can really help. In Sri Lanka you can call the 1926 National Mental Health Helpline or Sumithrayo on 011 2 696 666.")
 
+# ---- Pro: ranks, a 90-day programme (phase, daily mission, daily lesson), risk forecast, patterns, calendar
+RANKS = [(0, "Starter", "🌱"), (3, "Fighter", "🥊"), (7, "Warrior", "⚔️"), (14, "Guardian", "🛡"), (30, "Knight", "🏇"),
+         (60, "Champion", "🏆"), (90, "Master", "🧘"), (180, "Legend", "👑"), (365, "Free", "🦅")]
+PHASES = [(0, 7, "Reset", "Break the loop: change your space and your evenings."),
+          (8, 30, "Rebuild", "Fill the empty hours with sport, people and skills."),
+          (31, 90, "Rewire", "The new habits start to feel normal. Protect them."),
+          (91, 10 ** 6, "Live free", "Keep the guardrails that work, and keep growing.")]
+MISSIONS = {
+    "Reset": ["Move the phone charger out of your bedroom tonight.", "Turn on the adult-site filter (Private DNS, below) if it isn't on yet.",
+              "Write your 3 biggest reasons on paper and read them aloud.", "Plan tonight: what will you do from 21:00 until bed?",
+              "Go for a 20-minute walk outside in daylight.", "Delete or log out of one app that triggers you.", "Take a 2-minute cold shower.",
+              "Set Shield to block your trigger apps from 22:00 to 06:00.", "Tidy your room for 15 minutes.",
+              "Tell one person you trust about a goal you're working on (no details needed)."],
+    "Rebuild": ["Do a workout: gym, 30 push-ups or a 30-minute run.", "Meet or call a friend today.",
+                "Learn something for 30 minutes (German, a course, a book).", "Write an if-then plan for your top trigger (Plan tab).",
+                "No phone in bed tonight: read 10 pages instead.", "Get 20 minutes of sunlight before noon.", "Cook a healthy meal for yourself.",
+                "Finish one thing you've been putting off.", "Write 3 things you're grateful for.", "Go to bed 30 minutes earlier than usual."],
+    "Rewire": ["Help or teach someone something you know.", "Sign up for a new class, sport or hobby.",
+               "Read your trigger journal: what has changed since day 1?", "Plan a fun weekend activity with people.",
+               "Do a hard workout and notice how you feel after.", "Spend one evening fully offline after 20:00.",
+               "Write a short letter to the you of day 1.", "Pick a 30-day skill goal and do day 1.",
+               "10 minutes of slow breathing or meditation.", "Thank or compliment three people today."],
+    "Live free": ["Check your guardrails: are Shield and the filter still on?", "Write down what helped you most so far.",
+                  "Do something kind for someone today.", "Plan your next big goal and its first step.", "Move your body for 30 minutes.",
+                  "Re-read your why. Still true? Update it."],
+}
+LESSONS = [
+    "Urges rise, peak and fade, often within 15–30 minutes, if you don't feed them. Watching one pass is called urge surfing.",
+    "HALT: urges are stronger when you're Hungry, Angry, Lonely or Tired. Fix the real need first.",
+    "If-then plans (\"If it's 23:00 and I'm in bed, then I put the phone outside\") make people far more likely to follow through.",
+    "Your space beats willpower: make the old habit harder (filters, phone out of the bedroom) and the new one easier.",
+    "Poor sleep weakens self-control the next day. Protecting your bedtime protects your streak.",
+    "Exercise lowers stress and cravings within minutes. Even 20 push-ups or a short walk helps.",
+    "A slip is not a collapse. People who think \"I've ruined it anyway\" slip more; just restart today.",
+    "\"Just one look\" restarts the craving loop. Cues (images, certain apps, certain places) are what make the brain want more.",
+    "Boredom and loneliness are top triggers. A plan for empty evenings is worth more than motivation.",
+    "Name it: \"This is an urge. It will pass.\" Putting a feeling into words makes it weaker.",
+    "Delay works: promise yourself 10 minutes first. Most urges are much weaker by then.",
+    "Self-kindness after a slip leads to faster recovery than shame. Be the coach, not the critic.",
+    "New habits take weeks to months to feel automatic (about two months on average in one study). Keep going.",
+    "People who see friends and family regularly report fewer cravings. Connection protects you.",
+    "Late night is risky for most people: tired, alone, phone in hand. Change one of the three.",
+    "Count the tough moments you win, not only the slips. Wins teach your brain what works.",
+    "Cold water on your face slows your heart rate and can calm you within a minute.",
+    "Total good days matter more than one perfect streak. Every day still counts after a reset.",
+]
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+CALENDAR_DAYS = 84
+
+
+def rank(streak: int) -> dict:
+    cur = [r for r in RANKS if r[0] <= streak][-1]
+    nxt = next((r for r in RANKS if r[0] > streak), None)
+    return {"name": cur[1], "icon": cur[2], "since": cur[0], "next": nxt[1] if nxt else None, "next_icon": nxt[2] if nxt else None,
+            "next_at": nxt[0] if nxt else None, "days_to_next": (nxt[0] - streak) if nxt else 0}
+
+
+def phase(streak: int) -> dict:
+    lo, hi, name, about = next(p for p in PHASES if p[0] <= streak <= p[1])
+    return {"name": name, "about": about, "day": streak, "of": hi if hi < 10 ** 6 else None,
+            "index": [p[2] for p in PHASES].index(name), "phases": [p[2] for p in PHASES]}
+
+
+def mission(streak: int) -> str:
+    items = MISSIONS[phase(streak)["name"]]
+    return items[streak % len(items)]
+
+
+def lesson(streak: int, resets: int) -> str:
+    return LESSONS[(streak + resets * 3) % len(LESSONS)]
+
+
+def peak_window(hours: list[int]) -> dict:
+    """The 2-hour window with the most urges and resets (resets count double). None of your data yet: late night."""
+    if sum(hours) < 3:
+        return {"start": 22, "end": 0, "label": "22:00–00:00", "from_data": False}
+    start = max(range(24), key=lambda h: (hours[h] + hours[(h + 1) % 24], -h))
+    end = (start + 2) % 24
+    return {"start": start, "end": end, "label": f"{start:02d}:00–{end:02d}:00", "from_data": True}
+
+
+def _weight(e: DisciplineEvent) -> int:
+    return 2 if e.kind == "reset" else 1
+
+
+def patterns(events, today: date, slept_by_day: dict[date, float]) -> dict:
+    recent = [e for e in events if e.kind in ("urge", "reset") and e.local_date >= today - timedelta(days=60)]
+    hours, days = [0] * 24, [0] * 7
+    for e in recent:
+        hours[e.local_hour % 24] += _weight(e)
+        days[e.local_date.weekday()] += _weight(e)
+    sleep_link = None
+    urge_days = {e.local_date for e in recent}
+    short = [d for d, h in slept_by_day.items() if h < 6]
+    okay = [d for d, h in slept_by_day.items() if h >= 6]
+    if len(short) >= 3 and len(okay) >= 3:
+        a = sum(1 for d in short if d in urge_days) / len(short)
+        b = sum(1 for d in okay if d in urge_days) / len(okay)
+        if a - b >= 0.15:
+            sleep_link = (f"Tough moments came on {round(a * 100)}% of days after a short night (under 6 h) "
+                          f"vs {round(b * 100)}% after a good night. Sleep is part of your plan.")
+    top_day = max(range(7), key=lambda i: days[i]) if sum(days) >= 4 else None
+    return {"hours": hours, "weekdays": days, "peak": peak_window(hours), "top_day": DAYS[top_day] if top_day is not None else None,
+            "sleep_link": sleep_link, "events_60d": len(recent)}
+
+
+def risk(events, today: date, hour: int, streak: int, slept: float | None, mission_done: bool, pat: dict) -> dict:
+    """Today's risk, 5-95, from your own history: weekday, last night's sleep, early streak, recent urges, the clock. Plain code."""
+    score, reasons = 20, []
+    total = sum(pat["weekdays"])
+    if total >= 4 and pat["weekdays"][today.weekday()] / total > 1.5 / 7:
+        score += 15
+        reasons.append(f"{DAYS[today.weekday()]}s are one of your tougher days.")
+    if slept is not None and slept < 6:
+        score += 20
+        reasons.append(f"Short sleep last night ({slept:.1f} h): self-control is lower on tired days.")
+    if 0 < streak <= 7:
+        score += 10
+        reasons.append("The first week is usually the hardest.")
+    last3 = sum(1 for e in events if e.kind == "urge" and e.local_date >= today - timedelta(days=2))
+    if last3:
+        score += min(20, last3 * 7)
+        reasons.append(f"{last3} urge{'s' if last3 > 1 else ''} in the last 3 days.")
+    pk = pat["peak"]
+    ahead = (pk["start"] - hour) % 24
+    if ahead <= 2 or (hour - pk["start"]) % 24 < 2:
+        score += 10
+        reasons.append(f"Your tricky time ({pk['label']}) is {'now' if ahead == 0 or (hour - pk['start']) % 24 < 2 else 'coming up'}.")
+    if mission_done:
+        score -= 10
+        reasons.append("Today's mission is done: that lowers your risk.")
+    score = max(5, min(95, score))
+    level = "low" if score < 35 else "medium" if score < 60 else "high"
+    return {"score": score, "level": level, "reasons": reasons or ["No warning signs today. Keep your evening plan ready anyway."],
+            "peak": pk}
+
+
+def calendar(events, g: DisciplineGoal, today: date) -> list[dict]:
+    resets = {e.local_date for e in events if e.kind == "reset"}
+    won = {e.local_date for e in events if e.kind == "urge" and e.stayed is not False}
+    out = []
+    for i in range(CALENDAR_DAYS - 1, -1, -1):
+        d = today - timedelta(days=i)
+        s = "before" if d < g.started_on else "reset" if d in resets else "won" if d in won else "clean"
+        out.append({"date": d, "s": s})
+    return out
+
 
 def _streak(g: DisciplineGoal, today: date) -> int:
     return max(0, (today - g.streak_start).days)
+
+
+def _local_now(db: Session, user_id):
+    from app.core.clock import now_utc, zone
+    from app.models.entities import UserProfile
+    p = db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
+    tz = zone(p.timezone if p and p.timezone else "Asia/Colombo")
+    return tz, now_utc().astimezone(tz)
 
 
 def goal_out(db: Session, g: DisciplineGoal, today: date) -> dict:
     events = db.scalars(select(DisciplineEvent).where(DisciplineEvent.goal_id == g.id).order_by(DisciplineEvent.created_at.desc())).all()
     streak = _streak(g, today)
     best = max(g.best_streak, streak)
+    return {**_basic(db, g, today, events, streak, best), **_pro(db, g, today, events, streak)}
+
+
+def _pro(db: Session, g: DisciplineGoal, today: date, events, streak: int) -> dict:
+    from app.services.mood_patterns import _sleep_hours
+    tz, now = _local_now(db, g.user_id)
+    slept_by_day = _sleep_hours(db, g.user_id, tz, today - timedelta(days=60), today)
+    pat = patterns(events, today, slept_by_day)
+    done = sorted(set(g.missions or []))
+    mission_done = today.isoformat() in done
+    week = [e for e in events if e.local_date > today - timedelta(days=7)]
+    week_urges = [e for e in week if e.kind == "urge"]
+    week_resets = {e.local_date for e in week if e.kind == "reset"}
+    week_clean = sum(1 for i in range(7) if (d := today - timedelta(days=i)) >= g.started_on and d not in week_resets)
+    handled_all = sum(1 for e in events if e.kind == "urge" and e.stayed is True)
+    clean_total = (today - g.started_on).days - _slip_days(events)
+    return {"rank": rank(streak), "phase": phase(streak), "mission": {"text": mission(streak), "done": mission_done, "total": len(done)},
+            "lesson": lesson(streak, g.resets), "plans": g.plans or {},
+            "risk": risk(events, today, now.hour if now.date() == today else 12, streak, slept_by_day.get(today), mission_done, pat),
+            "patterns": pat, "calendar": calendar(events, g, today),
+            "xp": max(0, clean_total) * 10 + handled_all * 15 + len(done) * 5,
+            "week": {"clean_days": week_clean, "urges": len(week_urges),
+                     "handled": sum(1 for e in week_urges if e.stayed is True)}}
+
+
+def _basic(db: Session, g: DisciplineGoal, today: date, events, streak: int, best: int) -> dict:
     month = [e for e in events if e.local_date >= today - timedelta(days=30)]
     urges = [e for e in month if e.kind == "urge"]
     handled = [e for e in urges if e.stayed is True]
@@ -87,10 +268,27 @@ def suggestions(g: DisciplineGoal, trigger: str | None, hour: int) -> list[str]:
     out = list(BY_TRIGGER.get(trigger or "other", BY_TRIGGER["other"]))
     if hour >= 22 or hour < 2:
         out.insert(0, "Put the phone outside the bedroom now")
+    plan = (g.plans or {}).get(trigger or "")
+    if plan:
+        out.insert(0, f"Your plan: {plan}"[:80])
     for r in g.replacements or []:
         if r not in out:
             out.append(r)
     return list(dict.fromkeys(out))[:6]
+
+
+def set_plans(g: DisciplineGoal, plans: dict[str, str]) -> None:
+    """Your if-then plans: trigger -> what you'll do instead. Shown first when that trigger hits."""
+    bad = [k for k in plans if k not in TRIGGERS]
+    if bad:
+        raise HTTPException(422, f"trigger must be one of {', '.join(TRIGGERS)}")
+    g.plans = {k: " ".join(v.split())[:68] for k, v in plans.items() if v and v.strip()} or None
+
+
+def mark_mission(g: DisciplineGoal, today: date, done: bool = True) -> None:
+    days = set(g.missions or [])
+    (days.add if done else days.discard)(today.isoformat())
+    g.missions = sorted(days)[-400:] or None
 
 
 def record(db: Session, g: DisciplineGoal, kind: str, today: date, hour: int, trigger: str | None = None, intensity: int | None = None,

@@ -2031,6 +2031,8 @@ class DisciplineGoal(Base):
     label: Mapped[str] = mapped_column(String(80), default="Self-control")          # neutral name shown on screen
     reasons: Mapped[str | None] = mapped_column(Text, nullable=True)                 # your "why"
     replacements: Mapped[list | None] = mapped_column(JsonDict, nullable=True)       # your healthy alternatives
+    plans: Mapped[dict | None] = mapped_column(JsonDict, nullable=True)              # {trigger: "if …, then I …"}
+    missions: Mapped[list | None] = mapped_column(JsonDict, nullable=True)           # ISO local dates a daily mission was done
     started_on: Mapped[date] = mapped_column(Date)
     streak_start: Mapped[date] = mapped_column(Date)
     best_streak: Mapped[int] = mapped_column(Integer, default=0)

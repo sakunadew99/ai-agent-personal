@@ -29,6 +29,7 @@ export const GROUPS: Group[] = [
     { key: "Fitness", icon: "🥗", title: "Fitness guide", hint: "Workouts, exercise how-to, meal plans", words: "workout plan exercise technique muscles meal plan diet nutrition protein calories food rice dhal shopping list belly fat" },
     { key: "Body", icon: "📏", title: "Body measurements", hint: "Weight, waist, body fat and trends", words: "body measurements weight waist chest hips arm thigh neck body fat bmi tape progress" },
     { key: "Sleep", icon: "😴", title: "Sleep", hint: "Bedtime and wake time from phone use + Mi Band", words: "sleep bedtime wake night phone last used first used insomnia rest tired debt" },
+    { key: "Sounds", icon: "🎵", title: "Today's sounds", hint: "Sleep, positive, energy music + සිංහල affirmations", words: "music sleep music relaxing positive happy energy workout gym songs youtube affirmation affirmations sinhala සිංහල meditation rain piano" },
     { key: "Water", icon: "💧", title: "Water", hint: "Daily target from your weight, reminders", words: "water drink hydration glass bottle litre reminder thirsty" },
     { key: "Sports", icon: "🥋", title: "Martial arts & swimming", hint: "Pathways, gear costs, safety, clubs near you", words: "karate kickboxing muay thai boxing swimming martial arts sport dojo pool lessons self defence fight" },
     { key: "Skin", icon: "✨", title: "Skin & glow", hint: "Daily face scan, glow score", words: "face skin glow pimple acne spots redness beauty selfie" },

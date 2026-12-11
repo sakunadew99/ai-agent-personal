@@ -518,3 +518,20 @@ export async function scheduleMoneyCoach(on: boolean): Promise<void> {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour: 19, minute: 30, channelId: CHANNEL } });
   } catch { /* ignore */ }
 }
+
+
+/** Self-control heads-up: one neutral daily nudge 30 minutes before your tricky time (worked out from your own check-ins). null = off. */
+export async function scheduleTrickyHour(startHour: number | null): Promise<boolean> {
+  try {
+    if (!(await ready())) return false;
+    await cancelWhere(id => id === "sakuna-tricky");
+    if (startHour == null) return true;
+    const m = (startHour * 60 - 30 + 1440) % 1440;
+    await Notifications.scheduleNotificationAsync({
+      identifier: "sakuna-tricky",
+      content: { title: tr("🌙 Evening plan"), body: tr("Your tricky time starts soon. Open Sakuna for your plan."), data: { kind: "tricky" } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(m / 60), minute: m % 60, channelId: CHANNEL },
+    });
+    return true;
+  } catch { return false; }
+}
