@@ -335,3 +335,42 @@ def describe(conn: IntegrationConnection | None) -> dict | None:
     return {"provider": conn.provider, "status": conn.status, "email": conn.account_email, "scopes": scopes,
             "read_only": not (set(scopes) & (FORBIDDEN_SCOPES | {CAL_EVENTS})), "can_add_events": CAL_EVENTS in scopes,
             "connected_at": conn.connected_at, "last_checked_at": conn.last_checked_at, "last_error": conn.last_error}
+
+
+# ---------- the page you land on after Google's consent screen ----------
+
+RESULT_PATH = "/api/v1/integrations/google/done"
+_WHY = {
+    "connected": "Done. Go back to the Sakuna app (or the website): Settings now shows it as connected. You can close this tab.",
+    "denied": "You didn't allow access on Google's screen, so nothing was connected or saved.",
+    "gmail_permission_not_granted": "Google's screen had a box for reading your Gmail that wasn't ticked. Start again from Settings and tick it.",
+    "calendar_permission_not_granted": "The calendar box on Google's screen wasn't ticked. Start again from Settings and tick it.",
+    "drive_permission_not_granted": "The Drive box on Google's screen wasn't ticked. Start again from Settings and tick it.",
+    "too_broad": "Google gave more access than Sakuna allows, so Sakuna gave it back. Start again from Settings.",
+    "no_refresh_token": "Google didn't send a lasting key. Remove Sakuna at myaccount.google.com/permissions, then connect again from Settings.",
+    "missing_state": "This page was opened without a sign-in in progress. Start from Settings in Sakuna.",
+    "invalid_state": "This sign-in link was already used. Start again from Settings in Sakuna.",
+    "expired_state": "This sign-in took longer than 10 minutes. Start again from Settings in Sakuna.",
+    "exchange_failed": "Google didn't accept the sign-in. Start again from Settings. If it keeps happening, the server's Google "
+                       "redirect address may not match the one saved in Google Cloud.",
+    "missing_code": "Google sent no sign-in code. Start again from Settings.",
+    "google_error": "Google reported a problem. Start again from Settings in a minute.",
+    "not_configured": "The Google connection isn't set up on the server yet.",
+}
+
+
+def result_page(provider: str, ok: bool, reason: str) -> str:
+    """Fixed text chosen by a known reason code: nothing from the address is echoed back into the page."""
+    label = PROVIDERS[provider].label if provider in PROVIDERS else "Google"
+    why = _WHY.get(reason, "Something went wrong. Start again from Settings in Sakuna.")
+    head = f"✅ {label} connected" if ok and reason == "connected" else f"⚠️ {label} wasn't connected"
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sakuna · {head}</title>
+<style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#070b09;color:#e8f0ec;font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}}
+main{{max-width:420px;padding:28px;text-align:center}}h1{{font-size:22px;margin:0 0 12px}}p{{color:#a9b8b0;line-height:1.5}}
+small{{color:#6f7d76}}</style></head>
+<body><main><h1>{head}</h1><p>{why}</p><small>Sakuna only reads; it never sends, deletes or changes anything in your Google account.</small></main></body></html>"""
+
+
+RESULT_HEADERS = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+                  "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}

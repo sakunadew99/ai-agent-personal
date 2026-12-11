@@ -117,7 +117,7 @@ def test_full_connect_check_and_disconnect(client, google):
     alice, bob = _user(client, "alice"), _user(client, "bob")
     state = parse_qs(urlparse(_connect_url(client, alice)).query)["state"][0]
     r = _callback(client, code="4/abc", state=state)
-    assert r.status_code == 303 and r.headers["location"] == "/?gmail=connected&reason=connected#settings"
+    assert r.status_code == 303 and r.headers["location"] == "/api/v1/integrations/google/done?gmail=connected&reason=connected"
     token_call = google.posts[-1][1]
     assert token_call["grant_type"] == "authorization_code" and token_call["code_verifier"]   # PKCE verifier sent
     with SessionLocal() as db:
@@ -205,7 +205,7 @@ def _connect_calendar(client, google, headers, write: bool):
 def test_calendar_read_only_connect_and_month_view(client, google):
     h = _user(client, "calread")
     r = _connect_calendar(client, google, h, write=False)
-    assert r.headers["location"] == "/?calendar=connected&reason=connected#settings"
+    assert r.headers["location"] == "/api/v1/integrations/google/done?calendar=connected&reason=connected"
     info = client.get("/api/v1/integrations", headers=h).json()
     assert info["calendar"]["connection"]["can_add_events"] is False and info["gmail"]["connection"] is None   # separate connections
     google.events = [
@@ -312,3 +312,42 @@ def test_drive_backup_only_own_files_weekly_and_ownership(client, google, monkey
         n1 = gdrive.weekly_due(db, sunday); db.commit()
         n2 = gdrive.weekly_due(db, sunday); db.commit()                  # once per week
     assert n1 >= 1 and n2 == 0 and len(uploads) >= 2
+
+
+def test_after_google_you_land_on_a_clear_page(client, google, monkeypatch):
+    """The API on its own address (Vercel): its "/" is a 404, so the result shows on a small page that says what happened."""
+    h = _user(client, "landing")
+    state = parse_qs(urlparse(_connect_url(client, h)).query)["state"][0]
+    page = client.get(_callback(client, code="4/ok", state=state).headers["location"])
+    assert page.status_code == 200 and "Gmail connected" in page.text and "go back to the sakuna app" in page.text.lower()
+    assert "default-src 'none'" in page.headers["content-security-policy"] and page.headers["cache-control"] == "no-store"
+    bad = client.get(_callback(client, code="4/ok", state=state).headers["location"])            # same state again
+    assert "wasn't connected" in bad.text and "already used" in bad.text
+    odd = client.get("/api/v1/integrations/google/done", params={"gmail": "connected", "reason": "<script>alert(1)</script>"})
+    assert odd.status_code == 422 or ("<script>" not in odd.text and "wasn't connected" in odd.text)   # nothing echoed back
+    # A separate web app is set: land on its Settings, as before.
+    monkeypatch.setattr(settings, "web_app_url", "https://web.example.com/")
+    state = parse_qs(urlparse(_connect_url(client, h)).query)["state"][0]
+    assert _callback(client, code="4/ok2", state=state).headers["location"] == "https://web.example.com/?gmail=connected&reason=connected#settings"
+
+
+def test_inbox_recovers_after_a_passing_error(client, google):
+    h = _user(client, "inbox")
+    state = parse_qs(urlparse(_connect_url(client, h)).query)["state"][0]
+    _callback(client, code="4/in", state=state)
+    with SessionLocal() as db:                    # one failed refresh earlier left the connection marked "error"
+        conn = db.query(IntegrationConnection).filter(IntegrationConnection.status == "connected").order_by(IntegrationConnection.created_at.desc()).first()
+        conn.status, conn.last_error = "error", "Token refresh failed (backend_error)"
+        db.commit()
+    box = client.get("/api/v1/gmail/inbox", headers=h).json()
+    assert box["status"] == "connected"           # tried again instead of hiding the inbox until a manual check
+    # Google down while refreshing: a calm "error", not a 502
+    google.refresh_response = (503, {"error": "backend_error"})
+    with SessionLocal() as db:
+        conn = db.get(IntegrationConnection, conn.id)
+        conn.access_expires_at = now_utc() - timedelta(minutes=1)
+        db.commit()
+    from app.core import cache
+    cache.bump(conn.user_id)
+    r = client.get("/api/v1/gmail/inbox", headers=h)
+    assert r.status_code == 200 and r.json()["status"] == "error"

@@ -1142,9 +1142,24 @@ def google_callback(code: str | None = Query(None, max_length=2048), state: str 
     """Google redirects the browser here. Identified only by the one-time state; always lands back on the web app."""
     ok, provider, reason = google_oauth.finish_connect(db, code, state, error)
     db.commit()
-    base = settings.web_app_url.rstrip("/") or ""
     key = provider or "google"
-    return RedirectResponse(f"{base}/?{key}={'connected' if ok else 'error'}&reason={reason}#settings", status_code=303)
+    query = f"{key}={'connected' if ok else 'error'}&reason={reason}"
+    base = settings.web_app_url.rstrip("/")
+    if base.startswith(("https://", "http://")):                 # a separate web app: land on its Settings
+        return RedirectResponse(f"{base}/?{query}#settings", status_code=303)
+    # API on its own address (e.g. Vercel): "/" here would be the API's 404, so show the result on a small page of ours.
+    return RedirectResponse(f"{google_oauth.RESULT_PATH}?{query}", status_code=303)
+
+
+@router.get("/integrations/google/done", include_in_schema=False)
+def google_done(gmail: str | None = Query(None, max_length=12), calendar: str | None = Query(None, max_length=12),
+                drive: str | None = Query(None, max_length=12), google: str | None = Query(None, max_length=12),
+                reason: str = Query("", max_length=60)):
+    """Where the browser lands after Google's screen when the API has no separate web app: says what happened, in words."""
+    from fastapi.responses import HTMLResponse
+    provider, outcome = next(((k, v) for k, v in (("gmail", gmail), ("calendar", calendar), ("drive", drive), ("google", google)) if v), ("google", None))
+    page = google_oauth.result_page(provider, outcome == "connected", reason)
+    return HTMLResponse(page, headers=google_oauth.RESULT_HEADERS)
 
 
 @router.post("/integrations/{provider}/check")
