@@ -38,7 +38,7 @@ export function AppearanceScreen() {
       <View style={{ flexDirection: "row", gap: 8 }}>{(Object.keys(LANGS) as Lang[]).map(k => <TouchableOpacity key={k} onPress={() => setTheme({ lang: k })}
         style={{ flex: 1, alignItems: "center", paddingVertical: 12, borderRadius: 14, backgroundColor: t.lang === k ? C.green : C.panel2 }}>
         <Text style={{ color: t.lang === k ? C.greenDark : C.text, fontWeight: "900" }}>{LANGS[k]}</Text></TouchableOpacity>)}</View>
-      <Muted small>සිංහල: menus, screen titles, buttons and settings switch to Sinhala; detailed text inside some screens stays in English for now. Your own notes and tasks are never changed.</Muted>
+      <Muted small>සිංහල: menus, screen titles, buttons, cards, tips and settings switch to Sinhala; text built from live numbers stays in English. Your own notes and tasks are never changed.</Muted>
     </Card>
     <Card style={{ gap: 10 }} accent>
       <Kicker>PREVIEW</Kicker>

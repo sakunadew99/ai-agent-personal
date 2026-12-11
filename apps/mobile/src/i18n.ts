@@ -2,12 +2,14 @@
  * App-wide text size and Sinhala labels, applied at the single point where React Native draws <Text> and <TextInput>.
  * - Text size: every font size (and line height) is multiplied by the chosen scale (0.9 / 1 / 1.15 / 1.3), on top of the
  *   phone's own font-size setting.
- * - Sinhala: labels that exactly match an entry below are shown in Sinhala (tabs, hubs, screen titles, buttons, settings,
- *   Today, notification centre). Everything else stays English. Your own data (tasks, notes…) is never changed.
+ * - Sinhala: labels that exactly match an entry below or in i18n_si.ts are shown in Sinhala (tabs, hubs, screen titles,
+ *   buttons, card titles, placeholders, empty states across every screen). Text built from live numbers stays English.
+ *   Your own data (tasks, notes…) is never changed.
  * If the hook can't be installed on some engine, the app simply stays at normal size in English.
  */
 import { StyleSheet, Text, TextInput } from "react-native";
 import { LANGS, TEXT_SIZES, subscribe, theme, type Lang } from "./theme";
+import { SI_MORE } from "./i18n_si";
 
 export const SI: Record<string, string> = {
   // tabs, header, hubs
@@ -113,6 +115,9 @@ export const SI: Record<string, string> = {
   "💸 Spent": "💸 වියදම", "💰 Got": "💰 ලැබුණා", "Yesterday": "ඊයේ", "Boarding": "බෝඩිම", "Transport": "ප්‍රවාහනය", "Food": "කෑම", "Shopping": "සාප්පු", "Health": "සෞඛ්‍යය", "Bills & subs": "බිල්පත්", "Business": "ව්‍යාපාර", "Savings": "ඉතුරුම්", "Other": "වෙනත්", "Salary": "පඩිය", "Freelance": "ෆ්‍රීලාන්ස්", "🧮 Money calculator": "🧮 මුදල් ගණක යන්ත්‍රය", "⚡ YOUR USUAL · ONE TAP": "⚡ සාමාන්‍ය වියදම් · එක් තට්ටුවක්", "✓ No-spend day so far (check in)": "✓ අද වියදමක් නැහැ", "Use": "භාවිතා කරන්න",
   "THIS WEEK": "මෙම සතිය", "TODAY": "අද", "✨ Affirm": "✨ ප්‍රකාශ", "✍️ Script": "✍️ ලියන්න", "🎯 WOOP": "🎯 WOOP", "🙏 Thanks": "🙏 ස්තූතිය",
 };
+// The rest of the app's labels (buttons, card titles, placeholders, empty states) live in i18n_si.ts.
+// Entries above win when both files have the same label.
+for (const [k, v] of Object.entries(SI_MORE)) if (!SI[k]) SI[k] = v;
 
 let scale = TEXT_SIZES[theme().text].scale;
 let lang: Lang = theme().lang;
