@@ -118,6 +118,24 @@ native audio package (not added).
 Still to check on the phone (new APK needed for 3, 5 and 6): noise and podcast playback with the screen off and the
 timer fade, widget ticks syncing after the app opens, and a real bank SMS / app alert arriving in Money.
 
+### Bullet journal (added 2026-12-11)
+
+Mind -> 📓 Bullet journal on the phone, and "Bullet journal" in the web's Mind group. Plain code, private (never sent to
+AI, not cached offline), Colombo day rollover.
+
+- **Daily log** with rapid logging: `.` task •, `o` event ○ (`o 3pm Dentist` keeps the time), `-` note –, `*` priority,
+  `!` idea. Tap a task to tick it ×; hold any bullet to move it > to a day, schedule it < for a month, or strike it out.
+- **Tasks are your normal tasks** (same list, points and repeats). Events, notes and month items live in the new
+  `bujo_entries` table (migration 0049, expand-only).
+- **Monthly log**: each day's events, notes, tasks done/open and journal mood; the month's own list; a habit grid.
+- **Future log**: the next six months. Giving a future item a day turns it into a real task.
+- **Migration**: today's page shows what is still open from before today; each one gets done, today, tomorrow, next
+  month or strike out. In the evening (and in "Close your day") one tap moves today's open tasks to tomorrow.
+- **Collections**: notes tagged "collection" (so they also appear in Notes), with checklist items.
+
+API: `GET /bujo/day|month|future|migrate`, `POST /bujo/entries` (accepts Idempotency-Key), `PATCH|DELETE
+/bujo/entries/{id}`, `POST /bujo/act` (done / open / cancel / move; all ids must be yours or nothing changes).
+
 ## Sources
 
 - Lally P. et al. (2010). How are habits formed. *Eur J Soc Psychol* 40(6). Summaries: [UCL news](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit), [UCL blog](https://blogs.ucl.ac.uk/bsh/2012/06/29/busting-the-21-days-habit-formation-myth/)

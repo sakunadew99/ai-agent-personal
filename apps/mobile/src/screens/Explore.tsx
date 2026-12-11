@@ -57,6 +57,7 @@ export const GROUPS: Group[] = [
   { name: "Mind", emoji: "🌅", color: C.amber, hint: "Mindset, journal, notes, self-control, dreams", items: [
     { key: "Mindset", icon: "🌅", title: "Mindset studio", hint: "Affirmations, scripting, 55x5, WOOP, gratitude", words: "affirmation affirmations scripting manifest law of attraction positive thinking gratitude woop 55x5 mindset motivation journal" },
     { key: "Journal", icon: "✍️", title: "Journal", hint: "Day, gratitude, lessons", words: "diary notes" },
+    { key: "Bujo", icon: "📓", title: "Bullet journal", hint: "Rapid log, monthly & future logs, migrate", words: "bujo bullet journal rapid log daily log monthly log future log migrate migration collections planner signifier" },
     { key: "Notes", icon: "📝", title: "Notes", hint: "Notebook, checklists, tags", words: "note notes notebook checklist list ideas write memo todo keep" },
     { key: "Discipline", icon: "🛡", title: "Self-control", hint: "Streaks, urges, triggers, blocking", words: "discipline self control porn free nofap no fap urge trigger habit streak quit addiction blocking digital wellbeing reset" },
     { key: "Dreams", icon: "🌟", title: "Dreams & goals", hint: "Today to 10 years, dream to plan", words: "dream goal vision future plan milestone why success 10 years million germany" },

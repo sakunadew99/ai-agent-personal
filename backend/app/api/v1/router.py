@@ -1728,3 +1728,5 @@ from app.api.v1 import routes_music  # noqa: E402
 router.include_router(routes_music.router)
 from app.api.v1 import routes_winddown  # noqa: E402
 router.include_router(routes_winddown.router)
+from app.api.v1 import routes_bujo  # noqa: E402
+router.include_router(routes_bujo.router)

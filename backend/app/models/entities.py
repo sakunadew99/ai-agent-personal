@@ -2003,6 +2003,31 @@ class Note(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+class BujoEntry(Base):
+    """A bullet-journal line that isn't a dated task: an event (○) or a note (–) on a day, or a future-log item for a month.
+    Tasks (•) on a day are your normal tasks, shown by their due day. Private: never sent to AI."""
+    __tablename__ = "bujo_entries"
+    __table_args__ = (
+        CheckConstraint("kind IN ('task','event','note')", name="ck_bujo_entries_kind"),
+        CheckConstraint("signifier IN ('none','priority','idea')", name="ck_bujo_entries_signifier"),
+        CheckConstraint("status IN ('open','done','cancelled')", name="ck_bujo_entries_status"),
+        CheckConstraint("kind <> 'task' OR day IS NULL", name="ck_bujo_entries_task_month"),   # a task on a day is a real Task
+        Index("ix_bujo_entries_user_month", "user_id", "month"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = user_fk()
+    month: Mapped[date] = mapped_column(Date)                       # first day of the month, always set
+    day: Mapped[date | None] = mapped_column(Date, nullable=True)   # empty = the month as a whole (future / monthly log)
+    at: Mapped[time | None] = mapped_column(Time, nullable=True)    # an event's time
+    kind: Mapped[str] = mapped_column(String(8))
+    text: Mapped[str] = mapped_column(String(300))
+    signifier: Mapped[str] = mapped_column(String(8), default="none", server_default="none")
+    status: Mapped[str] = mapped_column(String(12), default="open", server_default="open")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class WellnessSession(Base):
     """A guided wellness routine you completed, e.g. pelvic floor (Kegel) training: level, sets, reps and hold time."""
     __tablename__ = "wellness_sessions"

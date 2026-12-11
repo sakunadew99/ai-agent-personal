@@ -5,6 +5,7 @@ import { Btn, C, Kicker, Muted, soft, inputStyle } from "../ui";
 import { Trainer, type TrainerResult } from "./Trainer";
 import { msg } from "../errors";
 import { Sheet } from "../sheet";
+import { MoveTodayToTomorrow } from "./BulletJournalScreen";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 const FACES = ["😫", "😕", "😐", "🙂", "😄"];
@@ -63,6 +64,7 @@ function Evening({ api, onClose, onDone, onError }: { api: Api; onClose: () => v
       {(d.open_tasks as Row[]).length > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{(d.open_tasks as Row[]).map(t => <TouchableOpacity key={t.id}
         onPress={() => setTomorrow(x => { const i = x.findIndex(y => !y.trim()); return i < 0 ? x : x.map((y, j) => j === i ? t.title : y); })}
         style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: C.line }}><Text style={{ color: C.muted }}>{`＋ ${t.title}`}</Text></TouchableOpacity>)}</View>}
+      <MoveTodayToTomorrow api={api} onError={onError} onNotice={() => undefined}/>
       <Btn title="✓ Close my day" onPress={save}/>
       <Muted small>Wins and the lesson go to today's journal. Tomorrow's top 3 become tasks for tomorrow morning.</Muted>
     </>}

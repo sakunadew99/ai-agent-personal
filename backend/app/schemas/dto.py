@@ -2296,6 +2296,31 @@ class WaterIn(BaseModel):
     ml: int = Field(ge=1, le=3000)
 
 
+BujoKind = Literal["task", "event", "note"]
+BujoSignifier = Literal["none", "priority", "idea"]
+
+
+class BujoEntryIn(BaseModel):
+    """One rapid-log line. Leading ". o -" pick task / event / note and "* !" mark priority / idea unless kind is given."""
+    text: str = Field(min_length=1, max_length=300)
+    day: date | None = None
+    month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    kind: BujoKind | None = None
+    signifier: BujoSignifier | None = None
+
+
+class BujoEntryUpdate(BaseModel):
+    text: str | None = Field(default=None, min_length=1, max_length=300)
+    signifier: BujoSignifier | None = None
+
+
+class BujoActIn(BaseModel):
+    """done / open / cancel (strike out) / move (> to a day "YYYY-MM-DD", < to a month "YYYY-MM") for up to 50 bullets."""
+    refs: list[Annotated[str, Field(pattern=r"^(task|entry):[0-9a-fA-F-]{36}$")]] = Field(min_length=1, max_length=50)
+    action: Literal["done", "open", "cancel", "move"]
+    to: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$")
+
+
 class WidgetTickIn(BaseModel):
     """One home-screen widget tap saved on the phone (its own id, so a resend is applied once)."""
     id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
