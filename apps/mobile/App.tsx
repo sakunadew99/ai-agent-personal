@@ -71,7 +71,8 @@ import { BrowserHost } from "./src/browser";
 import { LockGate } from "./src/lock";
 import { autoSyncHealth } from "./src/health/autosync";
 import { AppState, Linking } from "react-native";
-import { quickActionOf, setQuickActions, updateWidget } from "./src/native";
+import { quickActionOf, setQuickActions, syncWidgetTicks, updateWidget } from "./src/native";
+import { NoiseCard } from "./src/screens/SoundPlayerScreens";
 import { AlarmScreen } from "./src/screens/AlarmScreen";
 import { prepareMorning, syncWakeEvents } from "./src/alarm";
 import * as Notifications from "expo-notifications";
@@ -112,6 +113,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [sub, setSub] = useState<MoreTarget | null>(null);
   const [checkinHour, setCheckinHour] = useState<number | null>(null);
+  const [sosAt, setSosAt] = useState<number>(0);          // widget 🆘: opens Self-control straight into SOS
   const keyboard = useKeyboard();          // tab bar hides while typing
   const [quick, setQuick] = useState(false);   // long-press ＋ = quick add
   // One API helper for all screens (adds the signed-in token). While warm, calls wait for the renewed token.
@@ -147,6 +149,8 @@ function App() {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const sub = AppState.addEventListener("change", st => {
       if (st !== "active") { if (timer) clearTimeout(timer); timer = null; return; }
+      // Taps saved on the home-screen widget go up every time (cheap: nothing is sent when there are none).
+      void syncWidgetTicks(api).then(m => { if (m) { showNotice(m); void updateWidget(api, true); } });
       if (Date.now() - lastBackground.current < 10 * 60_000) return;
       timer = setTimeout(() => {
         lastBackground.current = Date.now();
@@ -162,12 +166,13 @@ function App() {
       }, 3000);
     });
     return () => { sub.remove(); if (timer) clearTimeout(timer); };
-  }, [token, api]);
+  }, [token, api, showNotice]);
 
   // Home-screen widget buttons and app-icon quick actions arrive as sakuna://quick/<action> links.
   useEffect(() => {
     if (!token) return;
     setQuickActions(); const w = setTimeout(() => void updateWidget(api), 12_000);
+    void syncWidgetTicks(api).then(m => { if (m) { showNotice(m); void updateWidget(api, true); } });
     const run = (url: string | null | undefined) => {
       const a = quickActionOf(url); if (!a) return;
       if (a === "water") void api<Row>("/water", "POST", { ml: 250 }).then(() => { showNotice("💧 +250 ml logged"); void updateWidget(api, true); }).catch(e => showError(e instanceof Error ? e.message : "Couldn't log water"));
@@ -175,6 +180,9 @@ function App() {
       else if (a === "ask") { setTab("More"); setSub("Assistant"); }
       else if (a === "hq") { setTab("More"); setSub("HQ"); }
       else if (a === "alarm") { setTab("More"); setSub("Alarm"); }
+      else if (a === "sos") { setTab("More"); setSub("Discipline"); setSosAt(Date.now()); }
+      else if (a === "sounds") { setTab("More"); setSub("Sounds"); }
+      else if (a === "experiment") { setTab("More"); setSub("Progress"); }
     };
     if (!quickStartHandled) { quickStartHandled = true; void Linking.getInitialURL().then(run).catch(() => undefined); }
     const s = Linking.addEventListener("url", e => run(e.url));
@@ -339,6 +347,7 @@ function App() {
       {tab === "Capture" && <InboxScreen api={api} onError={showError} onNotice={showNotice} top={<CommandCard api={api} onError={showError}/>}/>}
       {tab === "Focus" && <KbScroll contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <FocusEngine api={api} onError={showError} onNotice={showNotice}/>
+        <View style={{ height: 14 }}/><NoiseCard onError={showError} compact/>
         <View style={{ height: 14 }}/><ShieldPanel/>
         <Text style={styles.disclaimer}>The focus timer runs from the session's end time, so it keeps going if you switch tabs or close Sakuna; a phone alarm rings at the end. It is not an emergency or safety control.</Text>
       </KbScroll>}
@@ -372,7 +381,7 @@ function App() {
       {tab === "More" && sub === "Reading" && <ReadingScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Notes" && <NotesScreen api={api} onError={showError}/>}
       {tab === "More" && sub === "Kegel" && <KegelScreen api={api} onError={showError} onNotice={showNotice}/>}
-      {tab === "More" && sub === "Discipline" && <DisciplineScreen api={api} onError={showError} onNotice={showNotice}/>}
+      {tab === "More" && sub === "Discipline" && <DisciplineScreen api={api} onError={showError} onNotice={showNotice} sosAt={sosAt}/>}
       {tab === "More" && sub === "Sports" && <SportsScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Body" && <BodyScreen api={api} onError={showError} onNotice={showNotice}/>}
       {tab === "More" && sub === "Feed" && <FeedHubScreen api={api} onError={showError} onNotice={showNotice} onOpenReels={() => { reelsBack.current = "Feed"; setSub("Reels"); }}/>}

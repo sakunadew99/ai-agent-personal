@@ -4,6 +4,7 @@ import { peek, type ApiRecord as Row } from "../api";
 import { NetWorthCard } from "./SmartCards";
 import { MoneyEntries } from "./EditKit";
 import { MoneyPad } from "./MoneyPad";
+import { BankAlertsCard } from "./BankAlertsScreens";
 import { BillsCard, ImportCard, MoneyCoachCard, ReportsCard, SavingsJars, MoneyTools } from "./MoneyExtras";
 import { Bars, Hero, LineChart, Ring, Segments, SplitBar, StatTile, TileRow } from "../charts";
 import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, Kicker, Muted, money, niceDate, Row as Line, Screen } from "../ui";
@@ -37,6 +38,7 @@ export function FinanceScreen({ api, onError, onNotice }: { api: Api; onError: (
     <Hero kicker={`MONEY · ${month}`} title={money(tm.net ?? summary.net_income, cur)} sub="left this month after spending"
       right={<Ring value={Math.max(0, rate ?? 0)} size={100} color={rate !== null && rate < 0 ? C.red : C.green} label={rate === null ? "—" : `${Math.round(rate)}%`} sub="SAVED"/>}/>
     <MoneyPad api={api} onError={onError} onNotice={onNotice} onSaved={() => void load()}/>
+    <BankAlertsCard api={api} onError={onError} onNotice={onNotice} onSaved={() => void load()}/>
     <BillsCard api={api} onError={onError} onNotice={onNotice} onChanged={() => void load()}/>
     <MoneyCoachCard api={api}/>
     <TileRow>

@@ -9,6 +9,7 @@ import { msg } from "../errors";
 import { isoDay as iso } from "../dates";
 import { HistoryList } from "./HistoryList";
 import { TodaySounds } from "./SoundsScreens";
+import { NoiseCard } from "./SoundPlayerScreens";
 import { WindDownCard } from "./WindDownScreens";
 import { dayLabel } from "../dates";
 
@@ -52,6 +53,7 @@ export function SleepScreen({ api, onError }: { api: Api; onError: (m: string) =
       right={<Ring value={last ? Math.min(100, last.minutes / Number(v.target_minutes) * 100) : 0} size={88} color="#b48cff" label={last ? `${Math.round(last.minutes / Number(v.target_minutes) * 100)}%` : "—"} sub="OF TARGET"/>}/>
     <WindDownCard api={api} onError={onError}/>
     <TodaySounds api={api} onError={onError} initial="sleep"/>
+    <NoiseCard onError={onError} compact/>
     {nights.length > 0 && <Card><Kicker>{`LAST ${nights.length} NIGHTS · TARGET ${target.toFixed(1)} H`}</Kicker>
       <Bars data={[...nights].reverse().map(n => ({ label: String(n.night).slice(8), value: Number(n.hours), color: Number(n.minutes) >= Number(v.target_minutes) - 30 ? "#b48cff" : C.amber }))}
         height={110} goal={target} format={x => `${x.toFixed(1)}h`}/></Card>}

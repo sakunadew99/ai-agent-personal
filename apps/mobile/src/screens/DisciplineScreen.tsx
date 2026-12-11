@@ -211,11 +211,13 @@ function PlansCard({ api, g, data, onChange, onError, onNotice }: { api: Api; g:
   </Card>;
 }
 
-function GoalCard({ api, g, data, onChange, onError, onNotice }: { api: Api; g: Row; data: Row; onChange: (g: Row) => void; onError: (m: string) => void; onNotice: (m: string) => void }) {
+function GoalCard({ api, g, data, onChange, onError, onNotice, sosAt = 0 }: { api: Api; g: Row; data: Row; onChange: (g: Row) => void; onError: (m: string) => void;
+  onNotice: (m: string) => void; sosAt?: number }) {
   const [tab, setTab] = useState<"today" | "insights" | "plan">("today");
   const [mode, setMode] = useState<"" | "urge" | "reset">(""); const [trigger, setTrigger] = useState<string>(""); const [intensity, setIntensity] = useState<number>(3);
   const [reply, setReply] = useState<Row | null>(null); const [timer, setTimer] = useState<number>(0); const [note, setNote] = useState<string>("");
   const [sos, setSos] = useState(false);
+  useEffect(() => { if (sosAt && Date.now() - sosAt < 60_000) setSos(true); }, [sosAt]);    // 🆘 on the home-screen widget
   const refresh = () => void api<Row>("/discipline").then(d => { const x = (d.goals as Row[]).find(y => y.id === g.id); if (x) onChange(x); }).catch(e => onError(msg(e)));
   const send = (kind: string, extra: Row = {}) => void api<Row>(`/discipline/goals/${g.id}/checkin`, "POST", { kind, ...extra }).then(r => {
     setReply(r); onChange(r.goal); setMode(""); setNote(""); if (r.timer_minutes) setTimer(r.timer_minutes);
@@ -305,7 +307,7 @@ function GoalCard({ api, g, data, onChange, onError, onNotice }: { api: Api; g: 
   </View>;
 }
 
-export function DisciplineScreen({ api, onError, onNotice }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void }) {
+export function DisciplineScreen({ api, onError, onNotice, sosAt = 0 }: { api: Api; onError: (m: string) => void; onNotice: (m: string) => void; sosAt?: number }) {
   const [data, setData] = useState<Row | null>(null); const [adding, setAdding] = useState(false); const [sel, setSel] = useState<string>("");
   const load = useCallback(() => { api<Row>("/discipline").then(d => { setData(d); setSel(s => s || d.goals[0]?.id || ""); }).catch(e => onError(msg(e))); }, [api, onError]);
   useEffect(() => { load(); }, [load]);
@@ -316,7 +318,7 @@ export function DisciplineScreen({ api, onError, onNotice }: { api: Api; onError
   return <Screen onRefresh={load}>
     <Muted small>{`🔒 ${data.privacy}`}</Muted>
     {goals.length > 1 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{goals.map(x => <Pill key={x.id} label={x.label} on={x.id === g?.id} onPress={() => setSel(x.id)}/>)}</View>}
-    {g && !adding ? <GoalCard key={g.id} api={api} g={g} data={data} onChange={onChange} onError={onError} onNotice={onNotice}/>
+    {g && !adding ? <GoalCard key={g.id} api={api} g={g} data={data} onChange={onChange} onError={onError} onNotice={onNotice} sosAt={sosAt}/>
       : <NewGoal api={api} data={data} onDone={() => { setAdding(false); setSel(""); load(); onNotice("Started. One day at a time 💜"); }} onError={onError}/>}
     {g && <Btn kind="outline" title={adding ? "Cancel" : "＋ Another commitment"} onPress={() => setAdding(a => !a)}/>}
     <Card style={{ gap: 6 }}><Kicker>BLOCK APPS & WEBSITES</Kicker>

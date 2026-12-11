@@ -15,6 +15,8 @@ import { openInApp } from "../browser";
 import { msg } from "../errors";
 import { SectionNav, splitLabel } from "../SectionNav";
 import { Btn, C, Card, Empty, Field, Kicker, Muted, Row as Line, Screen, chip } from "../ui";
+import { canDownload, downloads } from "../sound";
+import { DownloadsCard, downloadEpisode, offlineState } from "./SoundPlayerScreens";
 import { Sheet } from "../sheet";
 import { LearnFeedScreen } from "./LearnFeedScreen";
 import { NewsScreen } from "./NewsScreen";
@@ -279,15 +281,21 @@ function QuizSheet({ api, item, onClose, onError, onNotice, onOpen }: Props & { 
 const POD_LANGS = [["all", "All"], ["si", "සිංහල"], ["en", "English"], ["de", "Deutsch"]] as const;
 const POD_TOPIC: Record<string, string> = { news: "🗞", english: "🇬🇧", german: "🇩🇪", psychology: "🧠", technology: "💻" };
 
-/** Latest episodes from a few checked shows; ▶ plays in the in-app browser (counted as learning time). */
+/** Latest episodes from a few checked shows; ▶ plays in the in-app browser (counted as learning time); ⬇ saves one for offline. */
 function PodcastsTab({ api, onError, onNotice }: Props) {
   const [lang, setLang] = useState<(typeof POD_LANGS)[number][0]>("all");
+  const [dl, setDl] = useState(() => downloads()); const [dlKey, setDlKey] = useState(0);
+  const downloading = dl.active.some(j => j.progress >= 0);
+  useEffect(() => { if (!downloading) return; const t = setInterval(() => { const d = downloads(); setDl(d); if (!d.active.some(j => j.progress >= 0)) setDlKey(k => k + 1); }, 1500);
+    return () => clearInterval(t); }, [downloading]);
+  const offline = (e: Row) => { const r = downloadEpisode(e); if (r) onError(r); else onNotice("⬇ Downloading for offline listening…"); setDl(downloads()); };
   const [v, setV] = useState<Row | null>(null);
   const { save } = useActions(api, onNotice, onError);
   const load = useCallback(() => { setV(null); api<Row>(`/feed/podcasts?lang=${lang}`).then(setV).catch(e => onError(msg(e))); }, [api, lang, onError]);
   useEffect(() => { load(); }, [load]);
   const play = (e: Row) => openInApp(String(e.audio), String(e.title), { category: "study", note: `Podcast: ${String(e.show)} · ${String(e.title).slice(0, 60)}` });
-  return <Screen onRefresh={load}>
+  return <Screen onRefresh={() => { load(); setDl(downloads()); setDlKey(k => k + 1); }}>
+    <DownloadsCard onError={onError} onNotice={onNotice} refreshKey={dlKey}/>
     <Line>{POD_LANGS.map(([k, label]) => <TouchableOpacity key={k} onPress={() => setLang(k)} style={chip(lang === k)}>
       <Text style={{ color: lang === k ? C.green : C.text2, fontWeight: "800" }}>{label}</Text></TouchableOpacity>)}</Line>
     {!v ? <Empty>Loading episodes…</Empty> : <Card style={{ gap: 2 }}>
@@ -300,6 +308,10 @@ function PodcastsTab({ api, onError, onNotice }: Props) {
           <TouchableOpacity onPress={() => play(e)} hitSlop={6}><Text style={{ color: C.green, fontWeight: "800" }}>▶ Play</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => save({ url: e.page || e.audio, title: `🎧 ${e.title}` })} hitSlop={6}><Text style={{ color: C.green, fontWeight: "800" }}>🔖 Save</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => save({ url: e.page || e.audio, title: `🎧 ${e.title}` }, true)} hitSlop={6}><Text style={{ color: C.blue, fontWeight: "800" }}>⏰ Later</Text></TouchableOpacity>
+          {canDownload() && (() => { const st = offlineState(e.audio, dl);
+            return st === "saved" ? <Text style={{ color: C.muted, fontWeight: "800" }}>📥 Offline ✓</Text>
+              : typeof st === "number" ? <Text style={{ color: C.muted, fontWeight: "800" }}>{`⬇ ${st}%`}</Text>
+              : <TouchableOpacity onPress={() => offline(e)} hitSlop={6}><Text style={{ color: C.green, fontWeight: "800" }}>{st === "failed" ? "↻ Retry download" : "⬇ Offline"}</Text></TouchableOpacity>; })()}
         </Line>
       </View>)}
       {!(v.episodes as Row[]).length && <Muted small>No episodes right now. Pull down to try again.</Muted>}

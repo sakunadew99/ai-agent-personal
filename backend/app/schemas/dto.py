@@ -2296,6 +2296,17 @@ class WaterIn(BaseModel):
     ml: int = Field(ge=1, le=3000)
 
 
+class WidgetTickIn(BaseModel):
+    """One home-screen widget tap saved on the phone (its own id, so a resend is applied once)."""
+    id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    what: Literal["water", "snack", "experiment"]
+    at: datetime
+
+
+class WidgetTicksIn(BaseModel):
+    ticks: list[WidgetTickIn] = Field(max_length=100)
+
+
 class AffirmationIn(BaseModel):
     text: str = Field(min_length=3, max_length=300)
     category: Literal["confidence", "discipline", "health", "money", "calm", "study", "custom"] = "custom"

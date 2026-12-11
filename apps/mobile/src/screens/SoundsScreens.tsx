@@ -3,6 +3,7 @@ import { Image, Linking, Text, TouchableOpacity, View } from "react-native";
 import type { ApiRecord as Row } from "../api";
 import { Btn, C, Card, chip, Empty, Kicker, Muted, Row as Line, Screen } from "../ui";
 import { msg } from "../errors";
+import { DownloadsCard, NoiseCard } from "./SoundPlayerScreens";
 
 type Api = <T = Row>(path: string, method?: string, body?: unknown) => Promise<T>;
 export type SoundCat = "sleep" | "positive" | "energy" | "si_affirm";
@@ -87,6 +88,8 @@ export function SoundsScreen({ api, onError, onNotice }: { api: Api; onError: (m
   const [k, setK] = useState(0);
   return <Screen onRefresh={() => setK(x => x + 1)}>
     <TodaySounds key={k} api={api} onError={onError} onNotice={onNotice}/>
+    <NoiseCard onError={onError}/>
+    <DownloadsCard key={`d${k}`} onError={onError} onNotice={onNotice}/>
     <Card style={{ gap: 6 }}>
       <Kicker>HOW TO USE THEM WELL</Kicker>
       <Text style={{ color: C.text, lineHeight: 21 }}>{"🌙 Sleep: start it in bed, screen off, phone face down and on Do Not Disturb. Low volume, same time every night."}</Text>

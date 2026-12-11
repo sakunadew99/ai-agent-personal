@@ -19,7 +19,8 @@ import java.util.Calendar
 import kotlin.math.max
 import kotlin.math.min
 
-/** JS bridge for Sakuna Shield: permissions, blocklists, quick block, Strict Mode and screen-time insights. */
+/** JS bridge for Sakuna Shield (permissions, blocklists, quick block, Strict Mode, screen time) and the phone extras:
+ * widget, spoken cues, sounds and offline podcasts, bank alerts. */
 class SakunaShieldModule : Module() {
   private val ctx: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -58,6 +59,29 @@ class SakunaShieldModule : Module() {
     Function("speak") { text: String, lang: String -> Speaker.speak(ctx, text, lang) }
     Function("stopSpeaking") { Speaker.stop() }
     Function("setShortcuts") { json: String -> Shortcuts.set(ctx, json) }
+    // Widget taps saved while the app was closed: the app sends them, then acknowledges the ids the server took.
+    Function("getWidgetTicks") { SakunaWidget.ticks(ctx) }
+    Function("ackWidgetTicks") { idsJson: String -> SakunaWidget.ack(ctx, idsJson) }
+
+    // Focus & sleep sounds and offline podcasts ("" = started, otherwise a short reason)
+    Function("playNoise") { kind: String, minutes: Int, volume: Double -> SoundService.playNoise(ctx, kind, minutes, volume) }
+    Function("playDownload") { id: String, minutes: Int -> SoundService.playFile(ctx, id, minutes) }
+    Function("pauseSound") { SoundService.togglePause(ctx) }
+    Function("stopSound") { SoundService.stop(ctx) }
+    Function("seekSound") { deltaMs: Int -> SoundService.seek(ctx, deltaMs) }
+    Function("setSoundTimer") { minutes: Int -> SoundService.setTimer(ctx, minutes) }
+    Function("soundStatus") { SoundService.status() }
+    Function("startDownload") { id: String, url: String, title: String, show: String -> Downloads.start(ctx, id, url, title, show) }
+    Function("getDownloads") { Downloads.list(ctx) }
+    Function("deleteDownload") { id: String -> Downloads.delete(ctx, id) }
+
+    // Bank alerts -> expenses (kept on the phone until confirmed)
+    Function("bankAlertsEnabled") { BankAlerts.enabled(ctx) }
+    Function("openNotificationAccess") { BankAlerts.openSettings(ctx) }
+    Function("getBankApps") { org.json.JSONArray(BankAlerts.apps(ctx).toList()).toString() }
+    Function("setBankApps") { json: String -> BankAlerts.setApps(ctx, json) }
+    Function("getBankAlerts") { BankAlerts.list(ctx) }
+    Function("dismissBankAlerts") { idsJson: String -> BankAlerts.dismiss(ctx, idsJson) }
 
     Function("getAppMarks") { ShieldStore.appMarks(ctx) }
     Function("setAppMark") { pkg: String, mark: String -> ShieldStore.setAppMark(ctx, pkg, mark); ShieldStore.appMarks(ctx) }

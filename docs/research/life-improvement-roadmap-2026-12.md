@@ -100,6 +100,24 @@ Still to check on the phone: the pause screen over a real app (needs the accessi
 the in-app browser, and the payday reminder with the save-more amount. Podcasts are not offline: that would need a
 native audio package (not added).
 
+### Additions after the roadmap (11 Dec 2026)
+
+1. **Today's sounds** (YouTube picks for sleep, positive, energy music and Sinhala affirmations, daily rotation) and
+   **Self-control Pro** (rank, 90-day programme, risk score, if-then plans, SOS mode): shipped.
+2. **Full Sinhala mode**: every fixed label in the phone app, including help text (`src/i18n_si.ts`).
+3. **Offline sounds and podcasts**: white / pink / brown noise and ocean waves generated on the phone, and podcast
+   episodes downloaded to the phone, played by Sakuna's own media service with a fading sleep timer. No new npm package:
+   the player is in the local `sakuna-shield` native module. This replaces the "not offline" note above.
+4. **Wind-down mode**: bedtime from the alarm, Shield schedule until wake-up, tomorrow's first task on the alarm screen.
+5. **Widget**: one-tap 💧 water, ⚡ exercise snack and 🧪 experiment ticks saved on the phone (sent with their own id and
+   time when Sakuna next opens, `POST /widget/ticks`), plus 💸, 🎧, 🆘 SOS and 🎙 buttons.
+6. **Bank alerts -> expenses**: a notification listener (off until the user allows Notification access) reads only the
+   apps the user picks, keeps alerts that mention an amount (never one-time codes) on the phone, and saves an expense or
+   income only when the user taps ✓. Parsing is plain patterns on the phone; the alert text is never sent anywhere.
+
+Still to check on the phone (new APK needed for 3, 5 and 6): noise and podcast playback with the screen off and the
+timer fade, widget ticks syncing after the app opens, and a real bank SMS / app alert arriving in Money.
+
 ## Sources
 
 - Lally P. et al. (2010). How are habits formed. *Eur J Soc Psychol* 40(6). Summaries: [UCL news](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit), [UCL blog](https://blogs.ucl.ac.uk/bsh/2012/06/29/busting-the-21-days-habit-formation-myth/)

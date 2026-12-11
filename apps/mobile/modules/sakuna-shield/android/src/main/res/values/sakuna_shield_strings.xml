@@ -3,5 +3,6 @@
   <string name="sakuna_shield_service_label">Sakuna Shield</string>
   <string name="sakuna_shield_service_description">Sakuna Shield blocks the apps, websites and keywords on your blocklists. It checks which app is open and, for browsers, the address bar; with the matching options on it also stops newly installed apps, adult sites, Google Play purchase screens and browsers it cannot check. Everything stays on this phone; only daily block counts are stored. Nothing is uploaded.</string>
   <string name="sakuna_widget_label">Sakuna today</string>
-  <string name="sakuna_widget_description">Your tasks, water and spending for today at a glance, with quick buttons.</string>
+  <string name="sakuna_bank_alerts_label">Sakuna bank alerts (only the apps you pick)</string>
+  <string name="sakuna_widget_description">Your tasks, water and spending for today, one-tap water, snack and experiment ticks, and SOS.</string>
 </resources>

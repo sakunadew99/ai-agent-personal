@@ -47,12 +47,15 @@ def today(db: Session, user_id) -> dict:
             "why": "Three 1-2 minute bursts a day (stairs, fast walk, squats) went with much lower mortality in people who don't exercise."}
 
 
-def log(db: Session, user_id) -> dict:
+def log(db: Session, user_id, at: datetime | None = None) -> dict:
+    """One burst, now or at `at` (a home-screen widget tap synced later lands on its own day)."""
     from app.services import game
-    db.add(HealthRecord(user_id=user_id, metric=METRIC, value=1, unit="burst", recorded_at=now_utc(), source="manual"))
+    at = at or now_utc()
+    tz = _tz(db, user_id)
+    db.add(HealthRecord(user_id=user_id, metric=METRIC, value=1, unit="burst", recorded_at=at, source="manual"))
     db.flush()
+    day = at.astimezone(tz).date()
     out = today(db, user_id)
-    if out["count"] == TARGET:                                  # once a day, when the third burst is logged
-        out["points"] = game.award_safely(db, user_id, "habit", f"snacks:{now_utc().astimezone(_tz(db, user_id)).date()}",
-                                          "3 exercise snacks today", 10, "health")
+    if _counts(db, user_id, day, 1, tz)[0] == TARGET:            # once a day, when that day's third burst is logged
+        out["points"] = game.award_safely(db, user_id, "habit", f"snacks:{day}", "3 exercise snacks today", 10, "health")
     return out

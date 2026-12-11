@@ -4,6 +4,11 @@
   <!-- App monitor: today's screen time per app (user grants "Usage access" in Settings). -->
   <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
+  <!-- Focus & sleep sounds and downloaded podcasts keep playing with the screen off (media foreground service). -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+
   <!-- Lets the app list launchable apps to choose from (Android 11+ package visibility). -->
   <queries>
     <intent>
@@ -71,5 +76,23 @@
           android:name="android.appwidget.provider"
           android:resource="@xml/sakuna_widget_info" />
     </receiver>
+
+    <!-- Focus & sleep sounds (generated on the phone) and downloaded podcasts, with a sleep timer. -->
+    <service
+        android:name="expo.modules.sakunashield.SoundService"
+        android:exported="false"
+        android:foregroundServiceType="mediaPlayback" />
+
+    <!-- Bank alerts -> expenses. Runs only after the user turns on Notification access, reads only the apps they picked,
+         and keeps alerts on the phone until they confirm each one. -->
+    <service
+        android:name="expo.modules.sakunashield.BankAlertListener"
+        android:exported="false"
+        android:label="@string/sakuna_bank_alerts_label"
+        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
   </application>
 </manifest>

@@ -684,6 +684,13 @@ def water_add(data: dto.WaterIn, db: Session = Depends(get_db), user: User = Dep
     return mindset.water(db, user.id, _today(db, user), _day_start_utc(db, user))
 
 
+@router.post("/widget/ticks")
+def widget_ticks(data: dto.WidgetTicksIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Home-screen widget taps saved while the app was closed. Each id counts once, on the day it was tapped."""
+    from app.services import widget
+    out = widget.apply(db, user.id, [t.model_dump() for t in data.ticks]); db.commit(); return out
+
+
 @router.delete("/water/{log_id}", status_code=204)
 def water_delete(log_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     from app.models.entities import WaterLog
